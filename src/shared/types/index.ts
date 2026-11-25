@@ -1,0 +1,112 @@
+export type UserRole = 'user' | 'staff' | 'admin';
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string | null;
+  role: UserRole;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export type EventStatus = 'scheduled' | 'live' | 'completed' | 'cancelled';
+
+export interface StadiumEvent {
+  id: string;
+  title: string;
+  description: string;
+  venueId: string;
+  venueName: string;
+  location: string;
+  date: string;
+  time: string;
+  status: EventStatus;
+  ticketPriceMin: number;
+  imageUrl: string;
+  capacityMax: number;
+  capacityCurrent: number;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export type SeatTier = 'VIP' | 'CAT1' | 'CAT2' | 'CAT3';
+export type SeatStatus = 'available' | 'reserved' | 'booked';
+
+export interface Seat {
+  id: string;
+  eventId: string;
+  section: string;
+  row: string;
+  seatNumber: string;
+  tier: SeatTier;
+  price: number;
+  status: SeatStatus;
+  lockedBy?: string | null;
+  lockedAt?: any;
+  updatedAt?: any;
+}
+
+export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
+
+export interface Booking {
+  id: string;
+  userId: string;
+  eventId: string;
+  eventTitle: string;
+  seatIds: string[];
+  seats: Seat[];
+  totalAmount: number;
+  status: BookingStatus;
+  paymentIntentId?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export type TicketStatus = 'valid' | 'used' | 'revoked';
+
+export interface Ticket {
+  id: string;
+  bookingId: string;
+  userId: string;
+  eventId: string;
+  eventTitle: string;
+  seatNumber: string;
+  tier: SeatTier;
+  qrCodeSignature: string;
+  qrData: string;
+  status: TicketStatus;
+  createdAt?: any;
+}
+
+export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
+
+export interface OrderItem {
+  itemId: number;
+  name: string;
+  price: number;
+  quantity: number;
+}
+
+export interface Order {
+  id?: string;
+  userId: string;
+  items: OrderItem[];
+  total: number;
+  status: OrderStatus;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export type AlertPriority = 'low' | 'medium' | 'high' | 'critical';
+export type AlertStatus = 'active' | 'resolved';
+
+export interface Alert {
+  id?: string;
+  title: string;
+  message: string;
+  priority: AlertPriority;
+  status: AlertStatus;
+  createdAt?: any;
+  updatedAt?: any;
+}

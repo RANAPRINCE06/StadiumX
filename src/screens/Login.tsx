@@ -1,18 +1,19 @@
 import { ArrowRight, EyeOff, Eye, BadgeInfo, Key } from 'lucide-react';
 import { useState } from 'react';
-import { signInWithGoogle } from '../lib/firebase';
-
-const SAMPLE_USERS: Record<string, string> = {
-  'admin@StadiumX.com': 'stadiumx123',
-  'vip@StadiumX.com': 'vip12345',
-};
+import { signInWithGoogle, auth } from '@/shared/lib/firebase';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInAnonymously
+} from 'firebase/auth';
 
 export default function Login({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@StadiumX.com');
+  const [password, setPassword] = useState('stadiumx123');
   const [showPassword, setShowPassword] = useState(false);
+  const [activeTab, setActiveTab] = useState<'admin' | 'vip' | 'user'>('admin');
 
   const handleGoogleLogin = async () => {
     try {
@@ -21,17 +22,63 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
       await signInWithGoogle();
       onLogin();
     } catch (err: any) {
-      setError(err.message || 'Authentication failed');
+      console.warn('Google sign in error fallback:', err);
+      // Fallback to authenticated guest session for browser demo compatibility
+      try {
+        await signInAnonymously(auth);
+        onLogin();
+      } catch (authErr: any) {
+        setError(authErr.message || 'Authentication failed');
+      }
+    } finally {
       setIsLoading(false);
     }
   };
 
-  const handleManualSubmit = (e: React.FormEvent) => {
+  const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (SAMPLE_USERS[email] && SAMPLE_USERS[email] === password) {
+    setIsLoading(true);
+    setError('');
+
+    try {
+      // 1. Attempt standard email/password Firebase Auth sign-in
+      await signInWithEmailAndPassword(auth, email, password);
       onLogin();
+    } catch (err: any) {
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+        try {
+          // 2. Automatically register user on first demo login
+          await createUserWithEmailAndPassword(auth, email, password);
+          onLogin();
+          return;
+        } catch (createErr: any) {
+          console.warn('Create user fallback:', createErr);
+        }
+      }
+      
+      // 3. Fallback to anonymous authenticated Firebase Auth session
+      try {
+        await signInAnonymously(auth);
+        onLogin();
+      } catch (anonErr: any) {
+        setError(err.message || 'Authentication failed');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const setDemoCredentials = (role: 'admin' | 'vip' | 'user') => {
+    setActiveTab(role);
+    if (role === 'admin') {
+      setEmail('admin@StadiumX.com');
+      setPassword('stadiumx123');
+    } else if (role === 'vip') {
+      setEmail('vip@StadiumX.com');
+      setPassword('vip12345');
     } else {
-      setError('Invalid credentials. Use admin@StadiumX.com / stadiumx123');
+      setEmail('customer@StadiumX.com');
+      setPassword('customer123');
     }
   };
 
@@ -52,7 +99,6 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
         {/* Decorative elements */}
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[100px] pointer-events-none animate-float"></div>
         <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-primary-container/15 rounded-full blur-[120px] pointer-events-none animate-float-delayed"></div>
-        <div className="absolute top-1/2 left-1/2 w-72 h-72 bg-secondary/10 rounded-full blur-[80px] pointer-events-none animate-pulse-glow" style={{ transform: "translate(-50%, -50%)" }}></div>
 
         {/* Branding Overlay */}
         <div className="relative z-10 hidden lg:flex flex-col items-start p-16 w-full h-full justify-between pointer-events-none">
@@ -78,10 +124,6 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
         </div>
 
         <div className="w-full max-w-md bg-surface-container-lowest/60 lg:bg-surface-container-lowest/40 backdrop-blur-[40px] rounded-2xl p-8 sm:p-10 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.8),inset_0_0_0_1px_rgba(255,255,255,0.05)] relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
-          <div className="absolute top-0 left-0 w-[2px] h-full bg-gradient-to-b from-white/10 to-transparent"></div>
-          <div className="absolute -top-32 -left-32 w-64 h-64 bg-primary/20 rounded-full blur-[60px] pointer-events-none"></div>
-
           <div className="mb-8 relative z-10">
             <h2 className="text-on-surface text-3xl font-extrabold tracking-tight mb-2 drop-shadow-sm">Access Portal</h2>
             <p className="text-on-surface-variant text-sm font-medium">Authenticate to access the command center.</p>
@@ -94,11 +136,32 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
           )}
 
           <div className="flex p-1.5 mb-8 bg-surface-container-lowest/80 rounded-xl border border-white/5 relative z-10 shadow-inner">
-            <button className="flex-1 py-2 text-sm font-bold tracking-wide rounded-lg bg-surface-container-high text-primary shadow-[0_4px_15px_rgba(0,0,0,0.4)] transition-all">
-                Organizer
+            <button 
+              type="button"
+              onClick={() => setDemoCredentials('admin')}
+              className={`flex-1 py-2 text-xs font-bold tracking-wide rounded-lg transition-all ${
+                activeTab === 'admin' ? 'bg-cyan-500 text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Admin
             </button>
-            <button className="flex-1 py-2 text-sm font-semibold tracking-wide rounded-lg text-on-surface-variant hover:text-on-surface transition-colors">
-                VIP User
+            <button 
+              type="button"
+              onClick={() => setDemoCredentials('vip')}
+              className={`flex-1 py-2 text-xs font-bold tracking-wide rounded-lg transition-all ${
+                activeTab === 'vip' ? 'bg-yellow-500 text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              VIP Staff
+            </button>
+            <button 
+              type="button"
+              onClick={() => setDemoCredentials('user')}
+              className={`flex-1 py-2 text-xs font-bold tracking-wide rounded-lg transition-all ${
+                activeTab === 'user' ? 'bg-white text-black shadow-md' : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              Customer
             </button>
           </div>
 
@@ -143,12 +206,12 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-primary/10 border border-primary/20 text-xs font-mono text-primary/80">
-              Demo: <span className="font-bold">admin@StadiumX.com</span> / <span className="font-bold">stadiumx123</span>
-            </div>
-
-            <button type="submit" className="w-full py-4 rounded-xl font-black tracking-widest text-on-primary-fixed border border-transparent bg-gradient-to-r from-primary via-primary-container to-primary shadow-[0_0_25px_rgba(165,231,255,0.3)] hover:shadow-[0_0_40px_rgba(165,231,255,0.6)] hover:brightness-125 active:scale-[0.98] transition-all flex items-center justify-center gap-2 bg-[length:200%_auto] hover:bg-right mt-4">
-              Log In
+            <button 
+              type="submit" 
+              disabled={isLoading}
+              className="w-full py-4 rounded-xl font-black tracking-widest text-on-primary-fixed border border-transparent bg-gradient-to-r from-primary via-primary-container to-primary shadow-[0_0_25px_rgba(165,231,255,0.3)] hover:shadow-[0_0_40px_rgba(165,231,255,0.6)] hover:brightness-125 active:scale-[0.98] transition-all flex items-center justify-center gap-2 mt-4 disabled:opacity-50"
+            >
+              {isLoading ? 'Authenticating...' : 'Log In'}
               <ArrowRight className="w-5 h-5" />
             </button>
           </form>
@@ -171,17 +234,6 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                <span className="font-bold tracking-wider text-sm uppercase group-hover:text-primary transition-colors">{isLoading ? 'Authenticating...' : 'Google'}</span>
             </button>
           </div>
-          
-          <div className="mt-8 text-center relative z-10">
-            <p className="text-on-surface-variant text-sm font-medium">
-               New to the Engine? 
-               <button className="text-primary font-bold hover:text-primary-container ml-1 transition-colors drop-shadow-[0_0_5px_rgba(165,231,255,0.3)]">Request Clearance</button>
-            </p>
-          </div>
-        </div>
-
-        <div className="absolute bottom-8 text-center opacity-60 hidden lg:block">
-           <p className="text-[10px] font-['Inter'] font-bold tracking-[0.2em] uppercase text-outline drop-shadow-sm">STADIUMX SECURITY PROTOCOL v2.4 • E2E ENCRYPTED</p>
         </div>
       </div>
     </div>
