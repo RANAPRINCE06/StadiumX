@@ -12,6 +12,9 @@ import com.stadiumx.identity.api.FirebaseTokenVerifier;
 import jakarta.annotation.PostConstruct;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +24,7 @@ import org.springframework.stereotype.Component;
 /**
  * Official Firebase Admin SDK token verifier.
  * Active in staging and production where real cryptographic Google signatures are checked.
+ * Enforces fail-fast validation in production mode if credentials cannot be loaded.
  */
 @Component
 @ConditionalOnProperty(name = "stadiumx.firebase.mock-verifier-enabled", havingValue = "false", matchIfMissing = true)
@@ -34,6 +38,9 @@ public class ProductionFirebaseTokenVerifier implements FirebaseTokenVerifier {
     @Value("${stadiumx.firebase.project-id:areana-493706}")
     private String projectId;
 
+    @Value("${spring.profiles.active:local}")
+    private String activeProfile;
+
     @PostConstruct
     public void initializeFirebase() {
         if (!FirebaseApp.getApps().isEmpty()) {
@@ -43,6 +50,10 @@ public class ProductionFirebaseTokenVerifier implements FirebaseTokenVerifier {
         try {
             FirebaseOptions.Builder optionsBuilder = FirebaseOptions.builder();
             if (serviceAccountPath != null && !serviceAccountPath.isBlank()) {
+                Path path = Paths.get(serviceAccountPath);
+                if (!Files.exists(path) || !Files.isReadable(path)) {
+                    throw new IllegalStateException("Configured Firebase service account path does not exist or is unreadable: " + serviceAccountPath);
+                }
                 log.info("Initializing Firebase Admin with service account file from: {}", serviceAccountPath);
                 try (FileInputStream serviceAccount = new FileInputStream(serviceAccountPath)) {
                     optionsBuilder.setCredentials(GoogleCredentials.fromStream(serviceAccount));
@@ -56,7 +67,11 @@ public class ProductionFirebaseTokenVerifier implements FirebaseTokenVerifier {
             FirebaseApp.initializeApp(optionsBuilder.build());
             log.info("Firebase Admin successfully initialized.");
         } catch (IOException e) {
-            log.warn("Could not load Google Credentials. Production token verification will fail until credentials are supplied: {}", e.getMessage());
+            boolean isProduction = "prod".equalsIgnoreCase(activeProfile) || "production".equalsIgnoreCase(activeProfile);
+            if (isProduction) {
+                throw new IllegalStateException("CRITICAL: Failed to initialize Firebase Admin SDK in production environment: " + e.getMessage(), e);
+            }
+            log.warn("Could not load Google Credentials for Firebase Admin SDK: {}. Real token verification will be disabled until credentials are provided.", e.getMessage());
         }
     }
 
@@ -66,7 +81,12 @@ public class ProductionFirebaseTokenVerifier implements FirebaseTokenVerifier {
             throw new UnauthorizedException("Missing bearer token");
         }
 
+        if (FirebaseApp.getApps().isEmpty()) {
+            throw new UnauthorizedException("Firebase Admin SDK is not initialized. Please verify server credentials.");
+        }
+
         try {
+            // Cryptographic verification checking signature, issuer, audience, and revocation status
             FirebaseToken decodedToken = FirebaseAuth.getInstance().verifyIdToken(idToken, true);
             return new FirebaseTokenClaims(
                     decodedToken.getUid(),
@@ -75,7 +95,7 @@ public class ProductionFirebaseTokenVerifier implements FirebaseTokenVerifier {
                     decodedToken.getName()
             );
         } catch (FirebaseAuthException e) {
-            log.warn("Firebase ID Token verification failed: {}", e.getMessage());
+            log.warn("Firebase ID Token verification failed: authErrorCode={}, message={}", e.getAuthErrorCode(), e.getMessage());
             throw new UnauthorizedException("Firebase token verification failed: " + e.getAuthErrorCode());
         } catch (Exception e) {
             log.error("Unexpected error during Firebase token verification: {}", e.getMessage(), e);

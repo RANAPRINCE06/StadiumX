@@ -1,4 +1,34 @@
+import { getFirebaseIdToken } from './firebase';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const SPRING_API_BASE_URL = import.meta.env.VITE_SPRING_API_URL || 'http://localhost:8080/api/v1';
+
+export async function getAuthHeaders(): Promise<HeadersInit> {
+  const token = await getFirebaseIdToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+/**
+ * Fetches the user profile from the Spring Boot backend via Bearer token verification.
+ */
+export async function fetchCurrentSpringUserProfile() {
+  const headers = await getAuthHeaders();
+  const res = await fetch(`${SPRING_API_BASE_URL}/users/me`, {
+    method: 'GET',
+    headers,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || `Failed to fetch profile (HTTP ${res.status})`);
+  }
+  return res.json();
+}
 
 export async function fetchAIResponse(prompt: string, context?: string): Promise<string> {
   try {

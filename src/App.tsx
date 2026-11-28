@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/shared/lib/queryClient';
 import { useAppStore } from '@/shared/store/useAppStore';
-import { onAuthStateChange, signOut } from '@/shared/lib/firebase';
+import { onAuthStateChange, signOut, db } from '@/shared/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { ensureUserProfile } from '@/lib/db';
 import { StadiumEvent, Seat, Booking, UserRole } from '@/shared/types';
 
 import Layout from '@/components/Layout';
@@ -38,20 +40,39 @@ export default function App() {
   const [checkoutSeats, setCheckoutSeats] = useState<Seat[] | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChange((firebaseUser) => {
+    const unsubscribe = onAuthStateChange(async (firebaseUser) => {
       if (firebaseUser) {
         const email = firebaseUser.email || '';
         let role: UserRole = 'user';
 
-        if (email.toLowerCase().includes('admin') || email.toLowerCase() === 'admin@stadiumx.com') {
-          role = 'admin';
-        } else if (email.toLowerCase().includes('vip') || email.toLowerCase().includes('staff')) {
-          role = 'staff';
+        try {
+          // Attempt profile resolution from Firestore
+          const userDocRef = doc(db, 'users', firebaseUser.uid);
+          const snap = await getDoc(userDocRef);
+          if (snap.exists() && snap.data().role) {
+            role = snap.data().role as UserRole;
+          } else if (import.meta.env.DEV && email.toLowerCase() === 'admin@stadiumx.com') {
+            role = 'admin';
+          } else if (import.meta.env.DEV && email.toLowerCase() === 'vip@stadiumx.com') {
+            role = 'staff';
+          }
+
+          // Asynchronously ensure profile document exists in Firestore
+          ensureUserProfile(firebaseUser).catch(err => {
+            console.warn('[StadiumX] Profile creation sync note:', err.message);
+          });
+        } catch (e) {
+          // Fallback safely for development or offline mode
+          if (import.meta.env.DEV && email.toLowerCase() === 'admin@stadiumx.com') {
+            role = 'admin';
+          } else if (import.meta.env.DEV && email.toLowerCase() === 'vip@stadiumx.com') {
+            role = 'staff';
+          }
         }
 
         setUser({
           uid: firebaseUser.uid,
-          email: email || 'operator@stadiumx.com',
+          email: email || 'fan@stadiumx.com',
           displayName: firebaseUser.displayName || (role === 'admin' ? 'Admin Operator' : role === 'staff' ? 'VIP Staff' : 'Customer'),
           photoURL: firebaseUser.photoURL,
           role,

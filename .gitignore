@@ -15,7 +15,7 @@ target/
 .m2/
 **/.m2/
 
-# IDEs
+# IDEs & Tools
 .idea/
 *.iml
 .vscode/
@@ -24,3 +24,4 @@ target/
 *.njsproj
 *.sln
 *.sw?
+.jetro/

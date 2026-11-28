@@ -3,6 +3,7 @@ package com.stadiumx.identity.internal;
 import com.stadiumx.common.exception.UnauthorizedException;
 import com.stadiumx.identity.api.FirebaseTokenClaims;
 import com.stadiumx.identity.api.FirebaseTokenVerifier;
+import jakarta.annotation.PostConstruct;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Development and test token verifier allowing simulated tokens (e.g., "mock-token:{uid}").
- * Active only when stadiumx.firebase.mock-verifier-enabled=true.
+ * Strictly restricted to non-production environments.
  */
 @Component
 @ConditionalOnProperty(name = "stadiumx.firebase.mock-verifier-enabled", havingValue = "true")
@@ -20,6 +21,17 @@ public class MockFirebaseTokenVerifier implements FirebaseTokenVerifier {
 
     private static final Logger log = LoggerFactory.getLogger(MockFirebaseTokenVerifier.class);
     private static final Pattern MOCK_TOKEN_PATTERN = Pattern.compile("^mock-token:([a-zA-Z0-9_-]+)(?::([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}))?$");
+
+    @Value("${spring.profiles.active:local}")
+    private String activeProfile;
+
+    @PostConstruct
+    public void validateSecurityContext() {
+        if ("prod".equalsIgnoreCase(activeProfile) || "production".equalsIgnoreCase(activeProfile)) {
+            throw new IllegalStateException("CRITICAL SECURITY VIOLATION: MockFirebaseTokenVerifier cannot be enabled when running in production profile!");
+        }
+        log.info("MockFirebaseTokenVerifier initialized for development/testing environment (profile: {}).", activeProfile);
+    }
 
     @Override
     public FirebaseTokenClaims verifyToken(String idToken) {
