@@ -14,14 +14,32 @@ public class StadiumEntity extends BaseEntity {
     @Column(name = "code", nullable = false, unique = true, length = 32)
     private String code;
 
+    @Column(name = "slug", unique = true, length = 128)
+    private String slug;
+
     @Column(name = "name", nullable = false, length = 255)
     private String name;
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
 
     @Column(name = "city", nullable = false, length = 128)
     private String city;
 
+    @Column(name = "state", length = 128)
+    private String state = "Gujarat";
+
     @Column(name = "country", nullable = false, length = 64)
-    private String country;
+    private String country = "India";
+
+    @Column(name = "address", columnDefinition = "TEXT")
+    private String address;
+
+    @Column(name = "timezone", length = 64)
+    private String timezone = "Asia/Kolkata";
+
+    @Column(name = "status", length = 32)
+    private String status = "ACTIVE";
 
     @Column(name = "total_capacity", nullable = false)
     private int totalCapacity;
@@ -62,12 +80,28 @@ public class StadiumEntity extends BaseEntity {
         this.code = code;
     }
 
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
+    }
+
     public String getName() {
         return name;
     }
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public String getCity() {
@@ -78,12 +112,44 @@ public class StadiumEntity extends BaseEntity {
         this.city = city;
     }
 
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
     public String getCountry() {
         return country;
     }
 
     public void setCountry(String country) {
         this.country = country;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    public String getTimezone() {
+        return timezone;
+    }
+
+    public void setTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     public int getTotalCapacity() {

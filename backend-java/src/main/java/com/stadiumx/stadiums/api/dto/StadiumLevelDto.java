@@ -8,6 +8,9 @@ public record StadiumLevelDto(
         UUID stadiumId,
         int levelIndex,
         String name,
-        BigDecimal elevationMeters
+        BigDecimal elevationMeters,
+        String levelType,
+        String localOriginMetadata,
+        String status
 ) {
 }
