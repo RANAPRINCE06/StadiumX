@@ -71,6 +71,11 @@ Full architectural decisions, domain models, and engineering plans are documente
 
 | Document | Description |
 | :--- | :--- |
+| **[indoor-navigation-engine.md](docs/architecture/indoor-navigation-engine.md)** | Milestone 2.3 JGraphT 1.5.2 in-memory directed graph engine, multi-level transitions, and turn-by-turn guidance. |
+| **[astar-routing-strategy.md](docs/architecture/astar-routing-strategy.md)** | Formal proof of admissibility/monotonicity for 3D Euclidean heuristic ($h \le d^*$) and benchmarks vs Dijkstra. |
+| **[accessibility-routing.md](docs/architecture/accessibility-routing.md)** | Wheelchair invariant enforcement (zero stairs $w=\infty$), stair avoidance ($20\times+100\text{m}$), and elevator wait dynamics. |
+| **[navigation-graph-cache.md](docs/architecture/navigation-graph-cache.md)** | In-memory graph lifecycle, thread-safe `AsWeightedGraph` view adaptation, and simulation vs live provenance quarantine. |
+| **[milestone-2.3-navigation-audit.md](docs/audits/milestone-2.3-navigation-audit.md)** | Deep audit of navigation schema constraints, bidirectional graph modeling, and publication filtering. |
 | **[STADIUMX_TECH_STACK.md](docs/architecture/STADIUMX_TECH_STACK.md)** | Technology decisions, justifications, integration topology, auth flows, and asset delivery pipelines. |
 | **[BACKEND_ARCHITECTURE.md](docs/architecture/BACKEND_ARCHITECTURE.md)** | Modular Monolith specification defining boundaries, public APIs, and events for all 15 business modules. |
 | **[DATABASE_ARCHITECTURE.md](docs/architecture/DATABASE_ARCHITECTURE.md)** | PostgreSQL 16 + PostGIS 3.4 DDL schema, spatial indexing (`GiST`), UUIDv7 strategy, and ER diagrams. |
@@ -103,7 +108,7 @@ The Spring Boot backend (`backend-java/src/main/java/com/stadiumx`) is structure
 7. **`bookings`**: Checkout sagas and seat reservation orders *(Phase 3)*.
 8. **`payments`**: Razorpay checkout initialization and idempotent webhook verification *(Phase 3)*.
 9. **`ticketing`**: HMAC-SHA256 encrypted dynamic QR tickets with anti-passback rules *(Phase 3)*.
-10. **`navigation`**: PostGIS 3D indoor pedestrian graph routing with congestion penalties *(Phase 2)*.
+10. **`navigation`**: High-performance in-memory JGraphT 1.5.2 routing engine with admissible 3D Euclidean A* pathfinding, accessibility routing, and turn-by-turn guidance *(Milestone 2.3 Completed)*.
 11. **`groups`**: "Find My Tribe" peer-to-peer ephemeral fan location sharing with Redis GEO *(Phase 5)*.
 12. **`incidents`**: Zenith Command Center triage, emergency priority scoring, and geotagging *(Phase 5)*.
 13. **`response`**: Real-time staff dispatch (medical, security, marshals) via PostGIS proximity *(Phase 5)*.

@@ -13,6 +13,20 @@ public record CreateNavigationEdgeCommand(
         String travelMode,
         Boolean isBidirectional,
         String accessibilityAttributes,
-        String traversalStatus
+        String traversalStatus,
+        String provenanceStatus
 ) {
+    public CreateNavigationEdgeCommand(
+            UUID stadiumId,
+            UUID sourceNodeId,
+            UUID targetNodeId,
+            BigDecimal distanceMeters,
+            String travelMode,
+            Boolean isBidirectional,
+            String accessibilityAttributes,
+            String traversalStatus
+    ) {
+        this(stadiumId, sourceNodeId, targetNodeId, distanceMeters, travelMode, isBidirectional,
+                accessibilityAttributes, traversalStatus, "DRAFT");
+    }
 }

@@ -14,6 +14,22 @@ public record NavigationEdgeDto(
         boolean isBidirectional,
         String accessibilityAttributes,
         String traversalStatus,
+        String provenanceStatus,
         Instant createdAt
 ) {
+    public NavigationEdgeDto(
+            UUID id,
+            UUID stadiumId,
+            UUID sourceNodeId,
+            UUID targetNodeId,
+            BigDecimal distanceMeters,
+            String travelMode,
+            boolean isBidirectional,
+            String accessibilityAttributes,
+            String traversalStatus,
+            Instant createdAt
+    ) {
+        this(id, stadiumId, sourceNodeId, targetNodeId, distanceMeters, travelMode, isBidirectional,
+                accessibilityAttributes, traversalStatus, "DRAFT", createdAt);
+    }
 }

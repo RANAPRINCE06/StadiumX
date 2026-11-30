@@ -442,9 +442,18 @@ public class StadiumServiceImpl implements StadiumPublicService {
     @Override
     @Transactional(readOnly = true)
     public List<NavigationEdgeDto> getNavigationEdgesByStadiumId(UUID stadiumId) {
+        return getNavigationEdgesByStadiumId(stadiumId, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NavigationEdgeDto> getNavigationEdgesByStadiumId(UUID stadiumId, boolean includeUnverified) {
         verifyStadiumExists(stadiumId);
         return navigationEdgeRepository.findByStadiumId(stadiumId)
                 .stream()
+                .filter(e -> includeUnverified ||
+                        "PUBLISHED".equalsIgnoreCase(e.getProvenanceStatus()) ||
+                        "VERIFIED".equalsIgnoreCase(e.getProvenanceStatus()))
                 .map(this::toNavEdgeDto)
                 .toList();
     }
@@ -471,6 +480,9 @@ public class StadiumServiceImpl implements StadiumPublicService {
                 cmd.traversalStatus(),
                 null
         );
+        if (cmd.provenanceStatus() != null) {
+            entity.setProvenanceStatus(cmd.provenanceStatus());
+        }
 
         NavigationEdgeEntity saved = navigationEdgeRepository.save(entity);
         return toNavEdgeDto(saved);
@@ -632,6 +644,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
                 entity.isBidirectional(),
                 entity.getAccessibilityAttributes(),
                 entity.getTraversalStatus(),
+                entity.getProvenanceStatus(),
                 entity.getCreatedAt()
         );
     }

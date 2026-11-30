@@ -36,6 +36,9 @@ public class NavigationEdgeEntity extends BaseEntity {
     @Column(name = "traversal_status", nullable = false, length = 32)
     private String traversalStatus = "OPEN";
 
+    @Column(name = "provenance_status", nullable = false, length = 32)
+    private String provenanceStatus = "DRAFT";
+
     @Column(name = "geometry_line", columnDefinition = "geometry(LineString, 0)")
     private LineString geometryLine;
 
@@ -118,6 +121,14 @@ public class NavigationEdgeEntity extends BaseEntity {
 
     public void setTraversalStatus(String traversalStatus) {
         this.traversalStatus = traversalStatus;
+    }
+
+    public String getProvenanceStatus() {
+        return provenanceStatus;
+    }
+
+    public void setProvenanceStatus(String provenanceStatus) {
+        this.provenanceStatus = provenanceStatus != null ? provenanceStatus : "DRAFT";
     }
 
     public LineString getGeometryLine() {

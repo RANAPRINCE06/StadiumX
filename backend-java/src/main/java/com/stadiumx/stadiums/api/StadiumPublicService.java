@@ -57,5 +57,7 @@ public interface StadiumPublicService {
 
     List<NavigationEdgeDto> getNavigationEdgesByStadiumId(UUID stadiumId);
 
+    List<NavigationEdgeDto> getNavigationEdgesByStadiumId(UUID stadiumId, boolean includeUnverified);
+
     NavigationEdgeDto createNavigationEdge(CreateNavigationEdgeCommand cmd);
 }

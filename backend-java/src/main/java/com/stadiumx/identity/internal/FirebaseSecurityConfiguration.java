@@ -54,6 +54,9 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         // Public Stadium Catalog Endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/**").permitAll()
+                        // Public Stadium Navigation Endpoints
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/navigation/routes/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/*/navigation/routes/**").permitAll()
                         // Public General API Endpoints
                         .requestMatchers("/api/v1/public/**").permitAll()
                         // Role-guarded paths
