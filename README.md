@@ -74,8 +74,17 @@ Full architectural decisions, domain models, and engineering plans are documente
 | **[STADIUMX_TECH_STACK.md](docs/architecture/STADIUMX_TECH_STACK.md)** | Technology decisions, justifications, integration topology, auth flows, and asset delivery pipelines. |
 | **[BACKEND_ARCHITECTURE.md](docs/architecture/BACKEND_ARCHITECTURE.md)** | Modular Monolith specification defining boundaries, public APIs, and events for all 15 business modules. |
 | **[DATABASE_ARCHITECTURE.md](docs/architecture/DATABASE_ARCHITECTURE.md)** | PostgreSQL 16 + PostGIS 3.4 DDL schema, spatial indexing (`GiST`), UUIDv7 strategy, and ER diagrams. |
+| **[spatial-import-pipeline.md](docs/architecture/spatial-import-pipeline.md)** | Milestone 2.2 GeoJSON/CSV bulk import pipeline, topological validation, preview/dry-run, and publication lifecycle. |
+| **[coordinate-transformation-validation.md](docs/architecture/coordinate-transformation-validation.md)** | Mathematical formulation, ellipsoidal Transverse Mercator (UTM Zone 43N), and Three.js scene axis mapping. |
+| **[narendra-modi-stadium-data-register.md](docs/data/narendra-modi-stadium-data-register.md)** | Complete verification data register distinguishing public facts from estimated and placeholder spatial data. |
+| **[milestone-2.1-spatial-validation-audit.md](docs/audits/milestone-2.1-spatial-validation-audit.md)** | Deep audit of Milestone 2.1 spatial implementation, projection limitations, and provenance corrections. |
+| **[venue-management-architecture.md](docs/architecture/venue-management-architecture.md)** | Milestone 2.1 venue management architecture, entity hierarchy, provenance models, and modular service contracts. |
+| **[spatial-coordinate-system.md](docs/architecture/spatial-coordinate-system.md)** | Dual-frame coordinate strategy (WGS 84 SRID 4326 vs. Local Cartesian Metric SRID 0), tangential projections, and mathematical transforms. |
+| **[indoor-navigation-data-model.md](docs/architecture/indoor-navigation-data-model.md)** | Multi-floor pedestrian graph topology (`navigation_nodes`, `navigation_edges`), accessibility metadata, and in-memory routing decision. |
+| **[venue-spatial-foundation-audit.md](docs/audits/venue-spatial-foundation-audit.md)** | Milestone 2.1 pre-implementation audit of schema gaps, spatial references, and non-destructive Flyway migrations. |
+| **[firebase-authentication-audit.md](docs/audits/firebase-authentication-audit.md)** | Comprehensive audit of Firebase authentication flows, tokens, and Spring Boot verification. |
 | **[STADIUM_3D_ENGINE.md](docs/architecture/STADIUM_3D_ENGINE.md)** | Reusable React Three Fiber 3D engine, Blender coordinate conventions, InstancedMesh rendering, and wayfinding splines. |
-| **[IMPLEMENTATION_ROADMAP.md](docs/architecture/IMPLEMENTATION_ROADMAP.md)** | 6-phase implementation roadmap with dependencies, test gates, and acceptance criteria. |
+| **[IMPLEMENTATION_ROADMAP.md](docs/architecture/IMPLEMENTATION_ROADMAP.md)** | Implementation roadmap with dependencies, test gates, and acceptance criteria. |
 | **[api-docs.md](docs/api-docs.md)** | Node/Express API documentation for AI proxy, gate scanners, and payments. |
 | **[firestore-schema.md](docs/firestore-schema.md)** | Client-side Firestore rules and security dictionary. |
 
