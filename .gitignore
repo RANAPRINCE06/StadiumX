@@ -25,3 +25,9 @@ target/
 *.sln
 *.sw?
 .jetro/
+.cursor/
+.agents/
+.windsurfrules
+.mcp.json
+AGENT.md
+CLAUDE.md
