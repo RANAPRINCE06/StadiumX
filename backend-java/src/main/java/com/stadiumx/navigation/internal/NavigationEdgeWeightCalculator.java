@@ -8,13 +8,25 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Computes strictly positive, finite traversal costs in effective generalized-distance meters.
+ * Computes strictly positive, finite edge traversal costs in <b>distance-normalized generalized
+ * routing cost units</b>, where {@code 1.0} unit equals {@code 1.0} metre of unimpeded flat
+ * horizontal walking.
  *
- * <p><b>Admissibility Invariant:</b> For every traversable edge e, {@code calculateWeight(e) >= baseDistance(e)}.
- * All multipliers (walking 1.0, escalator 1.0, ramp 1.05, stairs >= 1.1, elevator 1.0 + wait)
- * are strictly >= 1.0, ensuring that whenever {@code baseDistance(e) >= dist3D(source, target)},
- * the 3D Euclidean heuristic satisfies consistency {@code h(u, g) <= w(u, v) + h(v, g)} and
- * admissibility {@code h(u, g) <= d*(u, g)}.
+ * <p><b>Unit Semantics:</b>
+ * <ul>
+ *   <li>Physical edge distances are measured in metres ({@code d_base}).</li>
+ *   <li>Biomechanical grade/effort factors (ramp {@code 1.05x}, stair climb {@code 1.5x + 2.0*dz},
+ *       stair descent {@code 1.1x + 0.5*|dz|}, congestion {@code 1.25x}) scale into equivalent
+ *       walking-effort distance units.</li>
+ *   <li>Elevator boarding overhead ({@code +6.0} when preferred/accessible, {@code +25.0} for standard
+ *       pedestrians) and soft stair-avoidance penalty ({@code 20.0*d_base + 100.0}) are expressed as
+ *       walking-equivalent cost units rather than raw seconds.</li>
+ *   <li>User-facing physical route distance ({@code totalDistanceMeters}) and estimated duration
+ *       ({@code estimatedDurationSeconds}) are computed independently from unpenalized edge metrics.</li>
+ * </ul>
+ *
+ * <p>Admissibility against 3D Euclidean distance ({@code w(u, v) >= dist3D(u, v)}) is checked per
+ * configuration against the actual final finite weights produced by {@link #calculateFiniteWeight}.
  */
 @Component
 public class NavigationEdgeWeightCalculator {
@@ -46,7 +58,8 @@ public class NavigationEdgeWeightCalculator {
     }
 
     /**
-     * Computes finite cost for an edge already verified as traversable by {@link NavigationTraversalPolicy}.
+     * Computes finite generalized routing cost for an edge already verified as traversable
+     * by {@link NavigationTraversalPolicy}.
      */
     public double calculateFiniteWeight(
             NavigationDirectedEdge edge,
@@ -68,7 +81,7 @@ public class NavigationEdgeWeightCalculator {
         double weight;
         if (isStaircase) {
             if (prefs.avoidStairs()) {
-                // Soft penalty for ambulant users preferring step-free corridors
+                // Soft generalized penalty for ambulant users preferring step-free corridors
                 weight = baseDistance * 20.0 + 100.0;
             } else {
                 double dz = 0.0;
@@ -77,10 +90,10 @@ public class NavigationEdgeWeightCalculator {
                 }
 
                 if (dz > 0.0) {
-                    // Ascending stairs: 1.5x horizontal + 2.0x vertical elevation gain
+                    // Ascending stairs: 1.5x base + 2.0x vertical elevation gain
                     weight = baseDistance * 1.5 + dz * 2.0;
                 } else if (dz < 0.0) {
-                    // Descending stairs: 1.1x horizontal + 0.5x vertical drop
+                    // Descending stairs: 1.1x base + 0.5x vertical drop
                     weight = baseDistance * 1.1 + Math.abs(dz) * 0.5;
                 } else {
                     weight = baseDistance * 1.3;
@@ -88,10 +101,10 @@ public class NavigationEdgeWeightCalculator {
             }
         } else if (isElevator) {
             if (prefs.preferElevator() || prefs.accessibleOnly() || prefs.travelMode() == TravelMode.WHEELCHAIR) {
-                // Mobility-preferred elevator: 1.0x distance (preserving >= dist3D lower bound) + 6m wait overhead
+                // Mobility-preferred elevator: 1.0x distance + 6.0 walking-equivalent boarding cost units
                 weight = baseDistance + 6.0;
             } else {
-                // Standard pedestrians incur 25m boarding/wait overhead
+                // Standard pedestrians incur 25.0 walking-equivalent boarding cost units
                 weight = baseDistance + 25.0;
             }
         } else if (isEscalator) {

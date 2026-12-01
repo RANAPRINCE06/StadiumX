@@ -55,21 +55,21 @@ public class NavigationGraph {
         this.coordinateReference = coordinateReference;
         // Enforce runtime immutability on the cached graph snapshot
         this.graph = graph instanceof AsUnmodifiableGraph ? graph : new AsUnmodifiableGraph<>(graph);
-        this.euclideanHeuristicAdmissible = verifyEuclideanLowerBound(this.graph, this.nodeMap);
+        this.euclideanHeuristicAdmissible = verifyBaseDistanceLowerBound(this.graph, this.nodeMap);
     }
 
-    private static boolean verifyEuclideanLowerBound(
+    private static boolean verifyBaseDistanceLowerBound(
             Graph<UUID, NavigationDirectedEdge> graph,
             Map<UUID, NavigationNodeDto> nodeMap
     ) {
         for (NavigationDirectedEdge edge : graph.edgeSet()) {
             NavigationNodeDto u = nodeMap.get(edge.getSourceNodeId());
             NavigationNodeDto v = nodeMap.get(edge.getTargetNodeId());
-            if (u == null || v == null || u.localX() == null || u.localY() == null || v.localX() == null || v.localY() == null) {
+            if (!AdmissibleEuclideanHeuristic.hasValid3DCoordinates(u)
+                    || !AdmissibleEuclideanHeuristic.hasValid3DCoordinates(v)) {
                 return false;
             }
             double dist3D = AdmissibleEuclideanHeuristic.computeEuclidean3D(u, v);
-            // Require baseDistanceMeters >= dist3D (within floating-point epsilon 1e-9)
             if (edge.getBaseDistanceMeters() + 1e-9 < dist3D) {
                 return false;
             }
@@ -109,6 +109,11 @@ public class NavigationGraph {
         return coordinateReference;
     }
 
+    /**
+     * Snapshot-level diagnostic indicating whether all raw edges in the graph satisfy
+     * {@code baseDistanceMeters >= dist3D} with valid 3D coordinates. Note that {@link AStarPathfinder}
+     * additionally validates actual preference-dependent effective weights per query.
+     */
     public boolean isEuclideanHeuristicAdmissible() {
         return euclideanHeuristicAdmissible;
     }

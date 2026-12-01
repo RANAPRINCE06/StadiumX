@@ -13,13 +13,18 @@ import com.stadiumx.navigation.api.dto.RoutePreviewRequest;
 import com.stadiumx.navigation.api.dto.RouteRequest;
 import com.stadiumx.navigation.api.dto.RouteResponse;
 import com.stadiumx.stadiums.api.StadiumPublicService;
+import com.stadiumx.stadiums.api.StadiumSpatialService;
+import com.stadiumx.stadiums.api.dto.NavigationEdgeDto;
 import com.stadiumx.stadiums.api.dto.NavigationNodeDto;
+import com.stadiumx.stadiums.api.dto.VenueGateDto;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,7 +37,9 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * Full PostgreSQL 16 + PostGIS 3.4 + Flyway (V1..V5) integration test.
- * Automatically disabled cleanly in environments where Docker daemon is unavailable.
+ * Verifies schema migrations, V2/V3 node types, PLACEHOLDER provenance, spatial indexes,
+ * ST_DWithin / ST_Distance spatial queries, provenance quarantine, and graph loading.
+ * Automatically skipped cleanly when Docker runtime is unavailable.
  */
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
@@ -62,30 +69,66 @@ class NavigationPostgisIntegrationTest {
     private StadiumPublicService stadiumPublicService;
 
     @Autowired
+    private StadiumSpatialService stadiumSpatialService;
+
+    @Autowired
     private NavigationPublicService navigationPublicService;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Test
-    @DisplayName("Flyway V1..V5 executes cleanly on PostGIS and quarantines NMS placeholder nodes from live routing")
-    void testPostgisFlywayAndPlaceholderQuarantine() {
+    @DisplayName("Flyway V1..V5, spatial indexes, PostGIS queries, PLACEHOLDER quarantine, and simulation routing work end-to-end")
+    void testPostgisFlywayIndexesQueriesAndQuarantine() {
+        // 1 & 2: Verify Flyway migrations V1..V5 executed cleanly
+        Integer appliedMigrations = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM flyway_schema_history WHERE success = true AND version IN ('1','2','3','4','5')",
+                Integer.class
+        );
+        assertEquals(5, appliedMigrations);
+
+        // 3 & 4: Verify V2/V3 node types and PLACEHOLDER edge provenance exist in PostgreSQL
+        List<String> nmsNodeTypes = jdbcTemplate.queryForList(
+                "SELECT DISTINCT node_type FROM navigation_nodes", String.class);
+        assertTrue(nmsNodeTypes.containsAll(Set.of("GATE", "CORRIDOR", "SECTION_ENTRANCE", "FACILITY")));
+
+        Integer placeholderEdgeCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM navigation_edges WHERE provenance_status = 'PLACEHOLDER'", Integer.class);
+        assertTrue(placeholderEdgeCount != null && placeholderEdgeCount >= 3);
+
+        // 5: Verify V2/V5 spatial and traversal indexes exist
+        List<String> indexNames = jdbcTemplate.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'", String.class);
+        assertTrue(indexNames.containsAll(Set.of(
+                "idx_nav_nodes_local",
+                "idx_nav_edges_geom",
+                "idx_nav_edges_stadium_traversal",
+                "idx_nav_nodes_stadium_status_prov"
+        )));
+
         UUID nmsId = stadiumPublicService.getStadiumByCode("NMS-AHM").id();
 
-        // Live queries must find 0 verified nodes for NMS (V4 marked them PLACEHOLDER)
-        List<NavigationNodeDto> liveNodes = stadiumPublicService.getNavigationNodesByStadiumId(nmsId, null, false);
-        assertTrue(liveNodes.isEmpty(), "Narendra Modi Stadium placeholder nodes must stay quarantined from live routing");
+        // 6: Verify PostGIS ST_DWithin spatial query executes cleanly
+        List<VenueGateDto> nearbyGates = stadiumSpatialService.findGatesNear(nmsId, 72.5975, 23.0917, 5000.0);
+        assertNotNull(nearbyGates);
 
-        // Admin simulation inspection sees all 4 seeded placeholder nodes
+        // 7: Provenance & publication filtering
+        List<NavigationNodeDto> liveNodes = stadiumPublicService.getNavigationNodesByStadiumId(nmsId, null, false);
+        List<NavigationEdgeDto> liveEdges = stadiumPublicService.getNavigationEdgesByStadiumId(nmsId, false);
+        assertTrue(liveNodes.isEmpty(), "NMS placeholder nodes must stay quarantined from live routing");
+        assertTrue(liveEdges.isEmpty(), "NMS placeholder edges must stay quarantined from live routing");
+
+        // 8: Simulation inspection & routing against seeded V3+V5 graph records
         List<NavigationNodeDto> allNodes = stadiumPublicService.getNavigationNodesByStadiumId(nmsId, null, true);
         assertEquals(4, allNodes.size());
 
         UUID gate3Id = allNodes.stream().filter(n -> "NAV-GATE-3".equals(n.nodeCode())).findFirst().orElseThrow().id();
         UUID medPostId = allNodes.stream().filter(n -> "NAV-FAC-MED-S".equals(n.nodeCode())).findFirst().orElseThrow().id();
 
-        // Live production route must fail cleanly without exposing placeholder data
         SecurityContextHolder.clearContext();
         assertThrows(BusinessValidationException.class, () ->
                 navigationPublicService.calculateRoute(nmsId, new RouteRequest(gate3Id, medPostId, RoutePreferences.defaultPreferences())));
 
-        // Authorized COMMAND_ADMIN simulation preview succeeds across V3+V5 seeded edges
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("admin-1", null, List.of(new SimpleGrantedAuthority("ROLE_COMMAND_ADMIN")))
         );

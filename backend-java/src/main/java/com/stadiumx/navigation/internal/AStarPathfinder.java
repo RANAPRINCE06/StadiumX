@@ -1,6 +1,7 @@
 package com.stadiumx.navigation.internal;
 
 import com.stadiumx.navigation.api.dto.RoutePreferences;
+import com.stadiumx.stadiums.api.dto.NavigationNodeDto;
 import java.util.UUID;
 import org.jgrapht.Graph;
 import org.jgrapht.GraphPath;
@@ -14,11 +15,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Policy-filtered, mathematically sound A* pathfinder.
+ * Policy-filtered, mathematically verified A* pathfinder.
  *
- * <p>Uses {@link MaskSubgraph} to exclude inadmissible nodes/edges prior to search (avoiding
- * sentinel infinite weights), and automatically selects a safe zero-heuristic fallback
- * (equivalent to Dijkstra) whenever the graph snapshot fails the 3D Euclidean lower-bound check.
+ * <p>Uses {@link MaskSubgraph} to exclude inadmissible nodes/edges prior to search, then validates
+ * whether every traversable edge's <b>actual final effective weight</b> under the requested
+ * {@link RoutePreferences} satisfies {@code w(u, v) >= dist3D(u, v)} with complete 3D coordinates.
+ * Whenever any traversable edge violates that bound, automatically activates zero-heuristic
+ * Dijkstra-equivalent fallback to guarantee exact shortest-path optimality.
  */
 @Component
 public class AStarPathfinder {
@@ -65,8 +68,11 @@ public class AStarPathfinder {
         );
 
         if (!maskedSubgraph.containsVertex(startNodeId) || !maskedSubgraph.containsVertex(targetNodeId)) {
-            return new PathComputationResult(null, !navigationGraph.isEuclideanHeuristicAdmissible());
+            return new PathComputationResult(null, false);
         }
+
+        boolean effectiveWeightsAdmissible = areEffectiveWeightsEuclideanAdmissible(maskedSubgraph, navigationGraph, prefs);
+        boolean fallbackToZeroHeuristic = !effectiveWeightsAdmissible;
 
         Graph<UUID, NavigationDirectedEdge> weightedView = new AsWeightedGraph<>(
                 maskedSubgraph,
@@ -80,12 +86,11 @@ public class AStarPathfinder {
                 false
         );
 
-        boolean fallbackToZeroHeuristic = !navigationGraph.isEuclideanHeuristicAdmissible();
         AStarAdmissibleHeuristic<UUID> heuristic;
         if (fallbackToZeroHeuristic) {
-            log.warn("Graph {} (v{}) contains edges shorter than 3D Euclidean distance or missing coordinates; "
+            log.warn("Effective weights for stadium {} (v{}, travelMode={}) contain w(u,v) < dist3D(u,v) or missing 3D coordinates; "
                     + "activating zero-heuristic Dijkstra-equivalent fallback for guaranteed optimality.",
-                    navigationGraph.getStadiumId(), navigationGraph.getVersion());
+                    navigationGraph.getStadiumId(), navigationGraph.getVersion(), prefs.travelMode());
             heuristic = (u, v) -> 0.0;
         } else {
             heuristic = new AdmissibleEuclideanHeuristic(navigationGraph.getNodeMap());
@@ -93,6 +98,32 @@ public class AStarPathfinder {
 
         AStarShortestPath<UUID, NavigationDirectedEdge> aStar = new AStarShortestPath<>(weightedView, heuristic);
         return new PathComputationResult(aStar.getPath(startNodeId, targetNodeId), fallbackToZeroHeuristic);
+    }
+
+    /**
+     * Evaluates the exact admissibility precondition against the active configuration's actual
+     * finite edge weights (rather than raw {@code baseDistanceMeters}).
+     */
+    public boolean areEffectiveWeightsEuclideanAdmissible(
+            Graph<UUID, NavigationDirectedEdge> maskedSubgraph,
+            NavigationGraph navigationGraph,
+            RoutePreferences prefs
+    ) {
+        for (NavigationDirectedEdge edge : maskedSubgraph.edgeSet()) {
+            NavigationNodeDto u = navigationGraph.getNode(edge.getSourceNodeId());
+            NavigationNodeDto v = navigationGraph.getNode(edge.getTargetNodeId());
+            if (!AdmissibleEuclideanHeuristic.hasValid3DCoordinates(u)
+                    || !AdmissibleEuclideanHeuristic.hasValid3DCoordinates(v)) {
+                return false;
+            }
+            double effectiveWeight = weightCalculator.calculateFiniteWeight(edge, u, v, prefs);
+            double dist3D = AdmissibleEuclideanHeuristic.computeEuclidean3D(u, v);
+            if (Double.isNaN(effectiveWeight) || Double.isInfinite(effectiveWeight)
+                    || effectiveWeight + 1e-9 < dist3D) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public GraphPath<UUID, NavigationDirectedEdge> findPath(
