@@ -21,7 +21,11 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -109,15 +113,36 @@ public class StadiumController {
             @RequestParam(required = false) UUID levelId,
             @RequestParam(defaultValue = "false") boolean includeUnverified
     ) {
+        if (includeUnverified) {
+            enforceOperatorPrivilegeForUnverifiedGeometry();
+        }
         List<NavigationNodeDto> nodes = stadiumPublicService.getNavigationNodesByStadiumId(id, levelId, includeUnverified);
         return ResponseEntity.ok(ApiResponse.success(nodes));
     }
 
     @GetMapping("/{id}/navigation-edges")
-    @Operation(summary = "Get indoor navigation graph edges for a stadium")
-    public ResponseEntity<ApiResponse<List<NavigationEdgeDto>>> getNavigationEdges(@PathVariable UUID id) {
-        List<NavigationEdgeDto> edges = stadiumPublicService.getNavigationEdgesByStadiumId(id);
+    @Operation(summary = "Get indoor navigation graph edges for a stadium (defaults to verified/published only)")
+    public ResponseEntity<ApiResponse<List<NavigationEdgeDto>>> getNavigationEdges(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean includeUnverified
+    ) {
+        if (includeUnverified) {
+            enforceOperatorPrivilegeForUnverifiedGeometry();
+        }
+        List<NavigationEdgeDto> edges = stadiumPublicService.getNavigationEdgesByStadiumId(id, includeUnverified);
         return ResponseEntity.ok(ApiResponse.success(edges));
+    }
+
+    private void enforceOperatorPrivilegeForUnverifiedGeometry() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            throw new com.stadiumx.common.exception.UnauthorizedException("Authentication required to inspect unverified navigation geometry");
+        }
+        boolean isOperator = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_COMMAND_ADMIN".equals(a.getAuthority()) || "ROLE_STAFF".equals(a.getAuthority()));
+        if (!isOperator) {
+            throw new AccessDeniedException("COMMAND_ADMIN or STAFF role required to access unverified navigation geometry");
+        }
     }
 
     @GetMapping("/{id}/spatial/nearby-gates")

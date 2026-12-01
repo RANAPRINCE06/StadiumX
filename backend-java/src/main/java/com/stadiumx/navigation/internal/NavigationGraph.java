@@ -9,16 +9,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jgrapht.Graph;
+import org.jgrapht.graph.AsUnmodifiableGraph;
 
+/**
+ * Immutable point-in-time snapshot of a stadium's navigation topology.
+ */
 public class NavigationGraph {
 
     private final UUID stadiumId;
     private final boolean simulationMode;
+    private final long version;
     private final Instant loadedAt;
     private final Graph<UUID, NavigationDirectedEdge> graph;
     private final Map<UUID, NavigationNodeDto> nodeMap;
     private final Map<UUID, StadiumLevelDto> levelMap;
     private final SpatialCoordinateReferenceDto coordinateReference;
+    private final boolean euclideanHeuristicAdmissible;
 
     public NavigationGraph(
             UUID stadiumId,
@@ -28,13 +34,47 @@ public class NavigationGraph {
             Map<UUID, StadiumLevelDto> levelMap,
             SpatialCoordinateReferenceDto coordinateReference
     ) {
+        this(stadiumId, simulationMode, 0L, graph, nodeMap, levelMap, coordinateReference);
+    }
+
+    public NavigationGraph(
+            UUID stadiumId,
+            boolean simulationMode,
+            long version,
+            Graph<UUID, NavigationDirectedEdge> graph,
+            Map<UUID, NavigationNodeDto> nodeMap,
+            Map<UUID, StadiumLevelDto> levelMap,
+            SpatialCoordinateReferenceDto coordinateReference
+    ) {
         this.stadiumId = stadiumId;
         this.simulationMode = simulationMode;
+        this.version = version;
         this.loadedAt = Instant.now();
-        this.graph = graph;
         this.nodeMap = Collections.unmodifiableMap(nodeMap);
         this.levelMap = Collections.unmodifiableMap(levelMap);
         this.coordinateReference = coordinateReference;
+        // Enforce runtime immutability on the cached graph snapshot
+        this.graph = graph instanceof AsUnmodifiableGraph ? graph : new AsUnmodifiableGraph<>(graph);
+        this.euclideanHeuristicAdmissible = verifyEuclideanLowerBound(this.graph, this.nodeMap);
+    }
+
+    private static boolean verifyEuclideanLowerBound(
+            Graph<UUID, NavigationDirectedEdge> graph,
+            Map<UUID, NavigationNodeDto> nodeMap
+    ) {
+        for (NavigationDirectedEdge edge : graph.edgeSet()) {
+            NavigationNodeDto u = nodeMap.get(edge.getSourceNodeId());
+            NavigationNodeDto v = nodeMap.get(edge.getTargetNodeId());
+            if (u == null || v == null || u.localX() == null || u.localY() == null || v.localX() == null || v.localY() == null) {
+                return false;
+            }
+            double dist3D = AdmissibleEuclideanHeuristic.computeEuclidean3D(u, v);
+            // Require baseDistanceMeters >= dist3D (within floating-point epsilon 1e-9)
+            if (edge.getBaseDistanceMeters() + 1e-9 < dist3D) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public UUID getStadiumId() {
@@ -43,6 +83,10 @@ public class NavigationGraph {
 
     public boolean isSimulationMode() {
         return simulationMode;
+    }
+
+    public long getVersion() {
+        return version;
     }
 
     public Instant getLoadedAt() {
@@ -65,6 +109,10 @@ public class NavigationGraph {
         return coordinateReference;
     }
 
+    public boolean isEuclideanHeuristicAdmissible() {
+        return euclideanHeuristicAdmissible;
+    }
+
     public NavigationNodeDto getNode(UUID nodeId) {
         return nodeMap.get(nodeId);
     }
@@ -74,6 +122,16 @@ public class NavigationGraph {
     }
 
     public Optional<UUID> findNearestNode(double localX, double localY, UUID levelId) {
+        return findNearestTraversableNode(localX, localY, levelId, null, null);
+    }
+
+    public Optional<UUID> findNearestTraversableNode(
+            double localX,
+            double localY,
+            UUID levelId,
+            com.stadiumx.navigation.api.dto.RoutePreferences preferences,
+            NavigationTraversalPolicy traversalPolicy
+    ) {
         UUID nearestId = null;
         double minDistanceSq = Double.MAX_VALUE;
 
@@ -82,6 +140,9 @@ public class NavigationGraph {
                 continue;
             }
             if (node.localX() == null || node.localY() == null) {
+                continue;
+            }
+            if (traversalPolicy != null && preferences != null && !traversalPolicy.isNodeTraversable(node, preferences)) {
                 continue;
             }
 

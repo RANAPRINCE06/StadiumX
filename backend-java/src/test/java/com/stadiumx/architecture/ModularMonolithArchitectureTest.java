@@ -42,4 +42,21 @@ public class ModularMonolithArchitectureTest {
     static final ArchRule stadiums_entities_must_not_be_accessed_by_users_module = noClasses()
             .that().resideInAPackage("com.stadiumx.users..")
             .should().dependOnClassesThat().resideInAPackage("com.stadiumx.stadiums.infrastructure.persistence.entity..");
+
+    // 5. Navigation and Stadiums must communicate strictly through public APIs/events
+    @ArchTest
+    static final ArchRule navigation_must_not_access_stadiums_internals = noClasses()
+            .that().resideInAPackage("com.stadiumx.navigation..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "com.stadiumx.stadiums.internal..",
+                    "com.stadiumx.stadiums.infrastructure.."
+            );
+
+    @ArchTest
+    static final ArchRule stadiums_must_not_access_navigation_internals = noClasses()
+            .that().resideInAPackage("com.stadiumx.stadiums..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "com.stadiumx.navigation.internal..",
+                    "com.stadiumx.navigation.web.."
+            );
 }

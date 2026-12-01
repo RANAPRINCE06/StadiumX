@@ -189,7 +189,8 @@ public class AdminStadiumController {
                 command.travelMode(),
                 command.isBidirectional(),
                 command.accessibilityAttributes(),
-                command.traversalStatus()
+                command.traversalStatus(),
+                command.provenanceStatus()
         );
         NavigationEdgeDto created = stadiumPublicService.createNavigationEdge(cmdWithId);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(created));

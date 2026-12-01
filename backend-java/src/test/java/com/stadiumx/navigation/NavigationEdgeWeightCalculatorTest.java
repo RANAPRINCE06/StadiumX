@@ -30,6 +30,8 @@ class NavigationEdgeWeightCalculatorTest {
         nodeMap = new HashMap<>();
         uId = UUID.randomUUID();
         vId = UUID.randomUUID();
+        nodeMap.put(uId, createNode(uId, 0.0, 0.0, 0.0));
+        nodeMap.put(vId, createNode(vId, 10.0, 0.0, 0.0));
     }
 
     @Test
@@ -115,7 +117,7 @@ class NavigationEdgeWeightCalculatorTest {
     }
 
     @Test
-    @DisplayName("Elevator applies wait penalty for standard pedestrians but discount for preferElevator")
+    @DisplayName("Elevator applies 25m wait penalty for standard pedestrians and 6m wait for preferElevator while preserving >= baseDistance")
     void testElevatorPreferences() {
         NavigationDirectedEdge elevatorEdge = new NavigationDirectedEdge(
                 UUID.randomUUID(), uId, vId, 10.0, "WALKING", true, "OPEN", "PUBLISHED", "{}", "ELEVATOR"
@@ -125,10 +127,11 @@ class NavigationEdgeWeightCalculatorTest {
         double defaultWeight = calculator.calculateWeight(elevatorEdge, nodeMap, RoutePreferences.defaultPreferences());
         assertEquals(35.0, defaultWeight, 1e-6);
 
-        // Prefer elevator: 10.0 * 0.8 + 6.0 = 14.0
+        // Prefer elevator: 10.0 + 6.0 = 16.0 (>= 10.0 baseDistance, preserving admissibility)
         RoutePreferences preferElevator = new RoutePreferences(false, true, false, TravelMode.WALK, null, false);
         double preferredWeight = calculator.calculateWeight(elevatorEdge, nodeMap, preferElevator);
-        assertEquals(14.0, preferredWeight, 1e-6);
+        assertEquals(16.0, preferredWeight, 1e-6);
+        assertTrue(preferredWeight >= elevatorEdge.getBaseDistanceMeters());
     }
 
     private NavigationNodeDto createNode(UUID id, double x, double y, double z) {

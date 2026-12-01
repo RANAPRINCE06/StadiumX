@@ -6,6 +6,7 @@ import com.stadiumx.navigation.api.dto.RoutePreviewRequest;
 import com.stadiumx.navigation.api.dto.RouteRequest;
 import com.stadiumx.navigation.api.dto.RouteResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -31,7 +32,7 @@ public class NavigationController {
     }
 
     @PostMapping("/routes")
-    @Operation(summary = "Calculate optimal indoor route between nodes or spatial points")
+    @Operation(summary = "Calculate optimal indoor route between nodes or spatial points (privileged modes require authentication)")
     public ResponseEntity<ApiResponse<RouteResponse>> calculateRoute(
             @PathVariable UUID stadiumId,
             @Valid @RequestBody RouteRequest request
@@ -41,7 +42,11 @@ public class NavigationController {
     }
 
     @GetMapping("/routes/{routeId}")
-    @Operation(summary = "Retrieve cached calculated route by ID")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(
+            summary = "Retrieve cached calculated route by ID (owner or COMMAND_ADMIN only)",
+            security = @SecurityRequirement(name = "FirebaseBearerAuth")
+    )
     public ResponseEntity<ApiResponse<RouteResponse>> getCachedRoute(
             @PathVariable UUID stadiumId,
             @PathVariable UUID routeId
@@ -51,7 +56,11 @@ public class NavigationController {
     }
 
     @PostMapping("/routes/preview")
-    @Operation(summary = "Calculate simulation route preview against unverified or draft geometry")
+    @PreAuthorize("hasAnyRole('COMMAND_ADMIN', 'STAFF')")
+    @Operation(
+            summary = "Calculate simulation route preview against unverified or draft geometry (Admin/Staff only)",
+            security = @SecurityRequirement(name = "FirebaseBearerAuth")
+    )
     public ResponseEntity<ApiResponse<RouteResponse>> previewRoute(
             @PathVariable UUID stadiumId,
             @Valid @RequestBody RoutePreviewRequest request
@@ -62,7 +71,10 @@ public class NavigationController {
 
     @DeleteMapping("/cache")
     @PreAuthorize("hasAnyRole('COMMAND_ADMIN', 'STAFF')")
-    @Operation(summary = "Invalidate graph cache for stadium (Admin/Staff only)")
+    @Operation(
+            summary = "Invalidate graph cache for stadium (Admin/Staff only)",
+            security = @SecurityRequirement(name = "FirebaseBearerAuth")
+    )
     public ResponseEntity<ApiResponse<String>> invalidateCache(@PathVariable UUID stadiumId) {
         navigationPublicService.invalidateStadiumGraph(stadiumId);
         return ResponseEntity.ok(ApiResponse.success("Navigation graph cache invalidated for stadium " + stadiumId));

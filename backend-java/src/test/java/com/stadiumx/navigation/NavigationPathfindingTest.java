@@ -194,11 +194,22 @@ class NavigationPathfindingTest {
     @DisplayName("Returns null when target is disconnected from graph")
     void testDisconnectedGraphReturnsNull() {
         UUID isolated = UUID.randomUUID();
-        // Add isolated node to vertex set without edges
-        testGraph.getGraph().addVertex(isolated);
+        Map<UUID, NavigationNodeDto> nodesWithIsolated = new HashMap<>(testGraph.getNodeMap());
+        nodesWithIsolated.put(isolated, createNode(isolated, "ISOLATED-1", "WAYPOINT", level0Id, 50.0, 50.0, 0.0));
+
+        Graph<UUID, NavigationDirectedEdge> copyGraph = new SimpleDirectedWeightedGraph<>(NavigationDirectedEdge.class);
+        nodesWithIsolated.keySet().forEach(copyGraph::addVertex);
+        for (NavigationDirectedEdge e : testGraph.getGraph().edgeSet()) {
+            copyGraph.addEdge(e.getSourceNodeId(), e.getTargetNodeId(), e);
+            copyGraph.setEdgeWeight(e, e.getBaseDistanceMeters());
+        }
+
+        NavigationGraph disconnectedGraph = new NavigationGraph(
+                stadiumId, false, 1L, copyGraph, nodesWithIsolated, testGraph.getLevelMap(), testGraph.getCoordinateReference()
+        );
 
         GraphPath<UUID, NavigationDirectedEdge> path = aStarPathfinder.findPath(
-                testGraph, gateA, isolated, RoutePreferences.defaultPreferences()
+                disconnectedGraph, gateA, isolated, RoutePreferences.defaultPreferences()
         );
 
         assertNull(path);

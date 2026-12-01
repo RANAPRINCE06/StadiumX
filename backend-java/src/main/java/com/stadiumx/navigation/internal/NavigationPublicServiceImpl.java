@@ -12,6 +12,7 @@ import com.stadiumx.navigation.api.dto.RouteResponse;
 import com.stadiumx.navigation.api.dto.RoutingAlgorithm;
 import com.stadiumx.navigation.api.dto.TravelMode;
 import com.stadiumx.navigation.api.dto.TurnInstructionDto;
+import com.stadiumx.navigation.api.dto.TurnType;
 import com.stadiumx.navigation.api.exception.NoPathFoundException;
 import com.stadiumx.stadiums.api.CoordinateTransformationService;
 import com.stadiumx.stadiums.api.StadiumPublicService;
@@ -23,18 +24,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.jgrapht.GraphPath;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class NavigationPublicServiceImpl implements NavigationPublicService {
-
-    private static final Logger log = LoggerFactory.getLogger(NavigationPublicServiceImpl.class);
 
     private final StadiumPublicService stadiumPublicService;
     private final CoordinateTransformationService coordinateTransformationService;
@@ -42,8 +38,10 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
     private final AStarPathfinder aStarPathfinder;
     private final DijkstraPathfinder dijkstraPathfinder;
     private final TurnByTurnGenerator turnByTurnGenerator;
-
-    private final Map<UUID, RouteResponse> routeCache = new ConcurrentHashMap<>();
+    private final NavigationTraversalPolicy traversalPolicy;
+    private final NavigationAuthorizationService authorizationService;
+    private final NavigationRouteCache routeCache;
+    private final NavigationMetrics metrics;
 
     public NavigationPublicServiceImpl(
             StadiumPublicService stadiumPublicService,
@@ -53,22 +51,48 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
             DijkstraPathfinder dijkstraPathfinder,
             TurnByTurnGenerator turnByTurnGenerator
     ) {
+        this(stadiumPublicService, coordinateTransformationService, graphProvider, aStarPathfinder,
+                dijkstraPathfinder, turnByTurnGenerator, new NavigationTraversalPolicy(),
+                new NavigationAuthorizationService(), new NavigationRouteCache(), new NavigationMetrics());
+    }
+
+    @Autowired
+    public NavigationPublicServiceImpl(
+            StadiumPublicService stadiumPublicService,
+            CoordinateTransformationService coordinateTransformationService,
+            NavigationGraphProvider graphProvider,
+            AStarPathfinder aStarPathfinder,
+            DijkstraPathfinder dijkstraPathfinder,
+            TurnByTurnGenerator turnByTurnGenerator,
+            NavigationTraversalPolicy traversalPolicy,
+            NavigationAuthorizationService authorizationService,
+            NavigationRouteCache routeCache,
+            NavigationMetrics metrics
+    ) {
         this.stadiumPublicService = stadiumPublicService;
         this.coordinateTransformationService = coordinateTransformationService;
         this.graphProvider = graphProvider;
         this.aStarPathfinder = aStarPathfinder;
         this.dijkstraPathfinder = dijkstraPathfinder;
         this.turnByTurnGenerator = turnByTurnGenerator;
+        this.traversalPolicy = traversalPolicy;
+        this.authorizationService = authorizationService;
+        this.routeCache = routeCache;
+        this.metrics = metrics;
     }
 
     @Override
     public RouteResponse calculateRoute(UUID stadiumId, RouteRequest request) {
-        // 1. Verify stadium exists
-        stadiumPublicService.getStadiumById(stadiumId);
-
         RoutePreferences prefs = request.preferences() != null
                 ? request.preferences()
                 : RoutePreferences.defaultPreferences();
+
+        // 1. Server-side authorization check (simulationMode, STAFF_ONLY, EMERGENCY)
+        NavigationAuthorizationService.CallerIdentity caller =
+                authorizationService.authorizeRouteCalculation(stadiumId, prefs);
+
+        // 2. Verify stadium exists
+        stadiumPublicService.getStadiumById(stadiumId);
 
         boolean isSimulation = prefs.simulationMode();
         NavigationGraph navGraph = graphProvider.getGraph(stadiumId, isSimulation);
@@ -77,42 +101,50 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
             if (!isSimulation) {
                 throw new BusinessValidationException(
                         "No verified navigation graph published for stadium " + stadiumId +
-                                ". Enable simulationMode=true to route against unverified draft geometry."
+                                ". Authorized operators may use simulationMode=true to route against draft geometry."
                 );
             } else {
                 throw new BusinessValidationException("Navigation graph has no nodes for stadium " + stadiumId);
             }
         }
 
-        // 2. Resolve start node
-        UUID startNodeId = resolveNodeId(navGraph, request.startNodeId(), request.startLocalX(), request.startLocalY(), request.startLevelId(), "Start");
+        // 3. Resolve start & target nodes
+        UUID startNodeId = resolveNodeId(navGraph, request.startNodeId(), request.startLocalX(),
+                request.startLocalY(), request.startLevelId(), prefs, "Start");
+        UUID targetNodeId = resolveNodeId(navGraph, request.targetNodeId(), request.targetLocalX(),
+                request.targetLocalY(), request.targetLevelId(), prefs, "Target");
 
-        // 3. Resolve target node
-        UUID targetNodeId = resolveNodeId(navGraph, request.targetNodeId(), request.targetLocalX(), request.targetLocalY(), request.targetLevelId(), "Target");
+        boolean isPrivileged = isSimulation || prefs.travelMode() == TravelMode.STAFF_ONLY || prefs.travelMode() == TravelMode.EMERGENCY;
 
         if (startNodeId.equals(targetNodeId)) {
-            return buildSingleNodeRoute(stadiumId, navGraph, startNodeId, prefs);
+            NavigationNodeDto single = navGraph.getNode(startNodeId);
+            if (!traversalPolicy.isNodeTraversable(single, prefs)) {
+                throw createNoPathException(navGraph, startNodeId, targetNodeId, prefs);
+            }
+            return buildSingleNodeRoute(stadiumId, navGraph, startNodeId, prefs, caller.uid(), isPrivileged);
         }
 
         // 4. Execute Shortest Path Algorithm
         long startNano = System.nanoTime();
         GraphPath<UUID, NavigationDirectedEdge> path;
+        RoutingAlgorithm effectiveAlgorithm = prefs.algorithm();
 
         if (prefs.algorithm() == RoutingAlgorithm.DIJKSTRA) {
             path = dijkstraPathfinder.findPath(navGraph, startNodeId, targetNodeId, prefs);
         } else {
-            path = aStarPathfinder.findPath(navGraph, startNodeId, targetNodeId, prefs);
+            AStarPathfinder.PathComputationResult result =
+                    aStarPathfinder.findPathWithMetadata(navGraph, startNodeId, targetNodeId, prefs);
+            path = result.path();
+            if (result.usedDijkstraFallback()) {
+                effectiveAlgorithm = RoutingAlgorithm.DIJKSTRA;
+                metrics.recordDijkstraFallback();
+            }
         }
 
         long executionTimeMs = (System.nanoTime() - startNano) / 1_000_000;
 
         if (path == null || Double.isInfinite(path.getWeight())) {
-            throw new NoPathFoundException(
-                    startNodeId,
-                    targetNodeId,
-                    String.format("No accessible path found between node %s and node %s (travelMode=%s, avoidStairs=%s, accessibleOnly=%s)",
-                            startNodeId, targetNodeId, prefs.travelMode(), prefs.avoidStairs(), prefs.accessibleOnly())
-            );
+            throw createNoPathException(navGraph, startNodeId, targetNodeId, prefs);
         }
 
         // 5. Construct Response Elements
@@ -142,7 +174,7 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
         RouteResponse response = new RouteResponse(
                 routeId,
                 stadiumId,
-                prefs.algorithm(),
+                effectiveAlgorithm,
                 prefs.travelMode(),
                 BigDecimal.valueOf(totalDistMeters).setScale(2, RoundingMode.HALF_UP),
                 totalDurationSeconds,
@@ -155,12 +187,16 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
                 executionTimeMs
         );
 
-        routeCache.put(routeId, response);
+        if (caller.isAuthenticated()) {
+            routeCache.put(routeId, response, caller.uid(), isPrivileged);
+        }
         return response;
     }
 
     @Override
     public RouteResponse previewRoute(UUID stadiumId, RoutePreviewRequest request) {
+        authorizationService.authorizeSimulationPreview(stadiumId);
+
         RoutePreferences originalPrefs = request.preferences() != null
                 ? request.preferences()
                 : RoutePreferences.defaultPreferences();
@@ -192,19 +228,56 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
 
     @Override
     public RouteResponse getCachedRoute(UUID stadiumId, UUID routeId) {
-        RouteResponse response = routeCache.get(routeId);
-        if (response == null || !response.stadiumId().equals(stadiumId)) {
+        NavigationRouteCache.CachedRouteEntry entry = routeCache.get(routeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cached Route", routeId));
+
+        if (!entry.response().stadiumId().equals(stadiumId)) {
             throw new ResourceNotFoundException("Cached Route", routeId);
         }
-        return response;
+
+        authorizationService.authorizeCachedRouteAccess(stadiumId, routeId, entry.ownerUid(), entry.privileged());
+        return entry.response();
     }
 
     @Override
     public void invalidateStadiumGraph(UUID stadiumId) {
+        authorizationService.authorizeCacheInvalidation(stadiumId);
         graphProvider.invalidate(stadiumId);
     }
 
-    private UUID resolveNodeId(NavigationGraph graph, UUID explicitId, Double localX, Double localY, UUID levelId, String nodeRole) {
+    private NoPathFoundException createNoPathException(
+            NavigationGraph navGraph,
+            UUID startNodeId,
+            UUID targetNodeId,
+            RoutePreferences prefs
+    ) {
+        if (prefs.travelMode() == TravelMode.WHEELCHAIR || prefs.accessibleOnly()) {
+            return new NoPathFoundException(
+                    NoPathFoundException.ERROR_CODE_NO_ACCESSIBLE_ROUTE,
+                    startNodeId,
+                    targetNodeId,
+                    String.format("No wheelchair/step-free accessible route available between node %s and node %s "
+                            + "(elevators/ramps unavailable or destination requires stairs)", startNodeId, targetNodeId)
+            );
+        }
+        return new NoPathFoundException(
+                NoPathFoundException.ERROR_CODE_NO_PATH,
+                startNodeId,
+                targetNodeId,
+                String.format("No accessible path found between node %s and node %s (travelMode=%s, avoidStairs=%s)",
+                        startNodeId, targetNodeId, prefs.travelMode(), prefs.avoidStairs())
+        );
+    }
+
+    private UUID resolveNodeId(
+            NavigationGraph graph,
+            UUID explicitId,
+            Double localX,
+            Double localY,
+            UUID levelId,
+            RoutePreferences prefs,
+            String nodeRole
+    ) {
         if (explicitId != null) {
             if (!graph.getNodeMap().containsKey(explicitId)) {
                 throw new ResourceNotFoundException(nodeRole + " navigation node", explicitId);
@@ -213,10 +286,20 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
         }
 
         if (localX != null && localY != null) {
-            return graph.findNearestNode(localX, localY, levelId)
-                    .orElseThrow(() -> new BusinessValidationException(
-                            "Cannot snap " + nodeRole + " position (" + localX + ", " + localY + ") to nearest navigation node"
-                    ));
+            return graph.findNearestTraversableNode(localX, localY, levelId, prefs, traversalPolicy)
+                    .orElseThrow(() -> {
+                        if (prefs.travelMode() == TravelMode.WHEELCHAIR || prefs.accessibleOnly()) {
+                            return new NoPathFoundException(
+                                    NoPathFoundException.ERROR_CODE_NO_ACCESSIBLE_ROUTE,
+                                    null,
+                                    null,
+                                    "No accessible " + nodeRole.toLowerCase() + " navigation node near (" + localX + ", " + localY + ")"
+                            );
+                        }
+                        return new BusinessValidationException(
+                                "Cannot snap " + nodeRole + " position (" + localX + ", " + localY + ") to nearest navigation node"
+                        );
+                    });
         }
 
         throw new BusinessValidationException(nodeRole + " node must be specified via either nodeId or (localX, localY) coordinates");
@@ -271,7 +354,14 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
         return result;
     }
 
-    private RouteResponse buildSingleNodeRoute(UUID stadiumId, NavigationGraph navGraph, UUID nodeId, RoutePreferences prefs) {
+    private RouteResponse buildSingleNodeRoute(
+            UUID stadiumId,
+            NavigationGraph navGraph,
+            UUID nodeId,
+            RoutePreferences prefs,
+            String callerUid,
+            boolean isPrivileged
+    ) {
         NavigationNodeDto node = navGraph.getNode(nodeId);
         StadiumLevelDto level = navGraph.getLevel(node.levelId());
         Integer levelNumber = level != null ? level.levelIndex() : null;
@@ -298,7 +388,7 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
         String levelName = level != null ? level.name() : "Ground";
         List<TurnInstructionDto> instructions = List.of(new TurnInstructionDto(
                 1,
-                com.stadiumx.navigation.api.dto.TurnType.ARRIVE,
+                TurnType.ARRIVE,
                 "Already at destination " + node.nodeCode() + " on " + levelName,
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
@@ -309,6 +399,7 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
         ));
 
         UUID routeId = UUID.randomUUID();
+        boolean isWheelchairAccessible = prefs.travelMode() == TravelMode.WHEELCHAIR || prefs.accessibleOnly();
         RouteResponse response = new RouteResponse(
                 routeId,
                 stadiumId,
@@ -316,7 +407,7 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
                 prefs.travelMode(),
                 BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
                 0,
-                true,
+                isWheelchairAccessible,
                 prefs.simulationMode(),
                 List.of(singleNode),
                 List.of(),
@@ -325,7 +416,9 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
                 0
         );
 
-        routeCache.put(routeId, response);
+        if (callerUid != null && !callerUid.isBlank()) {
+            routeCache.put(routeId, response, callerUid, isPrivileged);
+        }
         return response;
     }
 }

@@ -71,10 +71,10 @@ Full architectural decisions, domain models, and engineering plans are documente
 
 | Document | Description |
 | :--- | :--- |
-| **[indoor-navigation-engine.md](docs/architecture/indoor-navigation-engine.md)** | Milestone 2.3 JGraphT 1.5.2 in-memory directed graph engine, multi-level transitions, and turn-by-turn guidance. |
-| **[astar-routing-strategy.md](docs/architecture/astar-routing-strategy.md)** | Formal proof of admissibility/monotonicity for 3D Euclidean heuristic ($h \le d^*$) and benchmarks vs Dijkstra. |
-| **[accessibility-routing.md](docs/architecture/accessibility-routing.md)** | Wheelchair invariant enforcement (zero stairs $w=\infty$), stair avoidance ($20\times+100\text{m}$), and elevator wait dynamics. |
-| **[navigation-graph-cache.md](docs/architecture/navigation-graph-cache.md)** | In-memory graph lifecycle, thread-safe `AsWeightedGraph` view adaptation, and simulation vs live provenance quarantine. |
+| **[indoor-navigation-engine.md](docs/architecture/indoor-navigation-engine.md)** | Milestone 2.3 / 2.3.1 `DirectedWeightedMultigraph` engine, immutable snapshots, RBAC controls, and turn-by-turn guidance. |
+| **[astar-routing-strategy.md](docs/architecture/astar-routing-strategy.md)** | Cost unit semantics, 3D Euclidean heuristic admissibility/consistency proof, and automatic Dijkstra fallback. |
+| **[accessibility-routing.md](docs/architecture/accessibility-routing.md)** | Policy-filtered `MaskSubgraph` accessibility enforcement, `NO_ACCESSIBLE_ROUTE`, and closure handling. |
+| **[navigation-graph-cache.md](docs/architecture/navigation-graph-cache.md)** | Redis-versioned graph snapshot cache, stale-write prevention, bounded outage fallback, and metrics. |
 | **[milestone-2.3-navigation-audit.md](docs/audits/milestone-2.3-navigation-audit.md)** | Deep audit of navigation schema constraints, bidirectional graph modeling, and publication filtering. |
 | **[STADIUMX_TECH_STACK.md](docs/architecture/STADIUMX_TECH_STACK.md)** | Technology decisions, justifications, integration topology, auth flows, and asset delivery pipelines. |
 | **[BACKEND_ARCHITECTURE.md](docs/architecture/BACKEND_ARCHITECTURE.md)** | Modular Monolith specification defining boundaries, public APIs, and events for all 15 business modules. |

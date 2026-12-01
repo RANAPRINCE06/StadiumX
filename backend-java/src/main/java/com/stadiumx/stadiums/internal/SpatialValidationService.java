@@ -13,7 +13,8 @@ public class SpatialValidationService {
 
     public static final Set<String> ALLOWED_PROVENANCE = Set.of(
             "DRAFT", "PENDING_VALIDATION", "VALIDATED", "PENDING_VERIFICATION",
-            "VERIFIED", "PUBLISHED", "ESTIMATED", "UNVERIFIED", "PLACEHOLDER", "REJECTED"
+            "VERIFIED", "PUBLISHED", "ESTIMATED", "UNVERIFIED", "PLACEHOLDER", "REJECTED",
+            "IMPORTED", "SYNTHESIZED", "SURVEYED"
     );
 
     public static final Set<String> ALLOWED_FORMATS = Set.of("GEOJSON", "CSV");

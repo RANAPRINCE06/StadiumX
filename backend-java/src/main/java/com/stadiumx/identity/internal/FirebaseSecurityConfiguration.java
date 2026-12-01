@@ -52,11 +52,13 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // Public Actuator Health
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+                        // Cached route retrieval & privileged navigation routes must be authenticated BEFORE wildcard /stadiums/**
+                        .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/*/navigation/routes/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/navigation/routes/preview").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        // Public Production Route Calculation Endpoint (privileged modes & simulation guarded in service/controller)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/navigation/routes").permitAll()
                         // Public Stadium Catalog Endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/**").permitAll()
-                        // Public Stadium Navigation Endpoints
-                        .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/navigation/routes/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/*/navigation/routes/**").permitAll()
                         // Public General API Endpoints
                         .requestMatchers("/api/v1/public/**").permitAll()
                         // Role-guarded paths

@@ -19,45 +19,44 @@ Structured under `com.stadiumx`:
 
 ---
 
-## Milestone 2.3: Indoor Navigation & Graph Routing Engine
+## Milestone 2.3 / 2.3.1: Indoor Navigation & Graph Routing Engine (Hardened)
 
 ### Key Capabilities
 
 1. **In-Memory Graph Engine (JGraphT 1.5.2):**
-   - High-throughput directed weighted graph (`SimpleDirectedWeightedGraph<UUID, NavigationDirectedEdge>`).
-   - Decoupled from database per query: sub-millisecond route calculations ($< 3\text{ ms}$).
-   - Dynamic weight adaptation (`AsWeightedGraph`) prevents concurrent race conditions across simultaneous requests.
+   - High-throughput directed weighted multigraph (`DirectedWeightedMultigraph<UUID, NavigationDirectedEdge>` wrapped in `AsUnmodifiableGraph` for snapshot immutability).
+   - Preserves parallel travel modes / vertical connectors between the same pair of nodes while preventing self-loops and duplicate edge signatures.
+   - `MaskSubgraph` + `AsWeightedGraph` enforce policy filtering and finite positive weights per request with zero shared mutable state.
 
-2. **Admissible A* Pathfinding (`AStarPathfinder`):**
-   - Employs custom 3D Euclidean distance admissible heuristic ($h(u, v) = \sqrt{\Delta x^2 + \Delta y^2 + \Delta z^2}$).
-   - Proven admissible ($h \le d^*$) and monotonic (consistent), reducing vertex expansions by $> 75\%$ compared to Dijkstra.
-   - Retains `DijkstraPathfinder` for baseline verification and fallback.
+2. **Admissible A* Pathfinding & Safe Fallback (`AStarPathfinder`):**
+   - Uses 3D Euclidean distance heuristic ($h(u, v) = \sqrt{\Delta x^2 + \Delta y^2 + \Delta z^2}$) over cost semantics where every edge weight satisfies $w(e) \ge \text{baseDistance}(e)$.
+   - Automatically activates a zero-heuristic Dijkstra-equivalent fallback (`RoutingAlgorithm.DIJKSTRA`) if any graph edge has `baseDistance < dist3D(u, v)` or missing coordinates.
+   - Retains `DijkstraPathfinder` as baseline verification and fallback solver.
 
 3. **Multi-Level Transitions & Digital Twin Alignment:**
    - Multi-level elevation continuity across Ground, Lower Concourse, Club Level, and Upper Concourse.
-   - Explicit modeling of `STAIRS`, `ELEVATOR`, `RAMP`, and `ESCALATOR`.
+   - Explicit modeling of `STAIRS`, `ELEVATOR`, `RAMP`, and `ESCALATOR` across both V2 and V5 node schemas.
    - Dual-frame coordinate projection: Every route node includes metric local offsets and Three.js 3D coordinates ($X_{\text{three}}, Y_{\text{three}}, Z_{\text{three}}$).
 
-4. **Universal Accessibility Routing (`RoutePreferences`):**
-   - `WHEELCHAIR` / `accessibleOnly`: Strictly prohibits staircases ($w = \infty$) and escalators; prioritizes elevators and ramps.
-   - `avoidStairs`: Imposes heavy impedance penalty ($20\times + 100\text{m}$) to prefer elevators/ramps while avoiding disconnected routing.
-   - Biomechanical stair ascent ($1.5\times + 2.0\times \Delta z$) vs descent ($1.1\times + 0.5\times |\Delta z|$) asymmetric weighting.
+4. **Universal Accessibility & Security Policy (`NavigationTraversalPolicy`, `NavigationAuthorizationService`):**
+   - `WHEELCHAIR` / `accessibleOnly`: Explicitly masks out staircases, escalators, and non-step-free attributes via `MaskSubgraph`, returning HTTP `422` (`NO_ACCESSIBLE_ROUTE`) when no accessible path exists.
+   - `avoidStairs`: Applies documented soft stair penalty ($20\times + 100\text{m}$) to prefer elevators/ramps while retaining connectivity fallback.
+   - Strict authorization: `simulationMode`, `POST /routes/preview`, `DELETE /cache`, and `includeUnverified=true` require `ROLE_STAFF` or `ROLE_COMMAND_ADMIN`; `STAFF_ONLY` and `EMERGENCY` routing require operator roles (`STAFF`, `INCIDENT_RESPONDER`, `COMMAND_ADMIN`); cached route retrieval (`GET /routes/{routeId}`) enforces authenticated owner-or-admin access.
 
-5. **Strict Provenance Quarantine & Simulation Mode:**
-   - Live production routing filters out all `DRAFT`, `ESTIMATED`, and `UNVERIFIED` nodes/edges.
-   - Simulation mode (`simulationMode = true` or `POST /routes/preview`) allows safe testing against draft CAD/BIM data with `isSimulation: true` response flag.
+5. **Versioned Cache & Redis Resilience (`NavigationGraphProvider`, `NavigationRouteCache`):**
+   - Coordinates snapshot versions across instances via Redis key `stadiumx:nav:graph:version:{stadiumId}`, discarding any stale mid-flight build whose version was superseded before completion.
+   - Degrades gracefully during Redis outages using bounded local fallback TTL (`redis-fallback-max-age-seconds`, default `60s`), and invalidates automatically `AFTER_COMMIT` on `StadiumSpatialDataUpdatedEvent`.
 
 6. **Context-Aware Turn-by-Turn Guidance (`TurnByTurnGenerator`):**
-   - Computes relative vector headings ($\Delta\theta$) for left/right/straight instructions.
-   - Explicit floor change prompts: "Climb stairs to Level 1 Concourse", "Take elevator to Club Level".
+   - Computes relative vector headings ($\Delta\theta$) for left/right/straight instructions and explicit floor transition prompts.
 
 ---
 
 ### Primary Navigation API Endpoints (`/api/v1/stadiums/{stadiumId}/navigation`)
-- `POST /api/v1/stadiums/{id}/navigation/routes` — Calculate optimal route between nodes or spatial points.
-- `GET /api/v1/stadiums/{id}/navigation/routes/{routeId}` — Retrieve cached calculated route.
-- `POST /api/v1/stadiums/{id}/navigation/routes/preview` — Calculate simulation route preview (draft/unverified data).
-- `DELETE /api/v1/stadiums/{id}/navigation/cache` — Invalidate stadium graph cache (Admin/Staff only).
+- `POST /api/v1/stadiums/{id}/navigation/routes` — Calculate optimal route between nodes or spatial points (privileged modes authenticated).
+- `GET /api/v1/stadiums/{id}/navigation/routes/{routeId}` — Retrieve cached calculated route (Authenticated owner or `COMMAND_ADMIN` only).
+- `POST /api/v1/stadiums/{id}/navigation/routes/preview` — Calculate simulation route preview against draft/unverified geometry (`STAFF`/`COMMAND_ADMIN` only, audited).
+- `DELETE /api/v1/stadiums/{id}/navigation/cache` — Invalidate stadium graph cache (`STAFF`/`COMMAND_ADMIN` only, audited).
 
 ---
 

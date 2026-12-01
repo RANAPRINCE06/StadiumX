@@ -14,6 +14,7 @@ import com.stadiumx.stadiums.api.dto.SpatialImportPreviewDto;
 import com.stadiumx.stadiums.api.dto.SpatialImportReportDto;
 import com.stadiumx.stadiums.api.dto.SpatialPointDto;
 import com.stadiumx.stadiums.api.dto.SpatialValidationErrorDto;
+import com.stadiumx.stadiums.api.event.StadiumSpatialDataUpdatedEvent;
 import com.stadiumx.stadiums.infrastructure.persistence.NavigationNodeRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.SeatingSectionRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.SpatialCoordinateReferenceRepository;
@@ -50,6 +51,8 @@ import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -71,6 +74,7 @@ public class SpatialImportServiceImpl implements SpatialImportService {
     private final SpatialValidationService spatialValidationService;
     private final CoordinateTransformationService coordinateTransformationService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     private final GeometryFactory geoFactory4326 = new GeometryFactory(new PrecisionModel(), 4326);
     private final GeometryFactory localFactory0 = new GeometryFactory(new PrecisionModel(), 0);
@@ -88,6 +92,27 @@ public class SpatialImportServiceImpl implements SpatialImportService {
                                     SpatialValidationService spatialValidationService,
                                     CoordinateTransformationService coordinateTransformationService,
                                     ObjectMapper objectMapper) {
+        this(stadiumRepository, stadiumLevelRepository, batchRepository, itemRepository, errorRepository,
+                venueGateRepository, seatingSectionRepository, stadiumFacilityRepository,
+                navigationNodeRepository, coordinateReferenceRepository, spatialValidationService,
+                coordinateTransformationService, objectMapper, null);
+    }
+
+    @Autowired
+    public SpatialImportServiceImpl(StadiumRepository stadiumRepository,
+                                    StadiumLevelRepository stadiumLevelRepository,
+                                    SpatialImportBatchRepository batchRepository,
+                                    SpatialImportItemRepository itemRepository,
+                                    SpatialValidationErrorRepository errorRepository,
+                                    VenueGateRepository venueGateRepository,
+                                    SeatingSectionRepository seatingSectionRepository,
+                                    StadiumFacilityRepository stadiumFacilityRepository,
+                                    NavigationNodeRepository navigationNodeRepository,
+                                    SpatialCoordinateReferenceRepository coordinateReferenceRepository,
+                                    SpatialValidationService spatialValidationService,
+                                    CoordinateTransformationService coordinateTransformationService,
+                                    ObjectMapper objectMapper,
+                                    ApplicationEventPublisher eventPublisher) {
         this.stadiumRepository = stadiumRepository;
         this.stadiumLevelRepository = stadiumLevelRepository;
         this.batchRepository = batchRepository;
@@ -101,6 +126,7 @@ public class SpatialImportServiceImpl implements SpatialImportService {
         this.spatialValidationService = spatialValidationService;
         this.coordinateTransformationService = coordinateTransformationService;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -283,7 +309,11 @@ public class SpatialImportServiceImpl implements SpatialImportService {
         // Update target entities provenance status to VERIFIED
         updateTargetEntitiesProvenance(batch, "VERIFIED");
 
-        return toBatchDto(batchRepository.save(batch));
+        SpatialImportBatchEntity saved = batchRepository.save(batch);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new StadiumSpatialDataUpdatedEvent(batch.getStadiumId(), "BATCH_VERIFIED"));
+        }
+        return toBatchDto(saved);
     }
 
     @Override
@@ -303,7 +333,11 @@ public class SpatialImportServiceImpl implements SpatialImportService {
         // Update target entities provenance status to PUBLISHED
         updateTargetEntitiesProvenance(batch, "PUBLISHED");
 
-        return toBatchDto(batchRepository.save(batch));
+        SpatialImportBatchEntity saved = batchRepository.save(batch);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new StadiumSpatialDataUpdatedEvent(batch.getStadiumId(), "BATCH_PUBLISHED"));
+        }
+        return toBatchDto(saved);
     }
 
     private ParsedBatchResult parseAndValidate(StadiumEntity stadium, CreateSpatialImportCommand cmd) {

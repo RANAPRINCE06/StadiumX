@@ -21,6 +21,7 @@ import com.stadiumx.stadiums.api.dto.StadiumDto;
 import com.stadiumx.stadiums.api.dto.StadiumFacilityDto;
 import com.stadiumx.stadiums.api.dto.StadiumLevelDto;
 import com.stadiumx.stadiums.api.dto.VenueGateDto;
+import com.stadiumx.stadiums.api.event.StadiumSpatialDataUpdatedEvent;
 import com.stadiumx.stadiums.infrastructure.persistence.NavigationEdgeRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.NavigationNodeRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.SeatingSectionRepository;
@@ -45,6 +46,8 @@ import org.locationtech.jts.geom.GeometryFactory;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,6 +64,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
     private final NavigationEdgeRepository navigationEdgeRepository;
     private final SpatialValidationService spatialValidationService;
     private final CoordinateTransformationService coordinateTransformationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private final GeometryFactory geoFactory4326 = new GeometryFactory(new PrecisionModel(), 4326);
     private final GeometryFactory localFactory0 = new GeometryFactory(new PrecisionModel(), 0);
@@ -75,6 +79,23 @@ public class StadiumServiceImpl implements StadiumPublicService {
                               NavigationEdgeRepository navigationEdgeRepository,
                               SpatialValidationService spatialValidationService,
                               CoordinateTransformationService coordinateTransformationService) {
+        this(stadiumRepository, stadiumLevelRepository, coordinateReferenceRepository, venueGateRepository,
+                seatingSectionRepository, stadiumFacilityRepository, navigationNodeRepository,
+                navigationEdgeRepository, spatialValidationService, coordinateTransformationService, null);
+    }
+
+    @Autowired
+    public StadiumServiceImpl(StadiumRepository stadiumRepository,
+                              StadiumLevelRepository stadiumLevelRepository,
+                              SpatialCoordinateReferenceRepository coordinateReferenceRepository,
+                              VenueGateRepository venueGateRepository,
+                              SeatingSectionRepository seatingSectionRepository,
+                              StadiumFacilityRepository stadiumFacilityRepository,
+                              NavigationNodeRepository navigationNodeRepository,
+                              NavigationEdgeRepository navigationEdgeRepository,
+                              SpatialValidationService spatialValidationService,
+                              CoordinateTransformationService coordinateTransformationService,
+                              ApplicationEventPublisher eventPublisher) {
         this.stadiumRepository = stadiumRepository;
         this.stadiumLevelRepository = stadiumLevelRepository;
         this.coordinateReferenceRepository = coordinateReferenceRepository;
@@ -85,6 +106,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
         this.navigationEdgeRepository = navigationEdgeRepository;
         this.spatialValidationService = spatialValidationService;
         this.coordinateTransformationService = coordinateTransformationService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -436,6 +458,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
         );
 
         NavigationNodeEntity saved = navigationNodeRepository.save(entity);
+        publishSpatialUpdate(cmd.stadiumId(), "NAVIGATION_NODE_CREATED");
         return toNavNodeDto(saved);
     }
 
@@ -462,6 +485,10 @@ public class StadiumServiceImpl implements StadiumPublicService {
     @Transactional
     public NavigationEdgeDto createNavigationEdge(CreateNavigationEdgeCommand cmd) {
         verifyStadiumExists(cmd.stadiumId());
+        if (cmd.sourceNodeId().equals(cmd.targetNodeId())) {
+            throw new BusinessValidationException("Navigation edge source and target nodes cannot be identical (self-loop rejected)");
+        }
+        spatialValidationService.validateProvenanceStatus(cmd.provenanceStatus());
         if (!navigationNodeRepository.existsById(cmd.sourceNodeId())) {
             throw new ResourceNotFoundException("Source navigation node", cmd.sourceNodeId());
         }
@@ -485,7 +512,14 @@ public class StadiumServiceImpl implements StadiumPublicService {
         }
 
         NavigationEdgeEntity saved = navigationEdgeRepository.save(entity);
+        publishSpatialUpdate(cmd.stadiumId(), "NAVIGATION_EDGE_CREATED");
         return toNavEdgeDto(saved);
+    }
+
+    private void publishSpatialUpdate(UUID stadiumId, String reason) {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new StadiumSpatialDataUpdatedEvent(stadiumId, reason));
+        }
     }
 
     private void verifyStadiumExists(UUID stadiumId) {
