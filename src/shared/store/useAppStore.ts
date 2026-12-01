@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import { UserProfile, UserRole, Seat } from '../types';
+import {
+  UserProfile,
+  UserRole,
+  Seat,
+  BackendUserProfile,
+  BackendUserRole,
+  BackendSyncStatus,
+  SimulatedGlobalAlert,
+} from '../types';
 
 export interface CartItem {
   id: number;
@@ -21,7 +29,16 @@ interface AppState {
   user: UserProfile | null;
   activeRole: UserRole;
   currentScreen: string;
-  
+
+  // Authoritative Spring Boot Identity State (separate from UI activeRole)
+  backendUser: BackendUserProfile | null;
+  backendRole: BackendUserRole | null;
+  backendSyncStatus: BackendSyncStatus;
+  backendSyncError: string | null;
+
+  // Explicit Global Alert Demo State
+  simulatedAlert: SimulatedGlobalAlert | null;
+
   // Seat Booking State
   selectedEventId: string | null;
   selectedSeats: Seat[];
@@ -36,7 +53,15 @@ interface AppState {
   setUser: (user: UserProfile | null) => void;
   setActiveRole: (role: UserRole) => void;
   setCurrentScreen: (screen: string) => void;
-  
+
+  setBackendUserLoading: () => void;
+  setBackendUser: (profile: BackendUserProfile | null) => void;
+  setBackendSyncError: (message: string) => void;
+  clearBackendUser: () => void;
+
+  triggerSimulatedAlert: (alert?: SimulatedGlobalAlert) => void;
+  clearSimulatedAlert: () => void;
+
   setSelectedEventId: (eventId: string | null) => void;
   toggleSeatSelection: (seat: Seat) => void;
   clearSeatSelection: () => void;
@@ -49,10 +74,28 @@ interface AppState {
   removeToast: (id: string) => void;
 }
 
+export function createDefaultSimulatedPerimeterAlert(): SimulatedGlobalAlert {
+  return {
+    id: 'SEC-9082-CRN',
+    title: 'UNAUTHORIZED PERIMETER BREACH',
+    details:
+      'Multiple unidentified thermal signatures detected bypassing security checkpoints. Automated turnstiles breached by group of 4 individuals. Immediate intervention required.',
+    location: 'SOUTH GATE // SECTOR 7',
+    time: new Date().toLocaleTimeString('en-US', { hour12: false }),
+  };
+}
+
 export const useAppStore = create<AppState>((set) => ({
   user: null,
   activeRole: 'user',
   currentScreen: 'login',
+
+  backendUser: null,
+  backendRole: null,
+  backendSyncStatus: 'unauthenticated',
+  backendSyncError: null,
+
+  simulatedAlert: null,
 
   selectedEventId: null,
   selectedSeats: [],
@@ -60,9 +103,61 @@ export const useAppStore = create<AppState>((set) => ({
   cart: [],
   toasts: [],
 
-  setUser: (user) => set({ user, activeRole: user?.role || 'user' }),
+  setUser: (user) =>
+    set((state) => ({
+      user,
+      activeRole: user?.role || 'user',
+      ...(user === null
+        ? {
+            backendUser: null,
+            backendRole: null,
+            backendSyncStatus: 'unauthenticated' as const,
+            backendSyncError: null,
+          }
+        : {
+            backendUser: state.backendUser,
+            backendRole: state.backendRole,
+            backendSyncStatus: state.backendSyncStatus,
+            backendSyncError: state.backendSyncError,
+          }),
+    })),
   setActiveRole: (activeRole) => set({ activeRole }),
   setCurrentScreen: (currentScreen) => set({ currentScreen }),
+
+  setBackendUserLoading: () =>
+    set({
+      backendUser: null,
+      backendRole: null,
+      backendSyncStatus: 'loading',
+      backendSyncError: null,
+    }),
+  setBackendUser: (backendUser) =>
+    set({
+      backendUser,
+      backendRole: backendUser ? backendUser.role : null,
+      backendSyncStatus: backendUser ? 'authenticated' : 'unauthenticated',
+      backendSyncError: null,
+    }),
+  setBackendSyncError: (message) =>
+    set({
+      backendUser: null,
+      backendRole: null,
+      backendSyncStatus: 'error',
+      backendSyncError: message,
+    }),
+  clearBackendUser: () =>
+    set({
+      backendUser: null,
+      backendRole: null,
+      backendSyncStatus: 'unauthenticated',
+      backendSyncError: null,
+    }),
+
+  triggerSimulatedAlert: (alert) =>
+    set({
+      simulatedAlert: alert ?? createDefaultSimulatedPerimeterAlert(),
+    }),
+  clearSimulatedAlert: () => set({ simulatedAlert: null }),
 
   setSelectedEventId: (selectedEventId) => set({ selectedEventId, selectedSeats: [] }),
   toggleSeatSelection: (seat) => set((state) => {

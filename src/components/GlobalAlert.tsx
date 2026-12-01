@@ -1,31 +1,49 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ShieldAlert, Crosshair, Radio, AlertOctagon } from 'lucide-react';
+import { useAppStore } from '@/shared/store/useAppStore';
+
+export const DEMO_ALERT_EVENT = 'stadiumx:trigger-demo-alert';
+
+export function triggerDemoGlobalAlert(): void {
+  useAppStore.getState().triggerSimulatedAlert();
+}
 
 export default function GlobalAlert() {
-  const [alert, setAlert] = useState<{ id: string, title: string, details: string, location: string, time: string } | null>(null);
+  const alert = useAppStore((state) => state.simulatedAlert);
+  const triggerSimulatedAlert = useAppStore((state) => state.triggerSimulatedAlert);
+  const clearSimulatedAlert = useAppStore((state) => state.clearSimulatedAlert);
   const [isResolved, setIsResolved] = useState(false);
+  const resolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    // Simulate real-time event detection after exactly 3.5 seconds
-    const timer = setTimeout(() => {
-      setAlert({
-        id: 'SEC-9082-CRN',
-        title: 'UNAUTHORIZED PERIMETER BREACH',
-        details: 'Multiple unidentified thermal signatures detected bypassing security checkpoints. Automated turnstiles breached by group of 4 individuals. Immediate intervention required.',
-        location: 'SOUTH GATE // SECTOR 7',
-        time: new Date().toLocaleTimeString('en-US', { hour12: false })
-      });
-    }, 3500);
-    
-    return () => clearTimeout(timer);
-  }, []);
+    const handleExplicitDemoEvent = () => {
+      setIsResolved(false);
+      triggerSimulatedAlert();
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener(DEMO_ALERT_EVENT, handleExplicitDemoEvent);
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(DEMO_ALERT_EVENT, handleExplicitDemoEvent);
+      }
+      if (resolveTimerRef.current) {
+        clearTimeout(resolveTimerRef.current);
+      }
+    };
+  }, [triggerSimulatedAlert]);
 
   const handleResolve = () => {
     setIsResolved(true);
-    setTimeout(() => {
-      setAlert(null);
+    if (resolveTimerRef.current) {
+      clearTimeout(resolveTimerRef.current);
+    }
+    resolveTimerRef.current = setTimeout(() => {
+      clearSimulatedAlert();
       setIsResolved(false);
-    }, 1500); // Wait for resolution animation
+    }, 1500);
   };
 
   if (!alert) return null;

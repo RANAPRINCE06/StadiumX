@@ -1,5 +1,28 @@
 export type UserRole = 'user' | 'staff' | 'admin';
 
+export type BackendUserRole = 'FAN' | 'STAFF' | 'INCIDENT_RESPONDER' | 'COMMAND_ADMIN';
+export type BackendUserStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+export type BackendSyncStatus = 'unauthenticated' | 'loading' | 'authenticated' | 'error';
+
+export interface BackendUserProfile {
+  id: string;
+  firebaseUid: string;
+  email: string | null;
+  phoneNumber: string | null;
+  displayName: string;
+  role: BackendUserRole;
+  status: BackendUserStatus;
+  createdAt: string;
+}
+
+export interface SimulatedGlobalAlert {
+  id: string;
+  title: string;
+  details: string;
+  location: string;
+  time: string;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;

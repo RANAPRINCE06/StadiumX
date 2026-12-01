@@ -50,7 +50,7 @@ VITE_API_URL="http://localhost:3001/api"
 VITE_SPRING_API_URL="http://localhost:8080/api/v1"
 ```
 
-### Backend Configuration (`backend-java/src/main/resources/application.yml`)
+### Backend Configuration (`backend-java/src/main/resources/application.yml` & `application-local.yml`)
 ```yaml
 stadiumx:
   firebase:
@@ -58,6 +58,15 @@ stadiumx:
     service-account-path: ${FIREBASE_CREDENTIALS_PATH:}
     mock-verifier-enabled: ${MOCK_FIREBASE_VERIFIER:false}
 ```
+
+#### Local Development with Real Firebase Browser JWTs
+By default, `SPRING_PROFILES_ACTIVE=local` loads `application-local.yml`, which sets `mock-verifier-enabled: ${MOCK_FIREBASE_VERIFIER:true}` (`MockFirebaseTokenVerifier` only accepts `mock-token:<uid>` strings, NOT real browser Firebase JWTs).
+
+To authenticate real React frontend browser sessions against Spring Boot locally:
+1. Ensure `MOCK_FIREBASE_VERIFIER=false` in the backend environment (do not modify production defaults).
+2. Ensure `FIREBASE_PROJECT_ID` matches the frontend `VITE_FIREBASE_PROJECT_ID` (e.g., `areana-493706`).
+3. Provide Google credentials via `FIREBASE_CREDENTIALS_PATH` (a local service account JSON outside version control) or Application Default Credentials (`gcloud auth application-default login`).
+4. Never place service account keys or admin credentials in frontend `VITE_*` variables.
 
 ---
 

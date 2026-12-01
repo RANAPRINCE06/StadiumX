@@ -26,7 +26,7 @@ public class FirebaseSecurityConfiguration {
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
 
-    @Value("${stadiumx.security.cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
+    @Value("${stadiumx.security.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,https://stadium-x-phi.vercel.app}")
     private String allowedOrigins;
 
     public FirebaseSecurityConfiguration(FirebaseAuthenticationFilter firebaseAuthenticationFilter,

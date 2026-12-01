@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/shared/lib/queryClient';
 import { useAppStore } from '@/shared/store/useAppStore';
-import { onAuthStateChange, signOut, db } from '@/shared/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { onAuthStateChange, signOut } from '@/shared/lib/firebase';
+import { createAuthSessionCoordinator, defaultResolveFirestoreRole } from '@/shared/lib/authSync';
+import { fetchCurrentSpringUserProfile } from '@/shared/lib/api';
 import { ensureUserProfile } from '@/lib/db';
-import { StadiumEvent, Seat, Booking, UserRole } from '@/shared/types';
+import { StadiumEvent, Seat, Booking } from '@/shared/types';
 
 import Layout from '@/components/Layout';
 import Login from '@/screens/Login';
@@ -30,65 +31,55 @@ export default function App() {
     setCurrentScreen,
     user,
     setUser,
-    activeRole,
     setActiveRole,
+    setBackendUserLoading,
+    setBackendUser,
+    setBackendSyncError,
+    clearBackendUser,
     addToast
   } = useAppStore();
 
   const [isInitializing, setIsInitializing] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<StadiumEvent | null>(null);
   const [checkoutSeats, setCheckoutSeats] = useState<Seat[] | null>(null);
+  const authCoordinatorRef = useRef<ReturnType<typeof createAuthSessionCoordinator> | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChange(async (firebaseUser) => {
-      if (firebaseUser) {
-        const email = firebaseUser.email || '';
-        let role: UserRole = 'user';
+    const coordinator = createAuthSessionCoordinator({
+      resolveFirestoreRole: (firebaseUser) => defaultResolveFirestoreRole(firebaseUser),
+      ensureFirestoreProfile: (firebaseUser) => ensureUserProfile(firebaseUser),
+      fetchSpringUserProfile: () => fetchCurrentSpringUserProfile(),
+      setUser,
+      setActiveRole,
+      setBackendUserLoading,
+      setBackendUser,
+      setBackendSyncError,
+      clearBackendUser,
+      onInitialized: () => setIsInitializing(false),
+    });
+    authCoordinatorRef.current = coordinator;
 
-        try {
-          // Attempt profile resolution from Firestore
-          const userDocRef = doc(db, 'users', firebaseUser.uid);
-          const snap = await getDoc(userDocRef);
-          if (snap.exists() && snap.data().role) {
-            role = snap.data().role as UserRole;
-          } else if (import.meta.env.DEV && email.toLowerCase() === 'admin@stadiumx.com') {
-            role = 'admin';
-          } else if (import.meta.env.DEV && email.toLowerCase() === 'vip@stadiumx.com') {
-            role = 'staff';
-          }
-
-          // Asynchronously ensure profile document exists in Firestore
-          ensureUserProfile(firebaseUser).catch(err => {
-            console.warn('[StadiumX] Profile creation sync note:', err.message);
-          });
-        } catch (e) {
-          // Fallback safely for development or offline mode
-          if (import.meta.env.DEV && email.toLowerCase() === 'admin@stadiumx.com') {
-            role = 'admin';
-          } else if (import.meta.env.DEV && email.toLowerCase() === 'vip@stadiumx.com') {
-            role = 'staff';
-          }
-        }
-
-        setUser({
-          uid: firebaseUser.uid,
-          email: email || 'fan@stadiumx.com',
-          displayName: firebaseUser.displayName || (role === 'admin' ? 'Admin Operator' : role === 'staff' ? 'VIP Staff' : 'Customer'),
-          photoURL: firebaseUser.photoURL,
-          role,
-        });
-        setActiveRole(role);
-      } else {
-        setUser(null);
-      }
-      setIsInitializing(false);
+    const unsubscribe = onAuthStateChange((firebaseUser) => {
+      void coordinator.handleAuthChange(firebaseUser);
     });
 
-    return () => unsubscribe();
-  }, []);
+    return () => {
+      coordinator.invalidate();
+      unsubscribe();
+    };
+  }, [
+    setUser,
+    setActiveRole,
+    setBackendUserLoading,
+    setBackendUser,
+    setBackendSyncError,
+    clearBackendUser,
+  ]);
 
   const handleLogout = async () => {
+    authCoordinatorRef.current?.invalidate();
     await signOut();
+    clearBackendUser();
     setUser(null);
     setCurrentScreen('login');
     addToast({ title: 'Logged Out', message: 'Session closed securely.', type: 'info' });

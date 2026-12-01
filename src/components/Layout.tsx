@@ -9,6 +9,7 @@ import {
   Users,
   CreditCard,
   ShieldAlert,
+  AlertOctagon,
   HelpCircle,
   LogOut,
   QrCode,
@@ -23,7 +24,7 @@ interface LayoutProps {
 }
 
 export default function Layout({ children, onLogout }: LayoutProps) {
-  const { currentScreen, setCurrentScreen, user, activeRole, toasts, removeToast } = useAppStore();
+  const { currentScreen, setCurrentScreen, user, activeRole, toasts, removeToast, triggerSimulatedAlert } = useAppStore();
 
   if (currentScreen === 'home') {
     return <>{children}</>;
@@ -98,6 +99,18 @@ export default function Layout({ children, onLogout }: LayoutProps) {
               <span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
               <Bell className="w-5 h-5" />
             </button>
+            {(activeRole === 'admin' || activeRole === 'staff') && (
+              <button
+                type="button"
+                onClick={() => triggerSimulatedAlert()}
+                title="Trigger Simulated Security Alert Demo"
+                aria-label="Trigger Simulated Security Alert Demo"
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors font-mono text-[10px] uppercase tracking-wider"
+              >
+                <AlertOctagon className="w-3.5 h-3.5" />
+                Demo Alert
+              </button>
+            )}
             <button onClick={() => setCurrentScreen('zenith')} className="hover:text-cyan-400 transition-colors hidden md:block">
               <Settings className="w-5 h-5" />
             </button>
