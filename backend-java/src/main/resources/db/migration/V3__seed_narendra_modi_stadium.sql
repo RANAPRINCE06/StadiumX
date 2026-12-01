@@ -152,8 +152,8 @@ BEGIN
         is_bidirectional, accessibility_attributes, traversal_status
     ) VALUES
         (v_stadium_id, v_node_1_id, v_node_2_id, 60.00, 'WALKING', true, '{"step_free": true}'::jsonb, 'OPEN'),
-        (v_node_2_id, v_node_3_id, 60.00, 'WALKING', true, '{"step_free": true}'::jsonb, 'OPEN'),
-        (v_node_2_id, v_node_4_id, 52.89, 'WALKING', true, '{"step_free": true}'::jsonb, 'OPEN')
+        (v_stadium_id, v_node_2_id, v_node_3_id, 60.00, 'WALKING', true, '{"step_free": true}'::jsonb, 'OPEN'),
+        (v_stadium_id, v_node_2_id, v_node_4_id, 52.89, 'WALKING', true, '{"step_free": true}'::jsonb, 'OPEN')
     ON CONFLICT DO NOTHING;
 
 END $$;
