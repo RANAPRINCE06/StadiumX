@@ -1,159 +1,363 @@
-import { Users, Activity, BarChart2, ShieldAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Compass, Layers, MapPin, ShieldCheck } from 'lucide-react';
+import {
+  useNavigationGraphNodes,
+  useStadiumStructure,
+  useStadiums,
+  useCalculateRoute,
+  usePreviewRoute,
+} from '@/features/navigation/hooks/useNavigationData';
+import {
+  canInspectUnverifiedOrSimulate,
+  canUsePrivilegedTravelMode,
+  hasNonVerifiedGraphData,
+  normalizePreferencesForTravelMode,
+} from '@/features/navigation/navigationUtils';
+import { NavigationControls } from '@/features/navigation/components/NavigationControls';
+import {
+  NavigationErrorAlert,
+  NavigationSkeletonBlock,
+  NavigationStatusBanner,
+} from '@/features/navigation/components/NavigationStatus';
+import { RouteSummaryCard } from '@/features/navigation/components/RouteSummaryCard';
+import { TurnByTurnGuidance } from '@/features/navigation/components/TurnByTurnGuidance';
+import { useAppStore } from '@/shared/store/useAppStore';
+import type { RoutePreferences, RouteResponse, TravelMode } from '@/shared/types/navigation';
+
+const DEFAULT_PREFERENCES: RoutePreferences = {
+  avoidStairs: false,
+  preferElevator: false,
+  accessibleOnly: false,
+  travelMode: 'WALK',
+  algorithm: 'ASTAR',
+  simulationMode: false,
+};
 
 export default function NavigationRoute() {
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const auth = { backendRole, backendSyncStatus };
+
+  const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(null);
+  const [selectedLevelId, setSelectedLevelId] = useState<string | null>(null);
+  const [startNodeId, setStartNodeId] = useState<string | null>(null);
+  const [targetNodeId, setTargetNodeId] = useState<string | null>(null);
+  const [includeUnverified, setIncludeUnverified] = useState(false);
+  const [preferences, setPreferences] = useState<RoutePreferences>(DEFAULT_PREFERENCES);
+  const [activeRoute, setActiveRoute] = useState<RouteResponse | null>(null);
+  const [routeError, setRouteError] = useState<unknown>(null);
+
+  const stadiumsQuery = useStadiums();
+  const stadiums = stadiumsQuery.data ?? [];
+  const effectiveStadiumId = selectedStadiumId ?? (stadiums[0]?.id ?? null);
+
+  const effectiveIncludeUnverified =
+    canInspectUnverifiedOrSimulate(auth) && includeUnverified;
+
+  const currentTravelMode: TravelMode =
+    preferences.travelMode && canUsePrivilegedTravelMode(preferences.travelMode, auth)
+      ? preferences.travelMode
+      : 'WALK';
+
+  const effectivePreferences: RoutePreferences = {
+    ...preferences,
+    travelMode: currentTravelMode,
+  };
+
+  const structure = useStadiumStructure(effectiveStadiumId);
+  const nodesQuery = useNavigationGraphNodes(effectiveStadiumId, {
+    levelId: selectedLevelId ?? undefined,
+    includeUnverified: effectiveIncludeUnverified,
+  });
+
+  const nodes = nodesQuery.data ?? [];
+
+  const calculateRouteMutation = useCalculateRoute(effectiveStadiumId ?? '');
+  const previewRouteMutation = usePreviewRoute(effectiveStadiumId ?? '');
+
+  const clearRouteOutput = () => {
+    setActiveRoute(null);
+    setRouteError(null);
+  };
+
+  const handleSelectStadium = (stadiumId: string) => {
+    setSelectedStadiumId(stadiumId);
+    setSelectedLevelId(null);
+    setStartNodeId(null);
+    setTargetNodeId(null);
+    clearRouteOutput();
+  };
+
+  const handleSelectLevel = (levelId: string | null) => {
+    setSelectedLevelId(levelId);
+    setStartNodeId(null);
+    setTargetNodeId(null);
+    clearRouteOutput();
+  };
+
+  const handleToggleIncludeUnverified = (next: boolean) => {
+    setIncludeUnverified(next);
+    setStartNodeId(null);
+    setTargetNodeId(null);
+    clearRouteOutput();
+  };
+
+  const handleSelectTravelMode = (mode: TravelMode) => {
+    setPreferences((prev) =>
+      normalizePreferencesForTravelMode({
+        ...prev,
+        travelMode: mode,
+      }),
+    );
+    clearRouteOutput();
+  };
+
+  const handleChangePreferences = (next: RoutePreferences) => {
+    setPreferences(normalizePreferencesForTravelMode(next));
+    clearRouteOutput();
+  };
+
+  const handleSwapNodes = () => {
+    setStartNodeId(targetNodeId);
+    setTargetNodeId(startNodeId);
+    clearRouteOutput();
+  };
+
+  const handleCalculateLiveRoute = () => {
+    if (!effectiveStadiumId || !startNodeId || !targetNodeId) {
+      return;
+    }
+    setRouteError(null);
+    calculateRouteMutation.mutate(
+      {
+        startNodeId,
+        targetNodeId,
+        preferences: {
+          ...effectivePreferences,
+          simulationMode: false,
+        },
+      },
+      {
+        onSuccess: (response) => {
+          setActiveRoute(response);
+          setRouteError(null);
+        },
+        onError: (err) => {
+          setActiveRoute(null);
+          setRouteError(err);
+        },
+      },
+    );
+  };
+
+  const handleCalculateSimulationPreview = () => {
+    if (!effectiveStadiumId || !startNodeId || !targetNodeId) {
+      return;
+    }
+    if (!canInspectUnverifiedOrSimulate(auth)) {
+      return;
+    }
+    setRouteError(null);
+    previewRouteMutation.mutate(
+      {
+        startNodeId,
+        targetNodeId,
+        preferences: {
+          ...effectivePreferences,
+          simulationMode: true,
+        },
+      },
+      {
+        onSuccess: (response) => {
+          setActiveRoute(response);
+          setRouteError(null);
+        },
+        onError: (err) => {
+          setActiveRoute(null);
+          setRouteError(err);
+        },
+      },
+    );
+  };
+
+  const isCalculating =
+    calculateRouteMutation.isPending || previewRouteMutation.isPending;
+  const nonVerifiedLoaded = hasNonVerifiedGraphData(nodes);
+  const selectedStadium = stadiums.find((s) => s.id === effectiveStadiumId) ?? null;
+
   return (
-    <div className="w-full h-[calc(100vh-72px)] relative bg-surface-container-lowest overflow-hidden">
-      {/* 3D Stadium Background */}
-      <div className="absolute inset-0 z-0 flex items-center justify-center bg-black">
-          <div className="relative w-full max-w-5xl aspect-[16/9] flex items-center justify-center opacity-70">
-            <img 
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuCwn0J6k_o3A31NR7YG5F67YzSDZzk6jswV7M2hPMuF8wmk9Pbn775STm8qXMMrozrI1mUO1ZxhQCmjFK3TmQbwHwlusuUSM6Pam8-C1zrdomqf0mXP9OmT2UiJZT3WO-HKyTXwvr8WF8socqOcEG0a-qsqTK7uMt5YHrho8U073c8L8Rx3vNKL3hOn6IXkhmfzW_N4rulhnYneddH1txEgZhE8LkF04S4dBFOu2a_Iz-saN0m8AxBUBipqQhoLCq3Em3cr1kEq2mQ" 
-              alt="3D Stadium Cutaway" 
-              className="w-full h-full object-cover mix-blend-screen scale-[1.05]" 
-              style={{ filter: "hue-rotate(20deg) brightness(80%) contrast(120%)" }}
-            />
-            {/* Vector Flow Overlay - Simulating Crowd Movement overlay exactly over image */}
-            <div className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center mix-blend-screen overflow-hidden">
-                <svg className="w-full h-full" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1000 562">
-                    <defs>
-                        <linearGradient id="flow-cyan" x1="0%" x2="100%" y1="0%" y2="0%">
-                            <stop offset="0%" stopColor="transparent"></stop>
-                            <stop offset="50%" stopColor="rgba(0,210,255,1)"></stop>
-                            <stop offset="100%" stopColor="transparent"></stop>
-                        </linearGradient>
-                        <linearGradient id="flow-red" x1="0%" x2="100%" y1="0%" y2="0%">
-                            <stop offset="0%" stopColor="transparent"></stop>
-                            <stop offset="50%" stopColor="rgba(239,68,68,1)"></stop>
-                            <stop offset="100%" stopColor="transparent"></stop>
-                        </linearGradient>
-                    </defs>
+    <div className="min-h-full w-full bg-background relative px-4 sm:px-6 lg:px-10 py-6 md:py-8">
+      <div className="max-w-[1600px] mx-auto space-y-6">
+        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-6">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[10px] font-mono font-bold uppercase tracking-widest">
+                <Compass className="w-3.5 h-3.5" />
+                Indoor Wayfinding Engine
+              </span>
+              {selectedStadium && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-zinc-300 text-[10px] font-mono uppercase tracking-wider">
+                  <MapPin className="w-3 h-3 text-cyan-400" />
+                  {selectedStadium.name} ({selectedStadium.code})
+                </span>
+              )}
+            </div>
+            <h1 className="font-headline font-black text-3xl md:text-4xl text-white tracking-tight uppercase text-glow">
+              INDOOR <span className="text-primary">NAVIGATION</span>
+            </h1>
+            <p className="text-xs md:text-sm text-zinc-400 max-w-2xl">
+              Compute accessible, corridor-aware indoor paths and turn-by-turn venue guidance directly from the Spring Boot spatial graph engine.
+            </p>
+          </div>
 
-                    {/* Path 1: Nominal North ingress (wrapping around center) */}
-                    <path d="M 100 500 Q 150 200 400 150 T 800 200" fill="none" stroke="rgba(0,210,255,0.1)" strokeWidth="15" strokeLinecap="round"></path>
-                    <path className="animate-dash-flow" strokeDasharray="10 30" style={{ animationDuration: '3s' }} d="M 100 500 Q 150 200 400 150 T 800 200" fill="none" stroke="url(#flow-cyan)" strokeWidth="4" strokeLinecap="round"></path>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 flex items-center gap-2.5">
+              <Layers className="w-4 h-4 text-cyan-400" />
+              <div className="font-mono">
+                <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
+                  Venue Levels
+                </span>
+                <span className="text-sm font-bold text-white">
+                  {structure.levels.length}
+                </span>
+              </div>
+            </div>
 
-                    {/* Path 2: Nominal South ingress (wrapping around center) */}
-                    <path d="M 900 350 Q 850 500 500 500 T 150 350" fill="none" stroke="rgba(0,210,255,0.1)" strokeWidth="10" strokeLinecap="round"></path>
-                    <path className="animate-dash-flow" strokeDasharray="8 20" style={{ animationDuration: '4s' }} d="M 900 350 Q 850 500 500 500 T 150 350" fill="none" stroke="url(#flow-cyan)" strokeWidth="3" strokeLinecap="round"></path>
-                    
-                    {/* Path 3: Warning Cross-flow */}
-                    <path d="M 200 150 Q 500 80 800 150" fill="none" stroke="rgba(250,204,21,0.1)" strokeWidth="8" strokeLinecap="round"></path>
-                    <path className="animate-dash-flow" strokeDasharray="15 40" style={{ animationDuration: '2s' }} d="M 200 150 Q 500 80 800 150" fill="none" stroke="rgba(250,204,21,0.8)" strokeWidth="2" strokeLinecap="round"></path>
-
-                    {/* Path 4: Bottleneck (Red) */}
-                    <path d="M 750 500 L 650 450 L 600 350" fill="none" stroke="rgba(239,68,68,0.2)" strokeWidth="20" strokeLinecap="round"></path>
-                    <path className="animate-dash-flow" strokeDasharray="5 10" style={{ animationDuration: '6s' }} d="M 750 500 L 650 450 L 600 350" fill="none" stroke="url(#flow-red)" strokeWidth="6" strokeLinecap="round"></path>
-
-                    {/* Nodes (placed around edges) */}
-                    <circle className="animate-pulse drop-shadow-[0_0_10px_#00d2ff]" cx="800" cy="200" fill="#00d2ff" r="6"></circle>
-                    <circle className="animate-ping" cx="600" cy="350" fill="#ef4444" r="8"></circle>
-                    <circle cx="600" cy="350" fill="#ef4444" r="4"></circle>
-                </svg>
+            <div className="rounded-xl bg-black/50 border border-white/10 px-4 py-2.5 flex items-center gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-cyan-400" />
+              <div className="font-mono">
+                <span className="text-[10px] uppercase tracking-wider text-zinc-400 block">
+                  Graph Access
+                </span>
+                <span className="text-xs font-bold text-white uppercase">
+                  {effectiveIncludeUnverified ? 'Simulation / Unverified' : 'Verified Only'}
+                </span>
+              </div>
             </div>
           </div>
-          
-          {/* Gradient blends over everything */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-transparent to-[#0A0A0A] opacity-100 pointer-events-none"></div>
-          <div className="absolute inset-0 bg-gradient-to-l from-[#0A0A0A] via-transparent to-[#0A0A0A] opacity-90 pointer-events-none"></div>
-          <div className="absolute inset-0 bg-[linear-gradient(rgba(0,210,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(0,210,255,0.02)_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none"></div>
-      </div>
+        </header>
 
-      <div className="relative z-10 w-full h-full flex flex-col p-6 md:p-12 justify-between pointer-events-none">
-          <div className="flex flex-col md:flex-row justify-between items-start w-full gap-6">
-              <div className="pointer-events-auto">
-                  <h1 className="font-headline font-black text-4xl md:text-5xl text-white tracking-tighter drop-shadow-xl uppercase text-glow">
-                      CROWD <span className="text-primary">DYNAMICS</span>
-                  </h1>
-                  <div className="flex items-center gap-3 mt-3">
-                      <span className="bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 px-3 py-1 rounded-full text-[10px] font-mono font-bold uppercase tracking-widest flex items-center gap-2">
-                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_#00d2ff]"></span>
-                          Live Vector Mapping
-                      </span>
-                      <span className="text-zinc-500 text-[10px] font-mono font-bold uppercase tracking-widest">
-                          TICK RATE: 64Hz
-                      </span>
-                  </div>
-              </div>
-
-              <div className="pointer-events-auto flex gap-4">
-                  <div className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl p-4 flex flex-col min-w-[140px]">
-                      <span className="text-zinc-500 text-[9px] font-mono font-bold tracking-widest uppercase mb-1">Total Throughput</span>
-                      <div className="font-headline font-black text-3xl text-white tracking-tighter flex items-end gap-1">
-                          14.2<span className="text-cyan-400 text-sm font-bold mb-1">K/m</span>
-                      </div>
-                  </div>
-                  <div className="bg-red-950/40 backdrop-blur-xl border border-red-500/30 rounded-xl p-4 flex flex-col min-w-[140px]">
-                      <span className="text-red-400/80 text-[9px] font-mono font-bold tracking-widest uppercase mb-1 flex items-center gap-1.5"><ShieldAlert className="w-3 h-3"/> Active Chokes</span>
-                      <div className="font-headline font-black text-3xl text-red-500 tracking-tighter flex items-end gap-1">
-                          02<span className="text-red-500/60 text-sm font-bold mb-1">ZONES</span>
-                      </div>
-                  </div>
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-5 xl:col-span-4">
+            <NavigationControls
+              stadiums={stadiums}
+              stadiumsLoading={stadiumsQuery.isLoading}
+              stadiumsError={stadiumsQuery.error}
+              selectedStadiumId={effectiveStadiumId}
+              onSelectStadium={handleSelectStadium}
+              levels={structure.levels}
+              selectedLevelId={selectedLevelId}
+              onSelectLevel={handleSelectLevel}
+              nodes={nodes}
+              nodesLoading={nodesQuery.isLoading}
+              nodesError={nodesQuery.error}
+              startNodeId={startNodeId}
+              targetNodeId={targetNodeId}
+              onSelectStartNode={(id) => {
+                setStartNodeId(id);
+                clearRouteOutput();
+              }}
+              onSelectTargetNode={(id) => {
+                setTargetNodeId(id);
+                clearRouteOutput();
+              }}
+              onSwapNodes={handleSwapNodes}
+              includeUnverified={effectiveIncludeUnverified}
+              onToggleIncludeUnverified={handleToggleIncludeUnverified}
+              preferences={effectivePreferences}
+              onChangePreferences={handleChangePreferences}
+              onSelectTravelMode={handleSelectTravelMode}
+              onCalculateLiveRoute={handleCalculateLiveRoute}
+              onCalculateSimulationPreview={handleCalculateSimulationPreview}
+              onResetRoute={clearRouteOutput}
+              hasActiveRoute={Boolean(activeRoute)}
+              isCalculatingLive={calculateRouteMutation.isPending}
+              isCalculatingPreview={previewRouteMutation.isPending}
+              auth={auth}
+            />
           </div>
 
-          <div className="pointer-events-auto flex flex-col lg:flex-row gap-6 mt-auto">
-              <div className="bg-black/80 backdrop-blur-xl rounded-2xl p-6 border border-white/10 shadow-2xl w-full lg:w-[480px] flex flex-col gap-6 relative overflow-hidden group">
-                  <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-500 via-primary to-transparent opacity-80"></div>
-                  
-                  <div className="flex items-center gap-4 relative z-10">
-                      <div className="w-12 h-12 rounded bg-cyan-500/10 flex items-center justify-center border border-cyan-500/30 text-cyan-400">
-                          <Users className="w-6 h-6" />
-                      </div>
-                      <div>
-                          <div className="text-white font-black text-xl tracking-tighter uppercase">Global Density Matrix</div>
-                          <div className="text-zinc-500 text-[10px] font-mono font-bold tracking-widest uppercase flex items-center gap-1 mt-0.5">
-                            Real-time volume aggregation
-                          </div>
-                      </div>
-                  </div>
+          <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+            {isCalculating && (
+              <section className="glass-panel rounded-2xl p-6 border border-cyan-500/30 space-y-4">
+                <p className="font-mono text-xs uppercase tracking-widest text-cyan-300">
+                  Computing shortest path via Spring Boot routing engine...
+                </p>
+                <NavigationSkeletonBlock rows={4} />
+              </section>
+            )}
 
-                  <div className="flex flex-col gap-4 relative z-10 pt-2 border-t border-white/5">
-                      <div className="flex flex-col gap-2">
-                          <div className="flex justify-between items-center text-[10px] font-mono font-bold uppercase tracking-widest">
-                             <span className="text-zinc-400">CONCOURSE A // NORTH</span>
-                             <span className="text-cyan-400">NOMINAL</span>
-                          </div>
-                          <div className="w-full bg-zinc-900 rounded-full h-1 overflow-hidden">
-                             <div className="bg-cyan-500 h-full w-[45%]"></div>
-                          </div>
-                      </div>
-                      <div className="flex flex-col gap-2">
-                          <div className="flex justify-between items-center text-[10px] font-mono font-bold uppercase tracking-widest">
-                             <span className="text-zinc-400">LEVEL 2 // EAST STAIRS</span>
-                             <span className="text-yellow-400">ELEVATED</span>
-                          </div>
-                          <div className="w-full bg-zinc-900 rounded-full h-1 overflow-hidden">
-                             <div className="bg-yellow-500 h-full w-[78%]"></div>
-                          </div>
-                      </div>
-                      <div className="flex flex-col gap-2 relative">
-                          <div className="absolute inset-0 bg-red-500/10 animate-pulse -mx-2 px-2 rounded -my-1 py-1"></div>
-                          <div className="flex justify-between items-center text-[10px] font-mono font-bold uppercase tracking-widest relative z-10">
-                             <span className="text-white">SOUTH GATE // EXIT 4</span>
-                             <span className="text-red-400 font-black">BOTTLENECK</span>
-                          </div>
-                          <div className="w-full bg-zinc-900 rounded-full h-1 overflow-hidden relative z-10 box-shadow-[0_0_10px_#ef4444]">
-                             <div className="bg-red-500 h-full w-[98%]"></div>
-                          </div>
-                      </div>
-                  </div>
-              </div>
+            {!isCalculating && routeError ? (
+              <NavigationErrorAlert error={routeError} />
+            ) : null}
 
-              <div className="flex gap-4 items-end ml-auto">
-                  <button onClick={() => alert("Historical Analytics matrix loading...")} className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl p-4 flex flex-col items-center justify-center gap-3 hover:bg-white/10 hover:border-cyan-500/50 transition-all w-28 h-28 group">
-                      <BarChart2 className="text-zinc-500 group-hover:text-cyan-400 w-8 h-8 transition-colors duration-300" />
-                      <span className="text-[9px] font-mono font-bold tracking-widest uppercase text-zinc-400 group-hover:text-white">Historical</span>
-                  </button>
-                  <button onClick={() => alert("Predictive Algorithm mapping underway...")} className="bg-black/60 backdrop-blur-xl border border-white/10 rounded-xl p-4 flex flex-col items-center justify-center gap-3 hover:bg-white/10 hover:border-cyan-500/50 transition-all w-28 h-28 group">
-                      <Activity className="text-zinc-500 group-hover:text-cyan-400 w-8 h-8 transition-colors duration-300" />
-                      <span className="text-[9px] font-mono font-bold tracking-widest uppercase text-zinc-400 group-hover:text-white">Predictive</span>
-                  </button>
-                  <button onClick={() => alert("Recalibrating Crowd flow parameters...")} className="bg-cyan-500/10 rounded-xl p-4 flex flex-col items-center justify-center gap-3 hover:bg-cyan-500/20 transition-all w-28 h-28 border border-cyan-500/50 shadow-[0_0_25px_rgba(0,210,255,0.2)]">
-                      <Users className="text-cyan-400 w-8 h-8 drop-shadow-md" />
-                      <span className="text-[9px] font-mono font-bold tracking-widest uppercase text-cyan-400">Recalibrate</span>
-                  </button>
-              </div>
+            {!isCalculating && activeRoute && (
+              <>
+                <RouteSummaryCard
+                  route={activeRoute}
+                  hasNonVerifiedSourceData={nonVerifiedLoaded}
+                />
+                <TurnByTurnGuidance route={activeRoute} />
+              </>
+            )}
+
+            {!isCalculating && !routeError && !activeRoute && (
+              <section className="glass-panel rounded-2xl p-8 border border-white/10 space-y-4">
+                <h2 className="font-headline font-bold text-lg uppercase tracking-tight text-white">
+                  Ready To Compute Indoor Route
+                </h2>
+                <p className="text-sm text-zinc-400 leading-relaxed max-w-xl">
+                  Choose a stadium venue, select distinct origin and destination waypoints, pick your travel mode, and click{' '}
+                  <span className="text-cyan-300 font-mono">Calculate Route</span>{' '}
+                  to inspect backend distance metrics and step-by-step navigation instructions.
+                </p>
+                {structure.gates.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                    <div className="rounded-xl bg-black/40 border border-white/10 p-3">
+                      <span className="text-[10px] font-mono uppercase text-zinc-400 block">
+                        Gates
+                      </span>
+                      <span className="text-lg font-headline font-bold text-white">
+                        {structure.gates.length}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-black/40 border border-white/10 p-3">
+                      <span className="text-[10px] font-mono uppercase text-zinc-400 block">
+                        Sections
+                      </span>
+                      <span className="text-lg font-headline font-bold text-white">
+                        {structure.sections.length}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-black/40 border border-white/10 p-3">
+                      <span className="text-[10px] font-mono uppercase text-zinc-400 block">
+                        Facilities
+                      </span>
+                      <span className="text-lg font-headline font-bold text-white">
+                        {structure.facilities.length}
+                      </span>
+                    </div>
+                    <div className="rounded-xl bg-black/40 border border-white/10 p-3">
+                      <span className="text-[10px] font-mono uppercase text-zinc-400 block">
+                        Loaded Nodes
+                      </span>
+                      <span className="text-lg font-headline font-bold text-white">
+                        {nodes.length}
+                      </span>
+                    </div>
+                  </div>
+                )}
+                {!effectiveIncludeUnverified && nodes.length === 0 && !nodesQuery.isLoading && (
+                  <NavigationStatusBanner
+                    tone="info"
+                    title="Verified Public Graph Status"
+                    message="Public navigation displays only VERIFIED or PUBLISHED waypoints. Synthetic/placeholder pilot nodes require an authorized STAFF or COMMAND_ADMIN simulation preview."
+                  />
+                )}
+              </section>
+            )}
           </div>
+        </div>
       </div>
     </div>
   );
