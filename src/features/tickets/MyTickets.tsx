@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Ticket } from '@/shared/types';
 import { useAppStore } from '@/shared/store/useAppStore';
-import { QrCode, Ticket as TicketIcon, Calendar, MapPin, CheckCircle, Download } from 'lucide-react';
+import { useNavigationGraphNodes, useStadiumStructure, useStadiums } from '@/features/navigation/hooks/useNavigationData';
+import { resolveTicketNavigationEligibility } from '@/features/navigation/navigationContext';
+import { QrCode, Compass, FlaskConical, Download, AlertTriangle } from 'lucide-react';
 
 const DEMO_CUSTOMER_TICKETS: Ticket[] = [
   {
@@ -33,9 +35,79 @@ const DEMO_CUSTOMER_TICKETS: Ticket[] = [
 ];
 
 export default function MyTickets() {
-  const { user } = useAppStore();
+  const user = useAppStore((state) => state.user);
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
+  const setNavigationContext = useAppStore((state) => state.setNavigationContext);
+  const auth = { backendRole, backendSyncStatus };
+
   const [tickets] = useState<Ticket[]>(DEMO_CUSTOMER_TICKETS);
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(tickets[0] || null);
+  const visibleTickets = tickets.filter(
+    (t) => !user?.uid || t.userId === 'user_123' || t.userId === user.uid,
+  );
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(
+    visibleTickets[0] || null,
+  );
+
+  const stadiumsQuery = useStadiums();
+  const backendStadiums = stadiumsQuery.data ?? [];
+
+  const preliminaryEligibility = resolveTicketNavigationEligibility({
+    ticket: selectedTicket,
+    backendStadiums,
+    verifiedGates: [],
+    verifiedNodes: [],
+    auth,
+  });
+
+  const matchedStadiumId = preliminaryEligibility.stadium?.id ?? null;
+  const structure = useStadiumStructure(matchedStadiumId);
+  const verifiedNodesQuery = useNavigationGraphNodes(matchedStadiumId, {
+    includeUnverified: false,
+  });
+
+  const eligibility = resolveTicketNavigationEligibility({
+    ticket: selectedTicket,
+    backendStadiums,
+    verifiedGates: structure.gates,
+    verifiedNodes: verifiedNodesQuery.data ?? [],
+    auth,
+  });
+
+  const handleNavigateFromTicket = () => {
+    if (eligibility.kind === 'gate') {
+      setNavigationContext({
+        stadiumId: eligibility.stadium.id,
+        stadiumCode: eligibility.stadium.code,
+        destinationNodeId: eligibility.destinationNode.id,
+        levelId: eligibility.destinationNode.levelId,
+        sourceScreen: 'tickets',
+      });
+      setCurrentScreen('nav');
+      return;
+    }
+
+    if (eligibility.kind === 'stadium') {
+      setNavigationContext({
+        stadiumId: eligibility.stadium.id,
+        stadiumCode: eligibility.stadium.code,
+        sourceScreen: 'tickets',
+      });
+      setCurrentScreen('nav');
+      return;
+    }
+
+    if (eligibility.kind === 'operator_simulation') {
+      setNavigationContext({
+        stadiumId: eligibility.stadium.id,
+        stadiumCode: eligibility.stadium.code,
+        includeUnverified: true,
+        sourceScreen: 'tickets',
+      });
+      setCurrentScreen('nav');
+    }
+  };
 
   return (
     <div className="flex-1 w-full h-full p-6 md:p-10 bg-background text-white overflow-y-auto">
@@ -53,7 +125,7 @@ export default function MyTickets() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Ticket List */}
           <div className="lg:col-span-5 flex flex-col gap-4">
-            {tickets.map((tkt) => (
+            {visibleTickets.map((tkt) => (
               <div
                 key={tkt.id}
                 onClick={() => setSelectedTicket(tkt)}
@@ -119,6 +191,56 @@ export default function MyTickets() {
                       {selectedTicket.qrCodeSignature}
                     </span>
                   </div>
+                </div>
+                <div className="mb-6 rounded-2xl bg-black/40 border border-white/10 p-4 space-y-2.5" aria-label="Ticket indoor navigation">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
+                      <Compass className="w-3.5 h-3.5" />
+                      Indoor Wayfinding
+                    </span>
+                    {eligibility.gateCode && (
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/5 border border-white/10 text-zinc-300">
+                        Gate: {eligibility.gateCode}
+                      </span>
+                    )}
+                  </div>
+
+                  {stadiumsQuery.isLoading ||
+                  (matchedStadiumId &&
+                    (structure.gatesQuery.isLoading || verifiedNodesQuery.isLoading)) ? (
+                    <p className="text-xs font-mono text-zinc-400">
+                      Verifying venue gate mapping...
+                    </p>
+                  ) : eligibility.kind === 'gate' || eligibility.kind === 'stadium' ? (
+                    <div className="space-y-2">
+                      <p className="text-xs text-zinc-300 leading-relaxed">{eligibility.reason}</p>
+                      <button
+                        type="button"
+                        onClick={handleNavigateFromTicket}
+                        className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors"
+                      >
+                        <Compass className="w-4 h-4" />
+                        {eligibility.actionLabel}
+                      </button>
+                    </div>
+                  ) : eligibility.kind === 'operator_simulation' ? (
+                    <div className="space-y-2">
+                      <p className="text-xs text-amber-200 leading-relaxed">{eligibility.reason}</p>
+                      <button
+                        type="button"
+                        onClick={handleNavigateFromTicket}
+                        className="px-4 py-2.5 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-mono font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors"
+                      >
+                        <FlaskConical className="w-4 h-4" />
+                        {eligibility.actionLabel}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-2 text-xs text-zinc-400 leading-relaxed">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                      <span>{eligibility.reason}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

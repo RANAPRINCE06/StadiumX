@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Compass, Layers, MapPin, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Compass, Layers, MapPin, ShieldCheck } from 'lucide-react';
 import {
   useNavigationGraphEdges,
   useNavigationGraphNodes,
@@ -14,6 +14,10 @@ import {
   hasNonVerifiedGraphData,
   normalizePreferencesForTravelMode,
 } from '@/features/navigation/navigationUtils';
+import {
+  resolveContextStadium,
+  validateContextNodesAndLevel,
+} from '@/features/navigation/navigationContext';
 import { NavigationControls } from '@/features/navigation/components/NavigationControls';
 import {
   NavigationErrorAlert,
@@ -25,7 +29,13 @@ import { TurnByTurnGuidance } from '@/features/navigation/components/TurnByTurnG
 import { IndoorFloorplanSvg } from '@/features/navigation/components/floorplan/IndoorFloorplanSvg';
 import { isRouteValidForLevel } from '@/features/navigation/components/floorplan/floorplanUtils';
 import { useAppStore } from '@/shared/store/useAppStore';
-import type { RoutePreferences, RouteResponse, TravelMode } from '@/shared/types/navigation';
+import type {
+  NavigationContextSource,
+  NavigationIntentContext,
+  RoutePreferences,
+  RouteResponse,
+  TravelMode,
+} from '@/shared/types/navigation';
 
 const DEFAULT_PREFERENCES: RoutePreferences = {
   avoidStairs: false,
@@ -39,6 +49,9 @@ const DEFAULT_PREFERENCES: RoutePreferences = {
 export default function NavigationRoute() {
   const backendRole = useAppStore((state) => state.backendRole);
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const navigationContext = useAppStore((state) => state.navigationContext);
+  const clearNavigationContext = useAppStore((state) => state.clearNavigationContext);
+  const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
   const auth = { backendRole, backendSyncStatus };
 
   const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(null);
@@ -51,6 +64,11 @@ export default function NavigationRoute() {
   const [routeError, setRouteError] = useState<unknown>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [focusedStepIndex, setFocusedStepIndex] = useState<number>(0);
+  const [pendingGraphContext, setPendingGraphContext] =
+    useState<NavigationIntentContext | null>(null);
+  const [contextSource, setContextSource] =
+    useState<NavigationContextSource | null>(null);
+  const [contextWarnings, setContextWarnings] = useState<string[]>([]);
 
   const stadiumsQuery = useStadiums();
   const stadiums = stadiumsQuery.data ?? [];
@@ -81,6 +99,93 @@ export default function NavigationRoute() {
   const nodes = nodesQuery.data ?? [];
   const edges = edgesQuery.data ?? [];
 
+  // Stage 1: Consume incoming cross-screen navigation context & validate stadium
+  useEffect(() => {
+    if (!navigationContext || stadiumsQuery.isLoading) {
+      return;
+    }
+
+    const { stadium, warning } = resolveContextStadium(navigationContext, stadiums);
+    setContextSource(navigationContext.sourceScreen ?? null);
+
+    if (stadium) {
+      const allowedUnverified =
+        Boolean(navigationContext.includeUnverified) &&
+        canInspectUnverifiedOrSimulate({ backendRole, backendSyncStatus });
+
+      setSelectedStadiumId(stadium.id);
+      setSelectedLevelId(null);
+      setStartNodeId(null);
+      setTargetNodeId(null);
+      setSelectedNodeId(null);
+      setActiveRoute(null);
+      setRouteError(null);
+      setFocusedStepIndex(0);
+      setIncludeUnverified(allowedUnverified);
+      setContextWarnings([]);
+      setPendingGraphContext({ ...navigationContext, stadiumId: stadium.id });
+    } else {
+      setContextWarnings(
+        warning ? [warning] : ['Requested venue is unavailable for indoor routing.'],
+      );
+      setPendingGraphContext(null);
+    }
+
+    clearNavigationContext();
+  }, [
+    navigationContext,
+    stadiums,
+    stadiumsQuery.isLoading,
+    backendRole,
+    backendSyncStatus,
+    clearNavigationContext,
+  ]);
+
+  // Stage 2: Validate incoming level, origin, and destination against loaded graph
+  useEffect(() => {
+    if (
+      !pendingGraphContext ||
+      !effectiveStadiumId ||
+      pendingGraphContext.stadiumId !== effectiveStadiumId ||
+      structure.levelsQuery.isLoading ||
+      nodesQuery.isLoading
+    ) {
+      return;
+    }
+
+    const validated = validateContextNodesAndLevel({
+      context: pendingGraphContext,
+      levels: structure.levels,
+      nodes,
+      auth: { backendRole, backendSyncStatus },
+    });
+
+    if (validated.levelId) {
+      setSelectedLevelId(validated.levelId);
+    }
+    if (validated.originNodeId) {
+      setStartNodeId(validated.originNodeId);
+    }
+    if (validated.destinationNodeId) {
+      setTargetNodeId(validated.destinationNodeId);
+      setSelectedNodeId(validated.destinationNodeId);
+    } else if (validated.originNodeId) {
+      setSelectedNodeId(validated.originNodeId);
+    }
+
+    setContextWarnings(validated.warnings);
+    setPendingGraphContext(null);
+  }, [
+    pendingGraphContext,
+    effectiveStadiumId,
+    structure.levels,
+    structure.levelsQuery.isLoading,
+    nodes,
+    nodesQuery.isLoading,
+    backendRole,
+    backendSyncStatus,
+  ]);
+
   const calculateRouteMutation = useCalculateRoute(effectiveStadiumId ?? '');
   const previewRouteMutation = usePreviewRoute(effectiveStadiumId ?? '');
 
@@ -96,6 +201,9 @@ export default function NavigationRoute() {
     setStartNodeId(null);
     setTargetNodeId(null);
     setSelectedNodeId(null);
+    setPendingGraphContext(null);
+    setContextWarnings([]);
+    setContextSource(null);
     clearRouteOutput();
   };
 
@@ -224,6 +332,16 @@ export default function NavigationRoute() {
         <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-6">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
+              {(contextSource === 'map' || contextSource === 'tickets') && (
+                <button
+                  type="button"
+                  onClick={() => setCurrentScreen(contextSource)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[10px] font-mono uppercase tracking-wider transition-colors"
+                >
+                  <ArrowLeft className="w-3 h-3 text-cyan-400" />
+                  {contextSource === 'map' ? 'Back to Global Map' : 'Back to My Tickets'}
+                </button>
+              )}
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[10px] font-mono font-bold uppercase tracking-widest">
                 <Compass className="w-3.5 h-3.5" />
                 Indoor Wayfinding Engine
@@ -269,6 +387,19 @@ export default function NavigationRoute() {
             </div>
           </div>
         </header>
+
+        {contextWarnings.length > 0 && (
+          <div className="space-y-2">
+            {contextWarnings.map((warning) => (
+              <NavigationStatusBanner
+                key={warning}
+                tone="warning"
+                title="Navigation Preselection Notice"
+                message={warning}
+              />
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 xl:col-span-4">

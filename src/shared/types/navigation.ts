@@ -289,3 +289,16 @@ export interface RouteResponse {
   calculatedAt: string;
   executionTimeMs: number;
 }
+
+export type NavigationContextSource = 'map' | 'tickets' | 'sidebar' | 'direct';
+
+export interface NavigationIntentContext {
+  stadiumId?: string | null;
+  stadiumCode?: string | null;
+  originNodeId?: string | null;
+  destinationNodeId?: string | null;
+  levelId?: string | null;
+  includeUnverified?: boolean;
+  sourceScreen?: NavigationContextSource;
+  requestedAt: number;
+}

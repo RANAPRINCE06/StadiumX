@@ -100,6 +100,10 @@ export interface Ticket {
   qrData: string;
   status: TicketStatus;
   createdAt?: any;
+  stadiumId?: string;
+  stadiumCode?: string;
+  venueName?: string;
+  gateCode?: string;
 }
 
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';

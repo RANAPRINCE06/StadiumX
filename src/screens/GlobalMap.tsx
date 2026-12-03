@@ -1,5 +1,9 @@
-import { Search, Filter, MapPin, CloudRain, Users, Car, Utensils, Bell, Eye, Calendar, X } from 'lucide-react';
+import { Search, Filter, MapPin, CloudRain, Users, Car, Utensils, Bell, Eye, Calendar, X, Compass, FlaskConical, AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigationGraphNodes, useStadiums } from '@/features/navigation/hooks/useNavigationData';
+import { matchBackendStadiumForMapVenue } from '@/features/navigation/navigationContext';
+import { canInspectUnverifiedOrSimulate } from '@/features/navigation/navigationUtils';
+import { useAppStore } from '@/shared/store/useAppStore';
 
 const stadiumsData = [
   {
@@ -141,7 +145,35 @@ export default function GlobalMap() {
   const [activeVenueId, setActiveVenueId] = useState<string | null>('wembley');
   const [showSidebar, setShowSidebar] = useState(false);
 
+  const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
+  const setNavigationContext = useAppStore((state) => state.setNavigationContext);
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const auth = { backendRole, backendSyncStatus };
+  const canSimulate = canInspectUnverifiedOrSimulate(auth);
+
   const activeVenue = stadiumsData.find(s => s.id === activeVenueId) || stadiumsData[0];
+
+  const stadiumsQuery = useStadiums();
+  const matchedBackendStadium = matchBackendStadiumForMapVenue(
+    activeVenue,
+    stadiumsQuery.data ?? [],
+  );
+  const verifiedNodesQuery = useNavigationGraphNodes(matchedBackendStadium?.id, {
+    includeUnverified: false,
+  });
+  const verifiedNodeCount = verifiedNodesQuery.data?.length ?? 0;
+
+  const handleOpenIndoorNavigation = (includeUnverified = false) => {
+    if (!matchedBackendStadium) return;
+    setNavigationContext({
+      stadiumId: matchedBackendStadium.id,
+      stadiumCode: matchedBackendStadium.code,
+      includeUnverified,
+      sourceScreen: 'map',
+    });
+    setCurrentScreen('nav');
+  };
 
   return (
     <div className="flex-1 relative h-full flex flex-col pt-16 md:pt-0 overflow-hidden bg-[#0A0E11]">
@@ -261,13 +293,83 @@ export default function GlobalMap() {
                   </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 mb-8">
+              <div className="grid grid-cols-2 gap-4 mb-6">
                   <button className="bg-gradient-to-br from-primary to-primary-container rounded-xl py-3.5 flex items-center justify-center gap-2 text-on-primary font-bold text-xs tracking-widest uppercase hover:brightness-110 shadow-[0_0_20px_rgba(0,210,255,0.3)] transition-all">
                       <Eye className="w-4 h-4" /> Enter 3D
                   </button>
                   <button className="bg-surface-container-high/60 backdrop-blur-lg hover:bg-surface-container-highest transition-colors border border-outline-variant/25 rounded-xl py-3.5 flex items-center justify-center gap-2 text-white font-bold text-xs tracking-widest uppercase shadow-lg">
                       <Calendar className="w-4 h-4" /> Schedule
                   </button>
+              </div>
+
+              {/* Indoor Navigation Integration Card */}
+              <div className="glass-panel rounded-2xl p-5 mb-8 border border-outline-variant/25 space-y-3" aria-label="Indoor navigation integration">
+                  <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
+                          <Compass className="w-3.5 h-3.5" />
+                          Indoor Wayfinding
+                      </span>
+                      {matchedBackendStadium && (
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/10 text-zinc-200">
+                              {matchedBackendStadium.code}
+                          </span>
+                      )}
+                  </div>
+
+                  {stadiumsQuery.isLoading ? (
+                      <p className="text-xs font-mono text-zinc-400">
+                          Checking Spring Boot spatial catalog...
+                      </p>
+                  ) : stadiumsQuery.error ? (
+                      <p className="text-xs font-mono text-amber-300">
+                          Indoor spatial catalog unavailable while backend is offline.
+                      </p>
+                  ) : !matchedBackendStadium ? (
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                          Indoor navigation is unavailable — <span className="text-white">{activeVenue.name}</span> is not registered in the Spring Boot spatial catalog.
+                      </p>
+                  ) : verifiedNodesQuery.isLoading ? (
+                      <p className="text-xs font-mono text-zinc-400">
+                          Checking published indoor waypoints...
+                      </p>
+                  ) : verifiedNodeCount > 0 ? (
+                      <button
+                          type="button"
+                          onClick={() => handleOpenIndoorNavigation(false)}
+                          className="w-full py-3 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors shadow-[0_0_20px_rgba(0,210,255,0.2)]"
+                      >
+                          <Compass className="w-4 h-4" />
+                          Navigate Inside Stadium
+                      </button>
+                  ) : (
+                      <div className="space-y-2.5">
+                          <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 border border-amber-500/25 p-2.5 text-[11px] text-amber-200">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              <span>
+                                  No verified public indoor navigation graph is published for {matchedBackendStadium.name} ({matchedBackendStadium.code}) yet.
+                              </span>
+                          </div>
+                          {canSimulate ? (
+                              <button
+                                  type="button"
+                                  onClick={() => handleOpenIndoorNavigation(true)}
+                                  className="w-full py-2.5 px-4 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-mono font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+                              >
+                                  <FlaskConical className="w-3.5 h-3.5" />
+                                  Open Simulation Preview
+                              </button>
+                          ) : (
+                              <button
+                                  type="button"
+                                  disabled
+                                  className="w-full py-2.5 px-4 rounded-xl border border-white/10 bg-black/40 text-zinc-500 font-mono text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 cursor-not-allowed"
+                              >
+                                  <Compass className="w-3.5 h-3.5" />
+                                  Indoor Navigation Unavailable
+                              </button>
+                          )}
+                      </div>
+                  )}
               </div>
 
               <div className="grid grid-cols-2 gap-4 mb-8">
