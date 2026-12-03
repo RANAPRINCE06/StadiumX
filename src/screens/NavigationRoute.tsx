@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Compass, Layers, MapPin, ShieldCheck } from 'lucide-react';
 import {
+  useNavigationGraphEdges,
   useNavigationGraphNodes,
   useStadiumStructure,
   useStadiums,
@@ -21,6 +22,8 @@ import {
 } from '@/features/navigation/components/NavigationStatus';
 import { RouteSummaryCard } from '@/features/navigation/components/RouteSummaryCard';
 import { TurnByTurnGuidance } from '@/features/navigation/components/TurnByTurnGuidance';
+import { IndoorFloorplanSvg } from '@/features/navigation/components/floorplan/IndoorFloorplanSvg';
+import { isRouteValidForLevel } from '@/features/navigation/components/floorplan/floorplanUtils';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { RoutePreferences, RouteResponse, TravelMode } from '@/shared/types/navigation';
 
@@ -46,6 +49,8 @@ export default function NavigationRoute() {
   const [preferences, setPreferences] = useState<RoutePreferences>(DEFAULT_PREFERENCES);
   const [activeRoute, setActiveRoute] = useState<RouteResponse | null>(null);
   const [routeError, setRouteError] = useState<unknown>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [focusedStepIndex, setFocusedStepIndex] = useState<number>(0);
 
   const stadiumsQuery = useStadiums();
   const stadiums = stadiumsQuery.data ?? [];
@@ -69,8 +74,12 @@ export default function NavigationRoute() {
     levelId: selectedLevelId ?? undefined,
     includeUnverified: effectiveIncludeUnverified,
   });
+  const edgesQuery = useNavigationGraphEdges(effectiveStadiumId, {
+    includeUnverified: effectiveIncludeUnverified,
+  });
 
   const nodes = nodesQuery.data ?? [];
+  const edges = edgesQuery.data ?? [];
 
   const calculateRouteMutation = useCalculateRoute(effectiveStadiumId ?? '');
   const previewRouteMutation = usePreviewRoute(effectiveStadiumId ?? '');
@@ -78,6 +87,7 @@ export default function NavigationRoute() {
   const clearRouteOutput = () => {
     setActiveRoute(null);
     setRouteError(null);
+    setFocusedStepIndex(0);
   };
 
   const handleSelectStadium = (stadiumId: string) => {
@@ -85,20 +95,41 @@ export default function NavigationRoute() {
     setSelectedLevelId(null);
     setStartNodeId(null);
     setTargetNodeId(null);
+    setSelectedNodeId(null);
     clearRouteOutput();
   };
 
   const handleSelectLevel = (levelId: string | null) => {
     setSelectedLevelId(levelId);
-    setStartNodeId(null);
-    setTargetNodeId(null);
-    clearRouteOutput();
+    setSelectedNodeId(null);
+    if (!isRouteValidForLevel(activeRoute, levelId)) {
+      setStartNodeId(null);
+      setTargetNodeId(null);
+      clearRouteOutput();
+    }
   };
 
   const handleToggleIncludeUnverified = (next: boolean) => {
     setIncludeUnverified(next);
     setStartNodeId(null);
     setTargetNodeId(null);
+    setSelectedNodeId(null);
+    clearRouteOutput();
+  };
+
+  const handleSelectOriginFromFloorplan = (nodeId: string) => {
+    if (nodeId === targetNodeId) {
+      return;
+    }
+    setStartNodeId(nodeId);
+    clearRouteOutput();
+  };
+
+  const handleSelectDestinationFromFloorplan = (nodeId: string) => {
+    if (nodeId === startNodeId) {
+      return;
+    }
+    setTargetNodeId(nodeId);
     clearRouteOutput();
   };
 
@@ -141,6 +172,7 @@ export default function NavigationRoute() {
         onSuccess: (response) => {
           setActiveRoute(response);
           setRouteError(null);
+          setFocusedStepIndex(0);
         },
         onError: (err) => {
           setActiveRoute(null);
@@ -171,6 +203,7 @@ export default function NavigationRoute() {
         onSuccess: (response) => {
           setActiveRoute(response);
           setRouteError(null);
+          setFocusedStepIndex(0);
         },
         onError: (err) => {
           setActiveRoute(null);
@@ -182,7 +215,7 @@ export default function NavigationRoute() {
 
   const isCalculating =
     calculateRouteMutation.isPending || previewRouteMutation.isPending;
-  const nonVerifiedLoaded = hasNonVerifiedGraphData(nodes);
+  const nonVerifiedLoaded = hasNonVerifiedGraphData(nodes, edges);
   const selectedStadium = stadiums.find((s) => s.id === effectiveStadiumId) ?? null;
 
   return (
@@ -278,6 +311,31 @@ export default function NavigationRoute() {
           </div>
 
           <div className="lg:col-span-7 xl:col-span-8 space-y-6">
+            <IndoorFloorplanSvg
+              stadiumId={effectiveStadiumId}
+              levels={structure.levels}
+              selectedLevelId={selectedLevelId}
+              onSelectLevel={handleSelectLevel}
+              nodes={nodes}
+              edges={edges}
+              includeUnverified={effectiveIncludeUnverified}
+              isLoading={nodesQuery.isLoading || edgesQuery.isLoading}
+              error={nodesQuery.error ?? edgesQuery.error}
+              startNodeId={startNodeId}
+              targetNodeId={targetNodeId}
+              onSelectStartNode={handleSelectOriginFromFloorplan}
+              onSelectTargetNode={handleSelectDestinationFromFloorplan}
+              activeRoute={activeRoute}
+              focusedInstructionIndex={activeRoute ? focusedStepIndex : null}
+              onFocusInstructionIndex={(idx) => {
+                if (idx !== null) {
+                  setFocusedStepIndex(idx);
+                }
+              }}
+              selectedNodeId={selectedNodeId}
+              onSelectNode={setSelectedNodeId}
+            />
+
             {isCalculating && (
               <section className="glass-panel rounded-2xl p-6 border border-cyan-500/30 space-y-4">
                 <p className="font-mono text-xs uppercase tracking-widest text-cyan-300">
@@ -297,7 +355,11 @@ export default function NavigationRoute() {
                   route={activeRoute}
                   hasNonVerifiedSourceData={nonVerifiedLoaded}
                 />
-                <TurnByTurnGuidance route={activeRoute} />
+                <TurnByTurnGuidance
+                  route={activeRoute}
+                  selectedStepIndex={focusedStepIndex}
+                  onSelectStepIndex={setFocusedStepIndex}
+                />
               </>
             )}
 
