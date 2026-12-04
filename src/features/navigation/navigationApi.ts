@@ -92,7 +92,7 @@ export function isVerifiedProvenance(
   return VERIFIED_PROVENANCE_STATUSES.has(provenanceStatus.toUpperCase());
 }
 
-function encodeSegment(value: string, label: string): string {
+export function encodePathSegment(value: string, label: string): string {
   const trimmed = value.trim();
   if (!trimmed) {
     throw new SpringApiError({
@@ -110,21 +110,21 @@ export async function getStadiums(): Promise<StadiumDto[]> {
 
 export async function getStadiumByCode(code: string): Promise<StadiumDto> {
   return springFetch<StadiumDto>(
-    `/stadiums/code/${encodeSegment(code, 'stadium code')}`,
+    `/stadiums/code/${encodePathSegment(code, 'stadium code')}`,
     { method: 'GET' },
   );
 }
 
 export async function getStadiumLevels(stadiumId: string): Promise<StadiumLevelDto[]> {
   return springFetch<StadiumLevelDto[]>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/levels`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/levels`,
     { method: 'GET' },
   );
 }
 
 export async function getStadiumGates(stadiumId: string): Promise<VenueGateDto[]> {
   return springFetch<VenueGateDto[]>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/gates`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/gates`,
     { method: 'GET' },
   );
 }
@@ -133,7 +133,7 @@ export async function getStadiumFacilities(
   stadiumId: string,
   facilityType?: FacilityType | string,
 ): Promise<StadiumFacilityDto[]> {
-  const basePath = `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/facilities`;
+  const basePath = `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/facilities`;
   if (facilityType && facilityType.trim().length > 0) {
     const params = new URLSearchParams({ facilityType: facilityType.trim() });
     return springFetch<StadiumFacilityDto[]>(`${basePath}?${params.toString()}`, {
@@ -147,7 +147,7 @@ export async function getStadiumSections(
   stadiumId: string,
 ): Promise<SeatingSectionDto[]> {
   return springFetch<SeatingSectionDto[]>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/sections`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/sections`,
     { method: 'GET' },
   );
 }
@@ -171,7 +171,7 @@ export async function getNavigationNodes(
   params.set('includeUnverified', String(includeUnverified));
 
   return springFetch<NavigationNodeDto[]>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/navigation-nodes?${params.toString()}`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/navigation-nodes?${params.toString()}`,
     { method: 'GET' },
   );
 }
@@ -193,7 +193,7 @@ export async function getNavigationEdges(
   });
 
   return springFetch<NavigationEdgeDto[]>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/navigation-edges?${params.toString()}`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/navigation-edges?${params.toString()}`,
     { method: 'GET' },
   );
 }
@@ -203,7 +203,7 @@ export async function calculateRoute(
   request: RouteRequest,
 ): Promise<RouteResponse> {
   return springFetch<RouteResponse>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/navigation/routes`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/navigation/routes`,
     {
       method: 'POST',
       body: JSON.stringify(request),
@@ -219,7 +219,7 @@ export async function previewRoute(
   assertOperatorNavigationAccess(auth, 'simulation route preview');
 
   return springFetch<RouteResponse>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/navigation/routes/preview`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/navigation/routes/preview`,
     {
       method: 'POST',
       body: JSON.stringify(request),
@@ -232,7 +232,7 @@ export async function getCachedRoute(
   routeId: string,
 ): Promise<RouteResponse> {
   return springFetch<RouteResponse>(
-    `/stadiums/${encodeSegment(stadiumId, 'stadiumId')}/navigation/routes/${encodeSegment(routeId, 'routeId')}`,
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/navigation/routes/${encodePathSegment(routeId, 'routeId')}`,
     { method: 'GET' },
   );
 }

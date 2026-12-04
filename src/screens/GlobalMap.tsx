@@ -1,8 +1,9 @@
 import { Search, Filter, MapPin, CloudRain, Users, Car, Utensils, Bell, Eye, Calendar, X, Compass, FlaskConical, AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigationGraphNodes, useStadiums } from '@/features/navigation/hooks/useNavigationData';
+import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
 import { matchBackendStadiumForMapVenue } from '@/features/navigation/navigationContext';
 import { canInspectUnverifiedOrSimulate } from '@/features/navigation/navigationUtils';
+import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
 import { useAppStore } from '@/shared/store/useAppStore';
 
 const stadiumsData = [
@@ -154,7 +155,7 @@ export default function GlobalMap() {
 
   const activeVenue = stadiumsData.find(s => s.id === activeVenueId) || stadiumsData[0];
 
-  const stadiumsQuery = useStadiums();
+  const stadiumsQuery = useVenueStadiums();
   const matchedBackendStadium = matchBackendStadiumForMapVenue(
     activeVenue,
     stadiumsQuery.data ?? [],

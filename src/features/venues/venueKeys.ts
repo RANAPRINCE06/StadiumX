@@ -1,0 +1,84 @@
+import type { FacilityType } from '@/shared/types/navigation';
+import type { VenueProvenanceScope } from '@/shared/types/venue';
+
+export const venueKeys = {
+  all: ['venues'] as const,
+  stadiums: () => [...venueKeys.all, 'stadiums'] as const,
+  stadiumByCode: (code: string) =>
+    [...venueKeys.all, 'stadium', 'code', code] as const,
+  stadium: (stadiumId: string) =>
+    [...venueKeys.all, 'stadium', stadiumId] as const,
+  detail: (stadiumId: string) =>
+    [...venueKeys.stadium(stadiumId), 'detail'] as const,
+  levels: (stadiumId: string) =>
+    [...venueKeys.stadium(stadiumId), 'levels'] as const,
+  gates: (stadiumId: string, scope: VenueProvenanceScope = 'verified') =>
+    [...venueKeys.stadium(stadiumId), 'gates', scope] as const,
+  sections: (stadiumId: string, scope: VenueProvenanceScope = 'verified') =>
+    [...venueKeys.stadium(stadiumId), 'sections', scope] as const,
+  facilities: (
+    stadiumId: string,
+    facilityType?: FacilityType | string,
+    scope: VenueProvenanceScope = 'verified',
+  ) =>
+    facilityType && facilityType.trim().length > 0
+      ? ([
+          ...venueKeys.stadium(stadiumId),
+          'facilities',
+          scope,
+          facilityType.trim().toUpperCase(),
+        ] as const)
+      : ([...venueKeys.stadium(stadiumId), 'facilities', scope] as const),
+  coordinateReference: (
+    stadiumId: string,
+    scope: VenueProvenanceScope = 'verified',
+  ) => [...venueKeys.stadium(stadiumId), 'coordinate-reference', scope] as const,
+  nearbyGates: (
+    stadiumId: string,
+    longitude: number,
+    latitude: number,
+    radiusMeters?: number,
+    scope: VenueProvenanceScope = 'verified',
+  ) =>
+    [
+      ...venueKeys.stadium(stadiumId),
+      'spatial',
+      'nearby-gates',
+      scope,
+      longitude,
+      latitude,
+      radiusMeters ?? 'default',
+    ] as const,
+  nearbyFacilities: (
+    stadiumId: string,
+    longitude: number,
+    latitude: number,
+    radiusMeters?: number,
+    facilityType?: FacilityType | string,
+    scope: VenueProvenanceScope = 'verified',
+  ) =>
+    [
+      ...venueKeys.stadium(stadiumId),
+      'spatial',
+      'nearby-facilities',
+      scope,
+      longitude,
+      latitude,
+      radiusMeters ?? 'default',
+      facilityType && facilityType.trim().length > 0
+        ? facilityType.trim().toUpperCase()
+        : 'ALL',
+    ] as const,
+  transformCoordinates: (
+    stadiumId: string,
+    longitude: number,
+    latitude: number,
+  ) =>
+    [
+      ...venueKeys.stadium(stadiumId),
+      'spatial',
+      'transform',
+      longitude,
+      latitude,
+    ] as const,
+};

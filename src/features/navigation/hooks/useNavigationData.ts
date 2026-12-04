@@ -34,6 +34,7 @@ import {
   isOperatorNavigationRole,
   previewRoute,
 } from '../navigationApi';
+import { venueKeys } from '@/features/venues/venueKeys';
 
 const STRUCTURE_STALE_TIME_MS = 1000 * 60 * 10; // 10 minutes
 const STRUCTURE_GC_TIME_MS = 1000 * 60 * 30; // 30 minutes
@@ -46,13 +47,11 @@ const NON_RETRYABLE_STATUSES: ReadonlySet<number> = new Set([
 
 export const navigationKeys = {
   all: ['navigation'] as const,
-  stadiums: () => [...navigationKeys.all, 'stadiums'] as const,
-  stadiumByCode: (code: string) =>
-    [...navigationKeys.all, 'stadium', 'code', code] as const,
+  stadiums: () => venueKeys.stadiums(),
+  stadiumByCode: (code: string) => venueKeys.stadiumByCode(code),
   stadium: (stadiumId: string) =>
     [...navigationKeys.all, 'stadium', stadiumId] as const,
-  levels: (stadiumId: string) =>
-    [...navigationKeys.stadium(stadiumId), 'levels'] as const,
+  levels: (stadiumId: string) => venueKeys.levels(stadiumId),
   gates: (stadiumId: string) =>
     [...navigationKeys.stadium(stadiumId), 'gates'] as const,
   facilities: (stadiumId: string, facilityType?: FacilityType | string) =>
