@@ -15,6 +15,40 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(__dirname, './src'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            const normalized = id.replace(/\\/g, '/');
+            if (!normalized.includes('/node_modules/')) {
+              return undefined;
+            }
+            if (
+              normalized.includes('/node_modules/firebase/') ||
+              normalized.includes('/node_modules/@firebase/')
+            ) {
+              return 'vendor-firebase';
+            }
+            if (
+              normalized.includes('/node_modules/react/') ||
+              normalized.includes('/node_modules/react-dom/') ||
+              normalized.includes('/node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (
+              normalized.includes('/node_modules/motion/') ||
+              normalized.includes('/node_modules/framer-motion/') ||
+              normalized.includes('/node_modules/@tanstack/react-query/') ||
+              normalized.includes('/node_modules/lucide-react/')
+            ) {
+              return 'vendor-ui';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

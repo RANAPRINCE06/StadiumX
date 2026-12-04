@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { cn } from '@/shared/lib/utils';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { UserRole } from '@/shared/types';
@@ -96,6 +96,17 @@ interface LayoutProps {
 export default function Layout({ children, onLogout }: LayoutProps) {
   const { currentScreen, setCurrentScreen, user, activeRole, toasts, removeToast, triggerSimulatedAlert } = useAppStore();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen]);
 
   if (currentScreen === 'home') {
     return <>{children}</>;

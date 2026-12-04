@@ -223,7 +223,7 @@ export function FloorplanNode({
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={handleKeyDown}
-      className="cursor-pointer focus:outline-none"
+      className="group cursor-pointer focus:outline-none"
     >
       <title>
         {`${node.nodeCode} · ${node.nodeType} · ${node.provenanceStatus} (${node.localX?.toFixed(1)}m, ${node.localY?.toFixed(1)}m)`}
@@ -253,6 +253,17 @@ export function FloorplanNode({
           strokeOpacity={0.85}
         />
       )}
+
+      {/* Visible keyboard focus ring without crowding pointer users */}
+      <circle
+        cx={0}
+        cy={0}
+        r={radius * 1.85}
+        fill="none"
+        stroke="#38bdf8"
+        strokeWidth={0.85 * unitScale}
+        className="opacity-0 group-focus-visible:opacity-100 pointer-events-none transition-opacity"
+      />
 
       {isSelected && (
         <circle

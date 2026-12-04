@@ -506,6 +506,7 @@ describe('Step 4 Interactive 2D Indoor SVG Floorplan Renderer', () => {
       expect(html).toContain('SIMULATION OVERLAY');
       expect(html).toContain('Simulation Route');
       expect(html).toContain('Non-verified waypoint (PLACEHOLDER)');
+      expect(html).toContain('group-focus-visible:opacity-100');
       // Setting destination is disabled when inspected node is already origin
       expect(html).toContain('Selected Origin');
     });
