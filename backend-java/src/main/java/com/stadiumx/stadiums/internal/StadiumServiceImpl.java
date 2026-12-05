@@ -217,7 +217,10 @@ public class StadiumServiceImpl implements StadiumPublicService {
     @Transactional(readOnly = true)
     public SpatialCoordinateReferenceDto getActiveCoordinateReference(UUID stadiumId) {
         verifyStadiumExists(stadiumId);
-        return coordinateReferenceRepository.findTopByStadiumIdOrderByCreatedAtDesc(stadiumId)
+        return coordinateReferenceRepository.findVerifiedByStadiumIdOrderByCreatedAtDesc(stadiumId)
+                .stream()
+                .filter(c -> SpatialValidationService.isPublicVerifiedProvenance(c.getProvenanceStatus()))
+                .findFirst()
                 .map(this::toCoordRefDto)
                 .orElseThrow(() -> new ResourceNotFoundException("SpatialCoordinateReference for stadium", stadiumId));
     }
@@ -254,8 +257,9 @@ public class StadiumServiceImpl implements StadiumPublicService {
     @Transactional(readOnly = true)
     public List<VenueGateDto> getGatesByStadiumId(UUID stadiumId) {
         verifyStadiumExists(stadiumId);
-        return venueGateRepository.findByStadiumIdOrderByGateCodeAsc(stadiumId)
+        return venueGateRepository.findVerifiedByStadiumIdOrderByGateCodeAsc(stadiumId)
                 .stream()
+                .filter(g -> SpatialValidationService.isPublicVerifiedProvenance(g.getProvenanceStatus()))
                 .map(this::toGateDto)
                 .toList();
     }
@@ -320,8 +324,9 @@ public class StadiumServiceImpl implements StadiumPublicService {
     @Transactional(readOnly = true)
     public List<SeatingSectionDto> getSectionsByStadiumId(UUID stadiumId) {
         verifyStadiumExists(stadiumId);
-        return seatingSectionRepository.findByStadiumIdOrderBySectionCodeAsc(stadiumId)
+        return seatingSectionRepository.findVerifiedByStadiumIdOrderBySectionCodeAsc(stadiumId)
                 .stream()
+                .filter(s -> SpatialValidationService.isPublicVerifiedProvenance(s.getProvenanceStatus()))
                 .map(this::toSectionDto)
                 .toList();
     }
@@ -357,9 +362,12 @@ public class StadiumServiceImpl implements StadiumPublicService {
     public List<StadiumFacilityDto> getFacilitiesByStadiumId(UUID stadiumId, String facilityType) {
         verifyStadiumExists(stadiumId);
         List<StadiumFacilityEntity> facilities = facilityType != null && !facilityType.isBlank()
-                ? stadiumFacilityRepository.findByStadiumIdAndFacilityType(stadiumId, facilityType.toUpperCase())
-                : stadiumFacilityRepository.findByStadiumIdOrderByNameAsc(stadiumId);
-        return facilities.stream().map(this::toFacilityDto).toList();
+                ? stadiumFacilityRepository.findVerifiedByStadiumIdAndFacilityType(stadiumId, facilityType.toUpperCase())
+                : stadiumFacilityRepository.findVerifiedByStadiumIdOrderByNameAsc(stadiumId);
+        return facilities.stream()
+                .filter(f -> SpatialValidationService.isPublicVerifiedProvenance(f.getProvenanceStatus()))
+                .map(this::toFacilityDto)
+                .toList();
     }
 
     @Override
@@ -428,8 +436,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
 
         return nodes.stream()
                 .filter(n -> includeUnverified ||
-                        "PUBLISHED".equalsIgnoreCase(n.getProvenanceStatus()) ||
-                        "VERIFIED".equalsIgnoreCase(n.getProvenanceStatus()))
+                        SpatialValidationService.isPublicVerifiedProvenance(n.getProvenanceStatus()))
                 .map(this::toNavNodeDto)
                 .toList();
     }
@@ -475,8 +482,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
         return navigationEdgeRepository.findByStadiumId(stadiumId)
                 .stream()
                 .filter(e -> includeUnverified ||
-                        "PUBLISHED".equalsIgnoreCase(e.getProvenanceStatus()) ||
-                        "VERIFIED".equalsIgnoreCase(e.getProvenanceStatus()))
+                        SpatialValidationService.isPublicVerifiedProvenance(e.getProvenanceStatus()))
                 .map(this::toNavEdgeDto)
                 .toList();
     }

@@ -163,7 +163,10 @@ public class CoordinateTransformationServiceImpl implements CoordinateTransforma
     }
 
     private SpatialCoordinateReferenceDto getReferenceOrFallback(UUID stadiumId) {
-        return coordinateReferenceRepository.findTopByStadiumIdOrderByCreatedAtDesc(stadiumId)
+        return coordinateReferenceRepository.findVerifiedByStadiumIdOrderByCreatedAtDesc(stadiumId)
+                .stream()
+                .filter(c -> SpatialValidationService.isPublicVerifiedProvenance(c.getProvenanceStatus()))
+                .findFirst()
                 .map(this::toDto)
                 .orElseGet(() -> {
                     StadiumEntity stadium = stadiumRepository.findById(stadiumId)

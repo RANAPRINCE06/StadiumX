@@ -14,6 +14,14 @@ public interface SeatingSectionRepository extends JpaRepository<SeatingSectionEn
 
     List<SeatingSectionEntity> findByStadiumIdOrderBySectionCodeAsc(UUID stadiumId);
 
+    @Query("""
+            SELECT s FROM SeatingSectionEntity s
+            WHERE s.stadiumId = :stadiumId
+              AND UPPER(s.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+            ORDER BY s.sectionCode ASC
+            """)
+    List<SeatingSectionEntity> findVerifiedByStadiumIdOrderBySectionCodeAsc(@Param("stadiumId") UUID stadiumId);
+
     List<SeatingSectionEntity> findByStadiumIdAndLevelId(UUID stadiumId, UUID levelId);
 
     Optional<SeatingSectionEntity> findByStadiumIdAndSectionCode(UUID stadiumId, String sectionCode);
@@ -23,6 +31,7 @@ public interface SeatingSectionRepository extends JpaRepository<SeatingSectionEn
     @Query(value = """
             SELECT * FROM seating_sections s
             WHERE s.stadium_id = :stadiumId
+              AND UPPER(s.provenance_status) IN ('VERIFIED', 'PUBLISHED')
               AND s.local_boundary IS NOT NULL
               AND ST_Contains(s.local_boundary, ST_SetSRID(ST_MakePoint(:x, :y), 0))
             LIMIT 1
@@ -36,6 +45,7 @@ public interface SeatingSectionRepository extends JpaRepository<SeatingSectionEn
     @Query(value = """
             SELECT * FROM seating_sections s
             WHERE s.stadium_id = :stadiumId
+              AND UPPER(s.provenance_status) IN ('VERIFIED', 'PUBLISHED')
               AND s.geographic_boundary IS NOT NULL
               AND ST_Contains(s.geographic_boundary, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326))
             LIMIT 1

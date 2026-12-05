@@ -8,11 +8,13 @@ import static org.mockito.Mockito.when;
 
 import com.stadiumx.stadiums.api.CoordinateTransformationService;
 import com.stadiumx.stadiums.api.dto.SeatingSectionDto;
+import com.stadiumx.stadiums.api.dto.StadiumFacilityDto;
 import com.stadiumx.stadiums.api.dto.VenueGateDto;
 import com.stadiumx.stadiums.infrastructure.persistence.SeatingSectionRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumFacilityRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.VenueGateRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.SeatingSectionEntity;
+import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumFacilityEntity;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.VenueGateEntity;
 import com.stadiumx.stadiums.internal.StadiumSpatialServiceImpl;
 import java.util.List;
@@ -102,5 +104,51 @@ class StadiumSpatialServiceImplTest {
         Optional<SeatingSectionDto> result = spatialService.findSectionContainingLocalPoint(stadiumId, 999.0, 999.0);
 
         assertFalse(result.isPresent());
+    }
+
+    @Test
+    @DisplayName("Spatial nearby and point-in-section queries exclude non-VERIFIED and non-PUBLISHED entities")
+    void spatialQueriesExcludeUnverifiedEntities() {
+        UUID stadiumId = UUID.randomUUID();
+        UUID levelId = UUID.randomUUID();
+        Point geoPt = geometryFactory.createPoint(new Coordinate(72.5975, 23.0917));
+
+        VenueGateEntity estimatedGate = new VenueGateEntity(
+                stadiumId, levelId, "GATE-EST", "Estimated Gate", "PEDESTRIAN_OUTER",
+                geoPt, null, 8, true, "OPERATIONAL", "ESTIMATED"
+        );
+        VenueGateEntity publishedGate = new VenueGateEntity(
+                stadiumId, levelId, "GATE-PUB", "Published Gate", "PEDESTRIAN_OUTER",
+                geoPt, null, 8, true, "OPERATIONAL", "PUBLISHED"
+        );
+        when(venueGateRepository.findGatesWithinRadius(stadiumId, 72.5975, 23.0917, 150.0))
+                .thenReturn(List.of(estimatedGate, publishedGate));
+
+        StadiumFacilityEntity estimatedFacility = new StadiumFacilityEntity(
+                stadiumId, levelId, "FIRST_AID", "Estimated Bay", geoPt, null, "{}", "OPERATIONAL", "ESTIMATED"
+        );
+        StadiumFacilityEntity verifiedFacility = new StadiumFacilityEntity(
+                stadiumId, levelId, "FIRST_AID", "Verified Bay", geoPt, null, "{}", "OPERATIONAL", "VERIFIED"
+        );
+        when(stadiumFacilityRepository.findFacilitiesNearGeographicLocation(stadiumId, 72.5975, 23.0917, 100.0, null))
+                .thenReturn(List.of(estimatedFacility, verifiedFacility));
+        when(stadiumFacilityRepository.findFacilitiesNearLocalLocation(stadiumId, levelId, 0.0, 0.0, 50.0, "FIRST_AID"))
+                .thenReturn(List.of(estimatedFacility));
+
+        SeatingSectionEntity unverifiedSection = new SeatingSectionEntity(
+                stadiumId, levelId, "SEC-UNV", "Unverified Stand", "LOWER_TIER", 10000, null, null, "ACTIVE", "UNVERIFIED"
+        );
+        when(seatingSectionRepository.findSectionContainingGeographicPoint(stadiumId, 72.5975, 23.0917))
+                .thenReturn(Optional.of(unverifiedSection));
+
+        List<VenueGateDto> nearbyGates = spatialService.findGatesNear(stadiumId, 72.5975, 23.0917, 150.0);
+        List<StadiumFacilityDto> nearbyFacilities = spatialService.findFacilitiesNearGeographic(stadiumId, 72.5975, 23.0917, 100.0, null);
+        List<StadiumFacilityDto> localFacilities = spatialService.findFacilitiesNearLocal(stadiumId, levelId, 0.0, 0.0, 50.0, "FIRST_AID");
+        Optional<SeatingSectionDto> geoSection = spatialService.findSectionContainingGeographicPoint(stadiumId, 72.5975, 23.0917);
+
+        assertEquals(List.of("GATE-PUB"), nearbyGates.stream().map(VenueGateDto::gateCode).toList());
+        assertEquals(List.of("Verified Bay"), nearbyFacilities.stream().map(StadiumFacilityDto::name).toList());
+        assertTrue(localFacilities.isEmpty());
+        assertFalse(geoSection.isPresent());
     }
 }

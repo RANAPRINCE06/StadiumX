@@ -108,9 +108,18 @@ class NavigationPostgisIntegrationTest {
 
         UUID nmsId = stadiumPublicService.getStadiumByCode("NMS-AHM").id();
 
-        // 6: Verify PostGIS ST_DWithin spatial query executes cleanly
+        // 6: Verify PostGIS ST_DWithin spatial queries execute cleanly and exclude ESTIMATED/UNVERIFIED NMS records
         List<VenueGateDto> nearbyGates = stadiumSpatialService.findGatesNear(nmsId, 72.5975, 23.0917, 5000.0);
         assertNotNull(nearbyGates);
+        assertTrue(nearbyGates.isEmpty(), "Seeded NMS ESTIMATED gates must not leak on public nearby-gates queries");
+
+        assertTrue(stadiumPublicService.getGatesByStadiumId(nmsId).isEmpty(),
+                "Seeded NMS ESTIMATED gates must not be returned publicly");
+        assertTrue(stadiumPublicService.getSectionsByStadiumId(nmsId).isEmpty(),
+                "Seeded NMS UNVERIFIED sections must not be returned publicly");
+        assertTrue(stadiumPublicService.getFacilitiesByStadiumId(nmsId, null).isEmpty(),
+                "Seeded NMS ESTIMATED facilities must not be returned publicly");
+        assertEquals("VERIFIED", stadiumPublicService.getActiveCoordinateReference(nmsId).provenanceStatus());
 
         // 7: Provenance & publication filtering
         List<NavigationNodeDto> liveNodes = stadiumPublicService.getNavigationNodesByStadiumId(nmsId, null, false);

@@ -1,6 +1,7 @@
 package com.stadiumx.stadiums.internal;
 
 import com.stadiumx.common.exception.BusinessValidationException;
+import java.util.Locale;
 import java.util.Set;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
@@ -10,6 +11,15 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class SpatialValidationService {
+
+    public static final Set<String> PUBLIC_VERIFIED_PROVENANCE = Set.of("VERIFIED", "PUBLISHED");
+
+    public static boolean isPublicVerifiedProvenance(String provenanceStatus) {
+        if (provenanceStatus == null) {
+            return false;
+        }
+        return PUBLIC_VERIFIED_PROVENANCE.contains(provenanceStatus.trim().toUpperCase(Locale.ROOT));
+    }
 
     public static final Set<String> ALLOWED_PROVENANCE = Set.of(
             "DRAFT", "PENDING_VALIDATION", "VALIDATED", "PENDING_VERIFICATION",

@@ -14,6 +14,14 @@ public interface VenueGateRepository extends JpaRepository<VenueGateEntity, UUID
 
     List<VenueGateEntity> findByStadiumIdOrderByGateCodeAsc(UUID stadiumId);
 
+    @Query("""
+            SELECT g FROM VenueGateEntity g
+            WHERE g.stadiumId = :stadiumId
+              AND UPPER(g.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+            ORDER BY g.gateCode ASC
+            """)
+    List<VenueGateEntity> findVerifiedByStadiumIdOrderByGateCodeAsc(@Param("stadiumId") UUID stadiumId);
+
     List<VenueGateEntity> findByStadiumIdAndLevelId(UUID stadiumId, UUID levelId);
 
     Optional<VenueGateEntity> findByStadiumIdAndGateCode(UUID stadiumId, String gateCode);
@@ -23,6 +31,7 @@ public interface VenueGateRepository extends JpaRepository<VenueGateEntity, UUID
     @Query(value = """
             SELECT * FROM venue_gates g
             WHERE g.stadium_id = :stadiumId
+              AND UPPER(g.provenance_status) IN ('VERIFIED', 'PUBLISHED')
               AND g.geographic_location IS NOT NULL
               AND ST_DWithin(
                     g.geographic_location::geography,

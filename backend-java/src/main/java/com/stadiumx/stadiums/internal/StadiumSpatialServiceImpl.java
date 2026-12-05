@@ -41,6 +41,7 @@ public class StadiumSpatialServiceImpl implements StadiumSpatialService {
     public List<VenueGateDto> findGatesNear(UUID stadiumId, double longitude, double latitude, double radiusMeters) {
         return venueGateRepository.findGatesWithinRadius(stadiumId, longitude, latitude, radiusMeters)
                 .stream()
+                .filter(g -> SpatialValidationService.isPublicVerifiedProvenance(g.getProvenanceStatus()))
                 .map(this::toGateDto)
                 .toList();
     }
@@ -51,6 +52,7 @@ public class StadiumSpatialServiceImpl implements StadiumSpatialService {
                                                                  double radiusMeters, String facilityType) {
         return stadiumFacilityRepository.findFacilitiesNearGeographicLocation(stadiumId, longitude, latitude, radiusMeters, facilityType)
                 .stream()
+                .filter(f -> SpatialValidationService.isPublicVerifiedProvenance(f.getProvenanceStatus()))
                 .map(this::toFacilityDto)
                 .toList();
     }
@@ -61,6 +63,7 @@ public class StadiumSpatialServiceImpl implements StadiumSpatialService {
                                                            double radiusMeters, String facilityType) {
         return stadiumFacilityRepository.findFacilitiesNearLocalLocation(stadiumId, levelId, x, y, radiusMeters, facilityType)
                 .stream()
+                .filter(f -> SpatialValidationService.isPublicVerifiedProvenance(f.getProvenanceStatus()))
                 .map(this::toFacilityDto)
                 .toList();
     }
@@ -69,6 +72,7 @@ public class StadiumSpatialServiceImpl implements StadiumSpatialService {
     @Transactional(readOnly = true)
     public Optional<SeatingSectionDto> findSectionContainingLocalPoint(UUID stadiumId, double x, double y) {
         return seatingSectionRepository.findSectionContainingLocalPoint(stadiumId, x, y)
+                .filter(s -> SpatialValidationService.isPublicVerifiedProvenance(s.getProvenanceStatus()))
                 .map(this::toSectionDto);
     }
 
@@ -76,6 +80,7 @@ public class StadiumSpatialServiceImpl implements StadiumSpatialService {
     @Transactional(readOnly = true)
     public Optional<SeatingSectionDto> findSectionContainingGeographicPoint(UUID stadiumId, double longitude, double latitude) {
         return seatingSectionRepository.findSectionContainingGeographicPoint(stadiumId, longitude, latitude)
+                .filter(s -> SpatialValidationService.isPublicVerifiedProvenance(s.getProvenanceStatus()))
                 .map(this::toSectionDto);
     }
 

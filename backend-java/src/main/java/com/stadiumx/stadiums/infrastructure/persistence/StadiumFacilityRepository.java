@@ -15,11 +15,32 @@ public interface StadiumFacilityRepository extends JpaRepository<StadiumFacility
 
     List<StadiumFacilityEntity> findByStadiumIdAndFacilityType(UUID stadiumId, String facilityType);
 
+    @Query("""
+            SELECT f FROM StadiumFacilityEntity f
+            WHERE f.stadiumId = :stadiumId
+              AND UPPER(f.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+            ORDER BY f.name ASC
+            """)
+    List<StadiumFacilityEntity> findVerifiedByStadiumIdOrderByNameAsc(@Param("stadiumId") UUID stadiumId);
+
+    @Query("""
+            SELECT f FROM StadiumFacilityEntity f
+            WHERE f.stadiumId = :stadiumId
+              AND f.facilityType = :facilityType
+              AND UPPER(f.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+            ORDER BY f.name ASC
+            """)
+    List<StadiumFacilityEntity> findVerifiedByStadiumIdAndFacilityType(
+            @Param("stadiumId") UUID stadiumId,
+            @Param("facilityType") String facilityType
+    );
+
     List<StadiumFacilityEntity> findByStadiumIdAndLevelId(UUID stadiumId, UUID levelId);
 
     @Query(value = """
             SELECT * FROM stadium_facilities f
             WHERE f.stadium_id = :stadiumId
+              AND UPPER(f.provenance_status) IN ('VERIFIED', 'PUBLISHED')
               AND (:facilityType IS NULL OR f.facility_type = :facilityType)
               AND f.geographic_location IS NOT NULL
               AND ST_DWithin(
@@ -43,6 +64,7 @@ public interface StadiumFacilityRepository extends JpaRepository<StadiumFacility
     @Query(value = """
             SELECT * FROM stadium_facilities f
             WHERE f.stadium_id = :stadiumId
+              AND UPPER(f.provenance_status) IN ('VERIFIED', 'PUBLISHED')
               AND (:levelId IS NULL OR f.level_id = :levelId)
               AND (:facilityType IS NULL OR f.facility_type = :facilityType)
               AND f.local_location IS NOT NULL
