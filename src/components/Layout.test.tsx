@@ -61,6 +61,7 @@ describe('Layout navigation integration', () => {
         'scan',
         'tickets',
         'map',
+        'venues',
         'nav',
         'canteen',
         'live',
@@ -71,6 +72,7 @@ describe('Layout navigation integration', () => {
   it('preserves existing role visibility rules across user, staff, and admin', () => {
     const userIds = getVisibleSidebarItems('user').map((item) => item.id);
     expect(userIds).toContain('nav');
+    expect(userIds).toContain('venues');
     expect(userIds).not.toContain('zenith');
     expect(userIds).not.toContain('scan');
 
@@ -112,6 +114,7 @@ describe('Layout navigation integration', () => {
     );
 
     expect(userHtml).toContain('Navigation');
+    expect(userHtml).toContain('Venue Explorer');
     expect(userHtml).toContain('Events &amp; Seats');
     expect(userHtml).not.toContain('Command Center');
     expect(userHtml).not.toContain('Gate Scanner');

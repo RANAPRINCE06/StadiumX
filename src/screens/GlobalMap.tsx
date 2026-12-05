@@ -1,4 +1,4 @@
-import { Search, Filter, MapPin, CloudRain, Users, Car, Utensils, Bell, Eye, Calendar, X, Compass, FlaskConical, AlertTriangle } from 'lucide-react';
+import { Search, Filter, MapPin, CloudRain, Users, Car, Utensils, Bell, Eye, Calendar, X, Compass, FlaskConical, AlertTriangle, Building2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
 import { matchBackendStadiumForMapVenue } from '@/features/navigation/navigationContext';
@@ -148,6 +148,7 @@ export default function GlobalMap() {
 
   const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
   const setNavigationContext = useAppStore((state) => state.setNavigationContext);
+  const setVenueExplorerContext = useAppStore((state) => state.setVenueExplorerContext);
   const backendRole = useAppStore((state) => state.backendRole);
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
   const auth = { backendRole, backendSyncStatus };
@@ -174,6 +175,16 @@ export default function GlobalMap() {
       sourceScreen: 'map',
     });
     setCurrentScreen('nav');
+  };
+
+  const handleOpenVenueExplorer = () => {
+    if (!matchedBackendStadium) return;
+    setVenueExplorerContext({
+      stadiumId: matchedBackendStadium.id,
+      stadiumCode: matchedBackendStadium.code,
+      sourceScreen: 'map',
+    });
+    setCurrentScreen('venues');
   };
 
   return (
@@ -370,6 +381,17 @@ export default function GlobalMap() {
                               </button>
                           )}
                       </div>
+                  )}
+
+                  {matchedBackendStadium && (
+                      <button
+                          type="button"
+                          onClick={handleOpenVenueExplorer}
+                          className="w-full py-2.5 px-4 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-zinc-100 font-mono font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                      >
+                          <Building2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+                          Explore Venue Details
+                      </button>
                   )}
               </div>
 

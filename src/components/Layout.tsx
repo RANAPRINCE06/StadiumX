@@ -4,6 +4,7 @@ import { useAppStore } from '@/shared/store/useAppStore';
 import type { UserRole } from '@/shared/types';
 import {
   Bell,
+  Building2,
   Settings,
   LayoutDashboard,
   Radio,
@@ -61,6 +62,12 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
     label: 'Venue Health',
     icon: Radio,
     activeScreens: ['map'],
+  },
+  {
+    id: 'venues',
+    label: 'Venue Explorer',
+    icon: Building2,
+    activeScreens: ['venues'],
   },
   {
     id: 'nav',
@@ -175,6 +182,12 @@ export default function Layout({ children, onLogout }: LayoutProps) {
               className={cn("hover:text-white transition-colors relative pb-1", currentScreen === 'map' ? "text-cyan-400 border-b-2 border-cyan-400" : "text-zinc-400")}
             >
               Venues
+            </button>
+            <button
+              onClick={() => handleNavigate('venues')}
+              className={cn("hover:text-white transition-colors relative pb-1", currentScreen === 'venues' ? "text-cyan-400 border-b-2 border-cyan-400" : "text-zinc-400")}
+            >
+              Explorer
             </button>
             <button
               onClick={() => handleNavigate('nav')}

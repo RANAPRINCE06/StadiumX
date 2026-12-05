@@ -9,6 +9,7 @@ import {
   SimulatedGlobalAlert,
   NavigationIntentContext,
 } from '../types';
+import type { VenueExplorerContext } from '../types/venue';
 
 export interface CartItem {
   id: number;
@@ -42,6 +43,7 @@ interface AppState {
 
   // Transient Cross-Screen Navigation Context (never stores private ticket secrets)
   navigationContext: NavigationIntentContext | null;
+  venueExplorerContext: VenueExplorerContext | null;
 
   // Seat Booking State
   selectedEventId: string | null;
@@ -70,6 +72,11 @@ interface AppState {
     context: Omit<NavigationIntentContext, 'requestedAt'> | null,
   ) => void;
   clearNavigationContext: () => void;
+
+  setVenueExplorerContext: (
+    context: Omit<VenueExplorerContext, 'requestedAt'> | null,
+  ) => void;
+  clearVenueExplorerContext: () => void;
 
   setSelectedEventId: (eventId: string | null) => void;
   toggleSeatSelection: (seat: Seat) => void;
@@ -106,6 +113,7 @@ export const useAppStore = create<AppState>((set) => ({
 
   simulatedAlert: null,
   navigationContext: null,
+  venueExplorerContext: null,
 
   selectedEventId: null,
   selectedSeats: [],
@@ -124,6 +132,7 @@ export const useAppStore = create<AppState>((set) => ({
             backendSyncStatus: 'unauthenticated' as const,
             backendSyncError: null,
             navigationContext: null,
+            venueExplorerContext: null,
           }
         : {
             backendUser: state.backendUser,
@@ -163,6 +172,7 @@ export const useAppStore = create<AppState>((set) => ({
       backendSyncStatus: 'unauthenticated',
       backendSyncError: null,
       navigationContext: null,
+      venueExplorerContext: null,
     }),
 
   triggerSimulatedAlert: (alert) =>
@@ -187,6 +197,19 @@ export const useAppStore = create<AppState>((set) => ({
         : null,
     }),
   clearNavigationContext: () => set({ navigationContext: null }),
+
+  setVenueExplorerContext: (context) =>
+    set({
+      venueExplorerContext: context
+        ? {
+            stadiumId: context.stadiumId?.trim() || null,
+            stadiumCode: context.stadiumCode?.trim() || null,
+            sourceScreen: context.sourceScreen ?? 'direct',
+            requestedAt: Date.now(),
+          }
+        : null,
+    }),
+  clearVenueExplorerContext: () => set({ venueExplorerContext: null }),
 
   setSelectedEventId: (selectedEventId) => set({ selectedEventId, selectedSeats: [] }),
   toggleSeatSelection: (seat) => set((state) => {

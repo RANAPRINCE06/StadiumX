@@ -290,7 +290,7 @@ export interface RouteResponse {
   executionTimeMs: number;
 }
 
-export type NavigationContextSource = 'map' | 'tickets' | 'sidebar' | 'direct';
+export type NavigationContextSource = 'map' | 'tickets' | 'venues' | 'sidebar' | 'direct';
 
 export interface NavigationIntentContext {
   stadiumId?: string | null;

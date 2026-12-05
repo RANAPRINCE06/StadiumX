@@ -125,6 +125,13 @@ export interface VenueLevelElevationSummary {
   status: string | null;
 }
 
+export interface VenueExplorerContext {
+  stadiumId?: string | null;
+  stadiumCode?: string | null;
+  sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct';
+  requestedAt: number;
+}
+
 export type Venue3DReadinessStatus = 'ready_for_viewer' | 'crs_only' | 'unavailable';
 
 /**
