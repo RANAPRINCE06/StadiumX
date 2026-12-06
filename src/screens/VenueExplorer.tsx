@@ -11,6 +11,7 @@ import {
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
 import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCard';
+import type { DigitalTwinViewMode } from '@/features/digital-twin/types/digitalTwin';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { VenueStructurePanel } from '@/features/venues/components/VenueStructurePanel';
 import {
@@ -39,6 +40,7 @@ export default function VenueExplorer() {
   const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(null);
   const [selectedLevelId, setSelectedLevelId] = useState<string | null>(null);
   const [selectedFacilityType, setSelectedFacilityType] = useState<string>('');
+  const [viewMode, setViewMode] = useState<DigitalTwinViewMode>('2d');
   const [contextWarning, setContextWarning] = useState<string | null>(null);
   const [contextSource, setContextSource] = useState<string | null>(null);
 
@@ -264,6 +266,9 @@ export default function VenueExplorer() {
                 coordinateReferenceState={explorerData.coordinateReferenceState}
                 selectedFacilityType={selectedFacilityType}
                 onSelectFacilityType={setSelectedFacilityType}
+                readiness3D={explorerData.readiness3D}
+                viewMode={viewMode}
+                onChangeViewMode={setViewMode}
                 isLoading={explorerData.isLoading}
                 error={explorerData.error}
               />

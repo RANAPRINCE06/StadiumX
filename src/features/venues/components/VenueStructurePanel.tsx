@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Accessibility, Compass, DoorOpen, Layers, LayoutGrid, Utensils } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { Accessibility, Box, Compass, DoorOpen, Layers, LayoutGrid, Utensils } from 'lucide-react';
+import { DigitalTwinLoadingState } from '@/features/digital-twin/components/DigitalTwinLoadingState';
+import type { DigitalTwinViewMode } from '@/features/digital-twin/types/digitalTwin';
 import {
   NavigationErrorAlert,
   NavigationSkeletonBlock,
@@ -12,6 +14,7 @@ import type {
   StadiumDto,
   StadiumFacilityDto,
   StadiumLevelDto,
+  Venue3DReadinessMetadata,
   VenueCoordinateReferenceState,
   VenueFilteredCollection,
   VenueGateDto,
@@ -19,6 +22,10 @@ import type {
 import { filterVenueItemsByLevel } from '../venueExplorerUtils';
 import { VenueDataEmptyState, VenueProvenanceBadge } from './VenueProvenanceBadge';
 import { VenueSpatialCanvas } from './VenueSpatialCanvas';
+
+const LazyDigitalTwinViewer = lazy(
+  () => import('@/features/digital-twin/components/DigitalTwinViewer'),
+);
 
 export type VenueStructureTab = 'levels' | 'gates' | 'sections' | 'facilities' | 'spatial';
 
@@ -49,6 +56,10 @@ export interface VenueStructurePanelProps {
   coordinateReferenceState: VenueCoordinateReferenceState | null;
   selectedFacilityType: FacilityType | string;
   onSelectFacilityType: (facilityType: string) => void;
+  readiness3D?: Venue3DReadinessMetadata | null;
+  viewMode?: DigitalTwinViewMode;
+  onChangeViewMode?: (mode: DigitalTwinViewMode) => void;
+  webglSupportedOverride?: boolean;
   isLoading: boolean;
   error: unknown;
 }
@@ -64,10 +75,24 @@ export function VenueStructurePanel({
   coordinateReferenceState,
   selectedFacilityType,
   onSelectFacilityType,
+  readiness3D = null,
+  viewMode,
+  onChangeViewMode,
+  webglSupportedOverride,
   isLoading,
   error,
 }: VenueStructurePanelProps) {
   const [activeTab, setActiveTab] = useState<VenueStructureTab>('levels');
+  const [internalViewMode, setInternalViewMode] = useState<DigitalTwinViewMode>('2d');
+
+  const effectiveViewMode = viewMode ?? internalViewMode;
+  const handleChangeViewMode = (mode: DigitalTwinViewMode) => {
+    if (onChangeViewMode) {
+      onChangeViewMode(mode);
+      return;
+    }
+    setInternalViewMode(mode);
+  };
 
   const sortedLevels = [...levels].sort((a, b) => a.levelIndex - b.levelIndex);
   const verifiedGates = filterVenueItemsByLevel(
@@ -112,72 +137,121 @@ export function VenueStructurePanel({
           </p>
         </div>
 
-        <div className="w-full sm:w-64">
-          <label
-            htmlFor="venue-level-filter"
-            className="block text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-1"
-          >
-            Level Filter
-          </label>
-          <select
-            id="venue-level-filter"
-            aria-label="Filter venue structure by level"
-            value={selectedLevelId ?? ''}
-            onChange={(e) => onSelectLevel(e.target.value || null)}
-            className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
-            <option value="">All Levels ({sortedLevels.length})</option>
-            {sortedLevels.map((lvl) => (
-              <option key={lvl.id} value={lvl.id}>
-                L{lvl.levelIndex}: {lvl.name} ({lvl.elevationMeters}m)
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div role="group" aria-label="Venue viewing mode" className="inline-flex rounded-xl border border-white/15 bg-black/60 p-1">
+            <button
+              type="button"
+              onClick={() => handleChangeViewMode('2d')}
+              aria-pressed={effectiveViewMode === '2d'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                effectiveViewMode === '2d'
+                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
+                  : 'text-zinc-400 hover:text-white border border-transparent',
+              )}
+            >
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>2D Spatial View</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleChangeViewMode('3d')}
+              aria-pressed={effectiveViewMode === '3d'}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                effectiveViewMode === '3d'
+                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
+                  : 'text-zinc-400 hover:text-white border border-transparent',
+              )}
+            >
+              <Box className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>3D Digital Twin</span>
+            </button>
+          </div>
+
+          <div className="w-full sm:w-64">
+            <label
+              htmlFor="venue-level-filter"
+              className="block text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-1"
+            >
+              Level Filter
+            </label>
+            <select
+              id="venue-level-filter"
+              aria-label="Filter venue structure by level"
+              value={selectedLevelId ?? ''}
+              onChange={(e) => onSelectLevel(e.target.value || null)}
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              <option value="">All Levels ({sortedLevels.length})</option>
+              {sortedLevels.map((lvl) => (
+                <option key={lvl.id} value={lvl.id}>
+                  L{lvl.levelIndex}: {lvl.name} ({lvl.elevationMeters}m)
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Accessible Tab Bar */}
-      <div
-        role="tablist"
-        aria-label="Venue explorer data categories"
-        className="flex flex-wrap gap-2 border-b border-white/10 pb-3"
-      >
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              aria-controls={`venue-panel-${tab.id}`}
-              id={`venue-tab-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
-                isActive
-                  ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
-                  : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/25',
-              )}
-            >
-              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tab.label}</span>
-              {typeof tab.count === 'number' && (
-                <span className="rounded bg-black/50 px-1.5 py-0.5 text-[10px]">
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {/* Accessible Tab Bar (2D Mode) */}
+      {effectiveViewMode === '2d' && (
+        <div
+          role="tablist"
+          aria-label="Venue explorer data categories"
+          className="flex flex-wrap gap-2 border-b border-white/10 pb-3"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={`venue-panel-${tab.id}`}
+                id={`venue-tab-${tab.id}`}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                  isActive
+                    ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
+                    : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/25',
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tab.label}</span>
+                {typeof tab.count === 'number' && (
+                  <span className="rounded bg-black/50 px-1.5 py-0.5 text-[10px]">
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {isLoading && <NavigationSkeletonBlock rows={3} />}
 
       {!isLoading && error ? <NavigationErrorAlert error={error} /> : null}
 
-      {!isLoading && !error && (
+      {!isLoading && !error && effectiveViewMode === '3d' && (
+        <Suspense fallback={<DigitalTwinLoadingState label="Loading 3D Digital Twin module..." />}>
+          <LazyDigitalTwinViewer
+            stadium={stadium}
+            levels={sortedLevels}
+            selectedLevelId={selectedLevelId}
+            readiness3D={readiness3D}
+            coordinateReferenceState={coordinateReferenceState}
+            onSwitchTo2D={() => handleChangeViewMode('2d')}
+            webglSupportedOverride={webglSupportedOverride}
+          />
+        </Suspense>
+      )}
+
+      {!isLoading && !error && effectiveViewMode === '2d' && (
         <div role="tabpanel" id={`venue-panel-${activeTab}`} aria-labelledby={`venue-tab-${activeTab}`}>
           {activeTab === 'levels' && (
             <div className="space-y-3">

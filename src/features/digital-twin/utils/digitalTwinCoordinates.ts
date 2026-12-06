@@ -1,0 +1,160 @@
+import type {
+  Venue3DReadinessMetadata,
+  VenueCoordinateReferenceState,
+  VenueLevelElevationSummary,
+} from '@/shared/types/venue';
+import type {
+  DigitalTwinCameraPreset,
+  DigitalTwinModelBounds,
+  DigitalTwinSpatialFrameSummary,
+  StadiumLocalPoint3D,
+  ThreeJsPoint3D,
+} from '../types/digitalTwin';
+
+export const DIGITAL_TWIN_AXIS_MAPPING_LABEL =
+  'Stadium Local SRID 0 (+X East, +Y North, +Z Up) -> Three.js Y-Up (+X East, +Y Elevation, -Z North)';
+
+function assertFiniteMetric(value: number, label: string): void {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`Invalid non-finite metric coordinate for ${label}`);
+  }
+}
+
+/**
+ * Converts Stadium-Local Cartesian metric coordinates (SRID 0: X East, Y North, Z Elevation)
+ * into Three.js right-handed Y-up coordinates (X East, Y Elevation, Z = -North).
+ * Mirrors `CoordinateTransformationServiceImpl.localToThreeJs()` on the Java backend.
+ */
+export function localToThreeJsPoint(local: {
+  x: number;
+  y: number;
+  z?: number;
+  frame?: 'SRID_0_LOCAL';
+}): ThreeJsPoint3D {
+  const localX = local.x;
+  const localY = local.y;
+  const localZ = local.z ?? 0;
+
+  assertFiniteMetric(localX, 'localX');
+  assertFiniteMetric(localY, 'localY');
+  assertFiniteMetric(localZ, 'localZ');
+
+  return {
+    x: roundMillimeter(localX),
+    y: roundMillimeter(localZ),
+    z: roundMillimeter(-localY),
+    frame: 'THREE_JS_Y_UP',
+  };
+}
+
+/**
+ * Converts Three.js scene coordinates back to Stadium-Local metric coordinates (SRID 0).
+ * Mirrors `CoordinateTransformationServiceImpl.threeJsToLocal()` on the Java backend.
+ */
+export function threeJsToLocalPoint(three: {
+  x: number;
+  y: number;
+  z: number;
+  frame?: 'THREE_JS_Y_UP';
+}): StadiumLocalPoint3D {
+  assertFiniteMetric(three.x, 'threeJsX');
+  assertFiniteMetric(three.y, 'threeJsY');
+  assertFiniteMetric(three.z, 'threeJsZ');
+
+  return {
+    x: roundMillimeter(three.x),
+    y: roundMillimeter(-three.z),
+    z: roundMillimeter(three.y),
+    frame: 'SRID_0_LOCAL',
+  };
+}
+
+function roundMillimeter(value: number): number {
+  const rounded = Math.round(value * 1000) / 1000;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Builds an explicit spatial frame summary for the 3D viewer from backend metadata
+ * without promoting unverified/fallback coordinates or fabricating level dimensions.
+ */
+export function buildDigitalTwinSpatialFrameSummary(params: {
+  readiness3D: Venue3DReadinessMetadata | null;
+  coordinateReferenceState: VenueCoordinateReferenceState | null;
+}): DigitalTwinSpatialFrameSummary {
+  const { readiness3D, coordinateReferenceState } = params;
+  const crs = coordinateReferenceState?.coordinateReference ?? null;
+  const crsVerified = Boolean(coordinateReferenceState?.isVerified && crs !== null);
+
+  const rawLevels: readonly VenueLevelElevationSummary[] = readiness3D?.levels ?? [];
+  const levels = [...rawLevels]
+    .sort((a, b) => a.levelIndex - b.levelIndex)
+    .map((lvl) => {
+      const threePt = localToThreeJsPoint({
+        x: 0,
+        y: 0,
+        z: lvl.elevationMeters,
+      });
+      return {
+        levelId: lvl.levelId,
+        levelIndex: lvl.levelIndex,
+        name: lvl.name,
+        localElevationMeters: lvl.elevationMeters,
+        threeJsY: threePt.y,
+        levelType: lvl.levelType,
+        status: lvl.status,
+      };
+    });
+
+  return {
+    sceneFrame: 'THREE_JS_Y_UP',
+    localMetricFrame: 'SRID_0_LOCAL',
+    axisMappingLabel: DIGITAL_TWIN_AXIS_MAPPING_LABEL,
+    crsVerified,
+    projectedSrid: crsVerified && crs ? crs.projectedSrid : null,
+    geographicSrid: crsVerified && crs ? crs.geographicSrid : null,
+    unitOfMeasure: crsVerified && crs ? crs.unitOfMeasure : null,
+    coordinateVersion: crsVerified && crs ? crs.coordinateVersion : null,
+    trueNorthBearingDegrees: crsVerified && crs ? crs.trueNorthBearingDegrees : null,
+    crsProvenanceStatus:
+      coordinateReferenceState?.rawProvenanceStatus ?? crs?.provenanceStatus ?? null,
+    levels,
+  };
+}
+
+export const DEFAULT_DIGITAL_TWIN_CAMERA_PRESET: DigitalTwinCameraPreset = {
+  position: [120, 85, 160],
+  target: [0, 0, 0],
+  near: 0.5,
+  far: 4000,
+  minDistance: 5,
+  maxDistance: 1200,
+};
+
+/**
+ * Computes deterministic perspective camera bounds that frame a validated 3D model cleanly.
+ */
+export function computeFitCameraPreset(
+  bounds: DigitalTwinModelBounds | null,
+): DigitalTwinCameraPreset {
+  if (!bounds || !Number.isFinite(bounds.boundingSphereRadius) || bounds.boundingSphereRadius <= 0) {
+    return DEFAULT_DIGITAL_TWIN_CAMERA_PRESET;
+  }
+
+  const radius = Math.max(bounds.boundingSphereRadius, 1);
+  const { center } = bounds;
+  const distance = Math.max(radius * 2.2, 8);
+
+  return {
+    position: [
+      roundMillimeter(center.x + distance * 0.65),
+      roundMillimeter(center.y + distance * 0.45),
+      roundMillimeter(center.z + distance * 0.72),
+    ],
+    target: [center.x, center.y, center.z],
+    near: Math.max(radius / 500, 0.1),
+    far: Math.max(distance * 20, 2000),
+    minDistance: Math.max(radius * 0.15, 1),
+    maxDistance: Math.max(distance * 5, 500),
+  };
+}

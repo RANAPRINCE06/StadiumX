@@ -20,6 +20,12 @@ export default defineConfig(({mode}) => {
         output: {
           manualChunks(id) {
             const normalized = id.replace(/\\/g, '/');
+            if (
+              normalized.includes('vite/preload-helper') ||
+              normalized.includes('commonjsHelpers')
+            ) {
+              return 'vendor-react';
+            }
             if (!normalized.includes('/node_modules/')) {
               return undefined;
             }
@@ -32,7 +38,9 @@ export default defineConfig(({mode}) => {
             if (
               normalized.includes('/node_modules/react/') ||
               normalized.includes('/node_modules/react-dom/') ||
-              normalized.includes('/node_modules/scheduler/')
+              normalized.includes('/node_modules/scheduler/') ||
+              normalized.includes('/node_modules/use-sync-external-store/') ||
+              normalized.includes('/node_modules/zustand/')
             ) {
               return 'vendor-react';
             }
@@ -43,6 +51,13 @@ export default defineConfig(({mode}) => {
               normalized.includes('/node_modules/lucide-react/')
             ) {
               return 'vendor-ui';
+            }
+            if (
+              normalized.includes('/node_modules/three/') ||
+              normalized.includes('/node_modules/three-stdlib/') ||
+              normalized.includes('/node_modules/@react-three/')
+            ) {
+              return 'vendor-three';
             }
             return undefined;
           },

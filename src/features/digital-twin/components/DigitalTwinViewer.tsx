@@ -1,0 +1,183 @@
+import { lazy, Suspense } from 'react';
+import { AlertTriangle, Box, Compass, Layers, ShieldCheck } from 'lucide-react';
+import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
+import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
+import { useAppStore } from '@/shared/store/useAppStore';
+import type {
+  StadiumDto,
+  StadiumLevelDto,
+  Venue3DReadinessMetadata,
+  VenueCoordinateReferenceState,
+} from '@/shared/types/venue';
+import type { DigitalTwinAssetDescriptor } from '../types/digitalTwin';
+import { buildDigitalTwinSpatialFrameSummary } from '../utils/digitalTwinCoordinates';
+import { validateDigitalTwinAsset } from '../utils/digitalTwinModelValidation';
+import { DigitalTwinEmptyState } from './DigitalTwinEmptyState';
+import { DigitalTwinErrorState } from './DigitalTwinErrorState';
+import { DigitalTwinLoadingState } from './DigitalTwinLoadingState';
+
+const LazyDigitalTwinCanvas = lazy(() => import('./DigitalTwinCanvas'));
+
+export function detectWebGLSupport(): boolean {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(
+      canvas.getContext('webgl2') ||
+        canvas.getContext('webgl') ||
+        canvas.getContext('experimental-webgl'),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export interface DigitalTwinViewerProps {
+  stadium: StadiumDto;
+  levels: readonly StadiumLevelDto[];
+  selectedLevelId: string | null;
+  readiness3D: Venue3DReadinessMetadata | null;
+  coordinateReferenceState: VenueCoordinateReferenceState | null;
+  explicitAsset?: DigitalTwinAssetDescriptor | null;
+  allowOperatorPreview?: boolean;
+  onSwitchTo2D?: () => void;
+  webglSupportedOverride?: boolean;
+}
+
+export default function DigitalTwinViewer({
+  stadium,
+  levels,
+  selectedLevelId,
+  readiness3D,
+  coordinateReferenceState,
+  explicitAsset = null,
+  allowOperatorPreview = false,
+  onSwitchTo2D,
+  webglSupportedOverride,
+}: DigitalTwinViewerProps) {
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+
+  const webglSupported =
+    webglSupportedOverride !== undefined
+      ? webglSupportedOverride
+      : detectWebGLSupport();
+
+  const validation = validateDigitalTwinAsset({
+    readiness3D,
+    explicitAsset,
+    allowOperatorPreview,
+    auth: { backendRole, backendSyncStatus },
+  });
+
+  const spatialFrame = buildDigitalTwinSpatialFrameSummary({
+    readiness3D,
+    coordinateReferenceState,
+  });
+
+  const activeLevel = selectedLevelId
+    ? levels.find((l) => l.id === selectedLevelId) ?? null
+    : null;
+
+  return (
+    <section
+      aria-label={`3D Digital Twin Viewer for ${stadium.name}`}
+      className="space-y-4"
+    >
+      {/* Header strip showing coordinate & provenance status */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-black/40 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <Box className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <span className="font-mono font-bold uppercase tracking-wider text-white">
+            3D Digital Twin — {stadium.code}
+          </span>
+          {activeLevel && (
+            <span className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+              <Layers className="w-3 h-3" aria-hidden="true" />
+              L{activeLevel.levelIndex}: {activeLevel.name} ({activeLevel.elevationMeters}m)
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <VenueProvenanceBadge status={validation.provenanceStatus} compact />
+          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+            Three.js Y-Up Frame
+          </span>
+        </div>
+      </div>
+
+      {/* Explicit non-public warning if operator preview is active */}
+      {validation.status === 'unverified_operator_preview' && (
+        <NavigationStatusBanner
+          tone="simulation"
+          title="Operator Non-Public 3D Preview"
+          message={`Displaying unverified ${validation.provenanceStatus} model asset strictly in authenticated operator mode. Public fans cannot view unverified models.`}
+        />
+      )}
+
+      {/* Main Content: Provenance-gated before touching WebGL or Three.js chunk */}
+      {!validation.canRenderCanvas || !validation.assetUrl ? (
+        <DigitalTwinEmptyState
+          stadium={stadium}
+          validation={validation}
+          spatialFrame={spatialFrame}
+          webglSupported={webglSupported}
+        />
+      ) : !webglSupported ? (
+        <DigitalTwinErrorState
+          error={{
+            code: 'WEBGL_UNAVAILABLE',
+            message:
+              'WebGL is unavailable or disabled in this browser environment. Switch back to 2D Spatial View to inspect verified venue data.',
+          }}
+          onSwitchTo2D={onSwitchTo2D}
+        />
+      ) : (
+        <div className="space-y-3">
+          {!spatialFrame.crsVerified && (
+            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                Geographic alignment is unverified: displaying model in its local Three.js Y-up frame without a VERIFIED geographic CRS.
+              </span>
+            </div>
+          )}
+
+          <Suspense
+            fallback={
+              <DigitalTwinLoadingState
+                label={`Initializing 3D viewer for ${stadium.name}...`}
+              />
+            }
+          >
+            <LazyDigitalTwinCanvas
+              assetUrl={validation.assetUrl}
+              stadiumName={stadium.name}
+              stadiumCode={stadium.code}
+              onSwitchTo2D={onSwitchTo2D}
+            />
+          </Suspense>
+
+          <div className="rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              {validation.isPublicVerified ? (
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+              ) : (
+                <Compass className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+              )}
+              {spatialFrame.axisMappingLabel}
+            </span>
+            {spatialFrame.levels.length > 0 && (
+              <span>
+                {spatialFrame.levels.length} level elevations aligned to Three.js +Y
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
