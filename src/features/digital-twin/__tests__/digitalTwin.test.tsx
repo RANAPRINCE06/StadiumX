@@ -1,19 +1,34 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as THREE from 'three';
 
+import * as apiModule from '@/shared/lib/api';
+import { SpringApiError } from '@/shared/lib/api';
 import { useAppStore } from '@/shared/store/useAppStore';
+import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCard';
 import { VenueStructurePanel } from '@/features/venues/components/VenueStructurePanel';
 import { buildVenue3DReadiness } from '@/features/venues/venueApi';
+import { venueKeys } from '@/features/venues/venueKeys';
 import type {
   SpatialCoordinateReferenceDto,
   StadiumDto,
   StadiumLevelDto,
   VenueCoordinateReferenceState,
 } from '@/shared/types/venue';
+import {
+  getPublishedVenue3DModel,
+  getPublishedVenue3DModelForLevel,
+  getPublishedVenue3DModelVersion,
+  getVenue3DModelHistory,
+  publishVenue3DModel,
+  verifyVenue3DModel,
+  withdrawVenue3DModel,
+} from '../api/digitalTwinApi';
 import DigitalTwinViewer from '../components/DigitalTwinViewer';
 import { DigitalTwinToolbar } from '../components/DigitalTwinToolbar';
+import { publishedDigitalTwinManifestQueryOptions } from '../hooks/useDigitalTwinManifest';
 import { disposeObject3DResources } from '../hooks/useDigitalTwinModel';
+import type { Venue3DModelManifestDto } from '../types/digitalTwin';
 import {
   buildDigitalTwinSpatialFrameSummary,
   computeFitCameraPreset,
@@ -449,5 +464,297 @@ describe('Milestone 2.6 Step 1 — Viewer UI, WebGL Fallback, Disposal & Venue E
     expect(html).toContain('Fit Model');
     expect(html).toContain('Reset');
     expect(html).toContain('Ref Axes');
+  });
+});
+
+const SAMPLE_SHA256 =
+  'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
+const PUBLISHED_BACKEND_MANIFEST: Venue3DModelManifestDto = {
+  id: '01950000-0000-7000-8000-000000000101',
+  stadiumId: NMS_STADIUM.id,
+  coordinateReferenceId: VERIFIED_CRS.id,
+  modelName: 'Verified Bowl Twin',
+  modelVersion: '1.2.0',
+  description: 'Surveyed GLB venue geometry',
+  assetUrl: '/models/verified-bowl.glb',
+  assetFormat: 'GLB',
+  checksumSha256: SAMPLE_SHA256,
+  assetSizeBytes: 3145728,
+  dracoVersion: '1.5.6',
+  provenanceStatus: 'PUBLISHED',
+  validationStatus: 'VALIDATED',
+  validationNotes: 'Surveyed',
+  validatedAt: '2026-12-07T00:00:00Z',
+  coordinateFrame: 'THREE_JS_Y_UP',
+  coordinateUnits: 'METERS',
+  originMetadata: {
+    x: 0,
+    y: 0,
+    z: 0,
+    referencePoint: 'PITCH_CENTER',
+    trueNorthBearingDegrees: 0,
+    notes: null,
+  },
+  boundsMetadata: {
+    minX: -120,
+    minY: 0,
+    minZ: -120,
+    maxX: 120,
+    maxY: 45,
+    maxZ: 120,
+    boundingSphereRadius: 175,
+  },
+  supportedLevelIds: ['lvl-0'],
+  active: true,
+  withdrawn: false,
+  createdBy: 'staff-1',
+  updatedBy: 'admin-1',
+  verifiedBy: 'admin-1',
+  verifiedAt: '2026-12-07T00:01:00Z',
+  publishedBy: 'admin-1',
+  publishedAt: '2026-12-07T00:02:00Z',
+  rejectedBy: null,
+  rejectedAt: null,
+  rejectionReason: null,
+  withdrawnBy: null,
+  withdrawnAt: null,
+  withdrawalReason: null,
+  createdAt: '2026-12-07T00:00:00Z',
+  updatedAt: '2026-12-07T00:02:00Z',
+};
+
+describe('Milestone 2.6 Step 2 — Backend Manifest Discovery, Governance Guards & Viewer Integration', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('returns null on 404 for public discovery and discards any unexpected non-verified or withdrawn payload', async () => {
+    vi.spyOn(apiModule, 'springFetch').mockRejectedValueOnce(
+      new SpringApiError({
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        message: 'Not found',
+      }),
+    );
+    await expect(getPublishedVenue3DModel(NMS_STADIUM.id)).resolves.toBeNull();
+
+    vi.spyOn(apiModule, 'springFetch').mockResolvedValueOnce({
+      ...PUBLISHED_BACKEND_MANIFEST,
+      provenanceStatus: 'DRAFT',
+    });
+    await expect(getPublishedVenue3DModel(NMS_STADIUM.id)).resolves.toBeNull();
+
+    vi.spyOn(apiModule, 'springFetch').mockResolvedValueOnce({
+      ...PUBLISHED_BACKEND_MANIFEST,
+      withdrawn: true,
+    });
+    await expect(getPublishedVenue3DModel(NMS_STADIUM.id)).resolves.toBeNull();
+
+    const fetchSpy = vi
+      .spyOn(apiModule, 'springFetch')
+      .mockResolvedValueOnce(PUBLISHED_BACKEND_MANIFEST);
+    await expect(getPublishedVenue3DModel(NMS_STADIUM.id)).resolves.toEqual(
+      PUBLISHED_BACKEND_MANIFEST,
+    );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `/stadiums/${encodeURIComponent(NMS_STADIUM.id)}/3d-models/published`,
+      { method: 'GET' },
+    );
+  });
+
+  it('calls versioned and level-scoped public manifest endpoints and enforces client operator/admin guards', async () => {
+    const spy = vi
+      .spyOn(apiModule, 'springFetch')
+      .mockResolvedValue(PUBLISHED_BACKEND_MANIFEST);
+
+    await getPublishedVenue3DModelVersion(NMS_STADIUM.id, '1.2.0');
+    expect(spy).toHaveBeenCalledWith(
+      `/stadiums/${encodeURIComponent(NMS_STADIUM.id)}/3d-models/published/versions/1.2.0`,
+      { method: 'GET' },
+    );
+
+    await getPublishedVenue3DModelForLevel(NMS_STADIUM.id, 'lvl-0');
+    expect(spy).toHaveBeenCalledWith(
+      `/stadiums/${encodeURIComponent(NMS_STADIUM.id)}/3d-models/published/levels/lvl-0`,
+      { method: 'GET' },
+    );
+
+    await expect(
+      getVenue3DModelHistory(NMS_STADIUM.id, {
+        backendRole: 'FAN',
+        isAuthenticated: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await expect(
+      verifyVenue3DModel(NMS_STADIUM.id, PUBLISHED_BACKEND_MANIFEST.id, 'ok', {
+        backendRole: 'STAFF',
+        isAuthenticated: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await expect(
+      publishVenue3DModel(NMS_STADIUM.id, PUBLISHED_BACKEND_MANIFEST.id, {
+        backendRole: 'STAFF',
+        isAuthenticated: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await expect(
+      withdrawVenue3DModel(NMS_STADIUM.id, PUBLISHED_BACKEND_MANIFEST.id, 'remodel', {
+        backendRole: 'STAFF',
+        isAuthenticated: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    await expect(
+      getVenue3DModelHistory(NMS_STADIUM.id, {
+        backendRole: 'STAFF',
+        isAuthenticated: true,
+      }),
+    ).resolves.toBeTruthy();
+
+    await expect(
+      publishVenue3DModel(NMS_STADIUM.id, PUBLISHED_BACKEND_MANIFEST.id, {
+        backendRole: 'COMMAND_ADMIN',
+        isAuthenticated: true,
+      }),
+    ).resolves.toEqual(PUBLISHED_BACKEND_MANIFEST);
+  });
+
+  it('validates backendManifest integrity (SHA-256, frame, units, active/withdrawn flags) before enabling canvas', () => {
+    const valid = validateDigitalTwinAsset({
+      readiness3D: null,
+      backendManifest: PUBLISHED_BACKEND_MANIFEST,
+    });
+    expect(valid.status).toBe('verified_loadable');
+    expect(valid.canRenderCanvas).toBe(true);
+    expect(valid.manifestVersion).toBe('1.2.0');
+    expect(valid.checksumSha256).toBe(SAMPLE_SHA256);
+
+    const badChecksum = validateDigitalTwinAsset({
+      readiness3D: null,
+      backendManifest: {
+        ...PUBLISHED_BACKEND_MANIFEST,
+        checksumSha256: 'invalid-hash',
+      },
+    });
+    expect(badChecksum.status).toBe('invalid_asset');
+    expect(badChecksum.canRenderCanvas).toBe(false);
+
+    const withdrawn = validateDigitalTwinAsset({
+      readiness3D: null,
+      backendManifest: {
+        ...PUBLISHED_BACKEND_MANIFEST,
+        withdrawn: true,
+      },
+    });
+    expect(withdrawn.status).toBe('unverified_blocked');
+    expect(withdrawn.canRenderCanvas).toBe(false);
+  });
+
+  it('builds distinct React Query keys and options for manifest discovery and level scoping', () => {
+    expect(venueKeys.published3DModel(NMS_STADIUM.id)).toEqual([
+      'venues',
+      'stadium',
+      NMS_STADIUM.id,
+      '3d-model',
+      'published',
+    ]);
+    expect(venueKeys.published3DModel(NMS_STADIUM.id, 'lvl-1')).toEqual([
+      'venues',
+      'stadium',
+      NMS_STADIUM.id,
+      '3d-model',
+      'published',
+      'level',
+      'lvl-1',
+    ]);
+
+    const opts = publishedDigitalTwinManifestQueryOptions(NMS_STADIUM.id, {
+      levelId: 'lvl-0',
+    });
+    expect(opts.enabled).toBe(true);
+    expect(typeof opts.retry).toBe('function');
+    if (typeof opts.retry === 'function') {
+      expect(
+        opts.retry(
+          0,
+          new SpringApiError({
+            status: 404,
+            code: 'RESOURCE_NOT_FOUND',
+            message: 'missing',
+          }),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('renders manifest loading, backend error fallback, verified manifest banner, and level coverage warning in UI', () => {
+    const readiness3D = buildVenue3DReadiness({
+      stadium: NMS_STADIUM,
+      levels: LEVELS,
+      coordinateReference: VERIFIED_CRS,
+    });
+
+    const loadingHtml = renderToStaticMarkup(
+      <DigitalTwinViewer
+        stadium={NMS_STADIUM}
+        levels={LEVELS}
+        selectedLevelId={null}
+        readiness3D={readiness3D}
+        coordinateReferenceState={VERIFIED_CRS_STATE}
+        isManifestLoading={true}
+      />,
+    );
+    expect(loadingHtml).toContain('Checking published 3D model manifest');
+
+    const errorHtml = renderToStaticMarkup(
+      <DigitalTwinViewer
+        stadium={NMS_STADIUM}
+        levels={LEVELS}
+        selectedLevelId={null}
+        readiness3D={readiness3D}
+        coordinateReferenceState={VERIFIED_CRS_STATE}
+        manifestError={new Error('Backend manifest timeout')}
+        onRetryManifest={() => undefined}
+        onSwitchTo2D={() => undefined}
+      />,
+    );
+    expect(errorHtml).toContain('Backend manifest timeout');
+    expect(errorHtml).toContain('Retry Load');
+    expect(errorHtml).toContain('Switch to 2D Spatial View');
+
+    const verifiedHtml = renderToStaticMarkup(
+      <DigitalTwinViewer
+        stadium={NMS_STADIUM}
+        levels={LEVELS}
+        selectedLevelId="lvl-1"
+        readiness3D={readiness3D}
+        coordinateReferenceState={VERIFIED_CRS_STATE}
+        backendManifest={PUBLISHED_BACKEND_MANIFEST}
+        webglSupportedOverride={true}
+      />,
+    );
+    expect(verifiedHtml).toContain('Verified Bowl Twin');
+    expect(verifiedHtml).toContain('v1.2.0');
+    expect(verifiedHtml).toContain('SHA-256: a1b2c3d4e5f6');
+    expect(verifiedHtml).toContain('not explicitly listed in published model v1.2.0 supported levels');
+
+    const overviewHtml = renderToStaticMarkup(
+      <VenueOverviewCard
+        stadium={NMS_STADIUM}
+        levels={LEVELS}
+        gatesSummary={null}
+        sectionsSummary={null}
+        facilitiesSummary={null}
+        coordinateReferenceState={VERIFIED_CRS_STATE}
+        readiness3D={readiness3D}
+        published3DModel={PUBLISHED_BACKEND_MANIFEST}
+        isLoading={false}
+      />,
+    );
+    expect(overviewHtml).toContain('Published v1.2.0 (GLB)');
   });
 });

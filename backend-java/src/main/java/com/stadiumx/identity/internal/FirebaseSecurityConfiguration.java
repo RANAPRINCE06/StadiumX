@@ -57,6 +57,12 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/navigation/routes/preview").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         // Public Production Route Calculation Endpoint (privileged modes & simulation guarded in service/controller)
                         .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/navigation/routes").permitAll()
+                        // 3D Digital Twin Model Manifest Discovery & Lifecycle Endpoints (must precede wildcard GET /api/v1/stadiums/**)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/*/3d-models/published", "/api/v1/stadiums/*/3d-models/published/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/*/3d-models/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/3d-models/*/verify", "/api/v1/stadiums/*/3d-models/*/publish", "/api/v1/stadiums/*/3d-models/*/reject", "/api/v1/stadiums/*/3d-models/*/withdraw").hasRole("COMMAND_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stadiums/*/3d-models", "/api/v1/stadiums/*/3d-models/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/stadiums/*/3d-models/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         // Public Stadium Catalog Endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/**").permitAll()
                         // Public General API Endpoints

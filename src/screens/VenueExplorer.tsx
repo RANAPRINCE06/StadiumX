@@ -11,6 +11,7 @@ import {
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
 import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCard';
+import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
 import type { DigitalTwinViewMode } from '@/features/digital-twin/types/digitalTwin';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { VenueStructurePanel } from '@/features/venues/components/VenueStructurePanel';
@@ -90,6 +91,8 @@ export default function VenueExplorer() {
   const verifiedNodesQuery = useNavigationGraphNodes(effectiveStadiumId, {
     includeUnverified: false,
   });
+
+  const publishedModelQuery = usePublishedDigitalTwinManifest(effectiveStadiumId);
 
   const activeStadium =
     explorerData.stadium ??
@@ -252,6 +255,7 @@ export default function VenueExplorer() {
                 facilitiesSummary={explorerData.facilitiesSummary}
                 coordinateReferenceState={explorerData.coordinateReferenceState}
                 readiness3D={explorerData.readiness3D}
+                published3DModel={publishedModelQuery.data ?? null}
                 isLoading={explorerData.isLoading}
               />
 
@@ -267,6 +271,12 @@ export default function VenueExplorer() {
                 selectedFacilityType={selectedFacilityType}
                 onSelectFacilityType={setSelectedFacilityType}
                 readiness3D={explorerData.readiness3D}
+                published3DModel={publishedModelQuery.data ?? null}
+                isManifestLoading={publishedModelQuery.isLoading}
+                manifestError={publishedModelQuery.error ?? null}
+                onRetryManifest={() => {
+                  void publishedModelQuery.refetch();
+                }}
                 viewMode={viewMode}
                 onChangeViewMode={setViewMode}
                 isLoading={explorerData.isLoading}

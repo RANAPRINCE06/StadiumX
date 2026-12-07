@@ -9,7 +9,12 @@ import type {
   DigitalTwinAssetValidationResult,
   DigitalTwinManifestPayload,
   DigitalTwinModelFormat,
+  Venue3DModelManifestDto,
 } from '../types/digitalTwin';
+
+const SHA256_REGEX = /^[0-9a-fA-F]{64}$/;
+const ALLOWED_COORD_FRAMES = new Set(['SRID_0_LOCAL', 'THREE_JS_Y_UP']);
+const ALLOWED_COORD_UNITS = new Set(['METERS']);
 
 const ALLOWED_EXTENSIONS: Readonly<Record<string, DigitalTwinModelFormat>> = {
   '.glb': 'glb',
@@ -179,6 +184,7 @@ export function validateDigitalTwinManifestPayload(
  */
 export function validateDigitalTwinAsset(params: {
   readiness3D: Venue3DReadinessMetadata | null;
+  backendManifest?: Venue3DModelManifestDto | null;
   explicitAsset?: DigitalTwinAssetDescriptor | null;
   allowOperatorPreview?: boolean;
   auth?: BackendAuthSnapshot;
@@ -186,14 +192,179 @@ export function validateDigitalTwinAsset(params: {
 }): DigitalTwinAssetValidationResult {
   const {
     readiness3D,
+    backendManifest = null,
     explicitAsset = null,
     allowOperatorPreview = false,
     auth = { backendRole: null, backendSyncStatus: 'unauthenticated' },
     allowedRemoteOrigins = parseConfiguredAllowedModelOrigins(),
   } = params;
 
-  const manifestUrl = explicitAsset?.manifestUrl ?? readiness3D?.model3dManifestUrl ?? null;
-  const dracoVersion = explicitAsset?.dracoVersion ?? readiness3D?.model3dDracoVersion ?? null;
+  const manifestUrl =
+    explicitAsset?.manifestUrl ?? readiness3D?.model3dManifestUrl ?? null;
+  const dracoVersion =
+    explicitAsset?.dracoVersion ??
+    backendManifest?.dracoVersion ??
+    readiness3D?.model3dDracoVersion ??
+    null;
+
+  // Case 0: Backend-driven published/fetched manifest contract
+  if (!explicitAsset && backendManifest) {
+    const rawProvenance =
+      backendManifest.provenanceStatus?.trim().toUpperCase() || 'UNVERIFIED';
+    const isPublicVerified = isVerifiedProvenance(rawProvenance);
+    const trimmedUrl = backendManifest.assetUrl?.trim() ?? '';
+    const declaredFormat =
+      backendManifest.assetFormat === 'GLB' || backendManifest.assetFormat === 'GLTF'
+        ? (backendManifest.assetFormat.toLowerCase() as DigitalTwinModelFormat)
+        : null;
+    const format = declaredFormat ?? parseModelFormatFromUrl(trimmedUrl);
+
+    const manifestMeta = {
+      modelName: backendManifest.modelName,
+      manifestVersion: backendManifest.modelVersion,
+      checksumSha256: backendManifest.checksumSha256,
+      coordinateFrame: backendManifest.coordinateFrame,
+      coordinateUnits: backendManifest.coordinateUnits,
+      assetSizeBytes: backendManifest.assetSizeBytes,
+      supportedLevelIds: backendManifest.supportedLevelIds ?? [],
+      publishedAt: backendManifest.publishedAt,
+    };
+
+    if (backendManifest.withdrawn) {
+      return {
+        status: 'unverified_blocked',
+        canLoadModel: false,
+        canRenderPublicVerified: false,
+        canRenderCanvas: false,
+        assetUrl: null,
+        format,
+        provenanceStatus: rawProvenance,
+        isPublicVerified: false,
+        manifestUrl,
+        dracoVersion,
+        reason: 'Published 3D model manifest has been withdrawn and cannot be rendered.',
+        missingContractFields: [],
+        ...manifestMeta,
+      };
+    }
+
+    if (!trimmedUrl || !format) {
+      return {
+        status: format ? 'invalid_asset' : 'unsupported_format',
+        canLoadModel: false,
+        canRenderPublicVerified: false,
+        canRenderCanvas: false,
+        assetUrl: null,
+        format: format ?? null,
+        provenanceStatus: rawProvenance,
+        isPublicVerified: false,
+        manifestUrl,
+        dracoVersion,
+        reason: 'Backend 3D model manifest does not specify a valid GLB/GLTF asset URL.',
+        missingContractFields: ['assetUrl (.glb/.gltf)'],
+        ...manifestMeta,
+      };
+    }
+
+    if (
+      !SHA256_REGEX.test(backendManifest.checksumSha256 ?? '') ||
+      !ALLOWED_COORD_FRAMES.has((backendManifest.coordinateFrame ?? '').toUpperCase()) ||
+      !ALLOWED_COORD_UNITS.has((backendManifest.coordinateUnits ?? '').toUpperCase())
+    ) {
+      return {
+        status: 'invalid_asset',
+        canLoadModel: false,
+        canRenderPublicVerified: false,
+        canRenderCanvas: false,
+        assetUrl: null,
+        format,
+        provenanceStatus: rawProvenance,
+        isPublicVerified: false,
+        manifestUrl,
+        dracoVersion,
+        reason:
+          'Backend 3D model manifest failed client integrity or coordinate frame validation (SHA-256 / frame / units).',
+        missingContractFields: [],
+        ...manifestMeta,
+      };
+    }
+
+    if (!isSafeModelAssetUrl(trimmedUrl, allowedRemoteOrigins)) {
+      return {
+        status: 'invalid_asset',
+        canLoadModel: false,
+        canRenderPublicVerified: false,
+        canRenderCanvas: false,
+        assetUrl: null,
+        format,
+        provenanceStatus: rawProvenance,
+        isPublicVerified: false,
+        manifestUrl,
+        dracoVersion,
+        reason:
+          'Blocked 3D asset URL from non-allowlisted CDN origin. Configure VITE_MODEL_ASSET_ALLOWED_ORIGINS or serve from same origin.',
+        missingContractFields: [],
+        ...manifestMeta,
+      };
+    }
+
+    if (isPublicVerified && backendManifest.active) {
+      return {
+        status: 'verified_loadable',
+        canLoadModel: true,
+        canRenderPublicVerified: true,
+        canRenderCanvas: true,
+        assetUrl: trimmedUrl,
+        format,
+        provenanceStatus: rawProvenance,
+        isPublicVerified: true,
+        manifestUrl,
+        dracoVersion,
+        reason: `Published ${format.toUpperCase()} Digital Twin v${backendManifest.modelVersion} verified for public rendering.`,
+        missingContractFields: [],
+        ...manifestMeta,
+      };
+    }
+
+    const canOperatorPreview =
+      allowOperatorPreview &&
+      rawProvenance !== 'REJECTED' &&
+      canInspectUnverifiedOrSimulate(auth);
+
+    if (canOperatorPreview) {
+      return {
+        status: 'unverified_operator_preview',
+        canLoadModel: true,
+        canRenderPublicVerified: false,
+        canRenderCanvas: true,
+        assetUrl: trimmedUrl,
+        format,
+        provenanceStatus: rawProvenance,
+        isPublicVerified: false,
+        manifestUrl,
+        dracoVersion,
+        reason: `Authorized operator preview active for ${rawProvenance} manifest v${backendManifest.modelVersion}.`,
+        missingContractFields: [],
+        ...manifestMeta,
+      };
+    }
+
+    return {
+      status: 'unverified_blocked',
+      canLoadModel: false,
+      canRenderPublicVerified: false,
+      canRenderCanvas: false,
+      assetUrl: null,
+      format,
+      provenanceStatus: rawProvenance,
+      isPublicVerified: false,
+      manifestUrl,
+      dracoVersion,
+      reason: `3D model provenance is ${rawProvenance} (active=${backendManifest.active}); public display requires an active VERIFIED or PUBLISHED manifest.`,
+      missingContractFields: [],
+      ...manifestMeta,
+    };
+  }
 
   // Case 1: Explicit 3D asset reference provided
   if (explicitAsset) {

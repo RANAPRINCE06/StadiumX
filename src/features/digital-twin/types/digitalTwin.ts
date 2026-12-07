@@ -55,6 +55,113 @@ export type DigitalTwinValidationStatus =
   | 'invalid_asset'
   | 'unsupported_format';
 
+export type Venue3DModelFormat = 'GLB' | 'GLTF';
+
+export interface Venue3DModelOriginDto {
+  x: number | null;
+  y: number | null;
+  z: number | null;
+  referencePoint: string | null;
+  trueNorthBearingDegrees: number | null;
+  notes: string | null;
+}
+
+export interface Venue3DModelBoundsDto {
+  minX: number | null;
+  minY: number | null;
+  minZ: number | null;
+  maxX: number | null;
+  maxY: number | null;
+  maxZ: number | null;
+  boundingSphereRadius: number | null;
+}
+
+/**
+ * Mirrors `com.stadiumx.stadiums.api.dto.Venue3DModelManifestDto`.
+ */
+export interface Venue3DModelManifestDto {
+  id: string;
+  stadiumId: string;
+  coordinateReferenceId: string | null;
+  modelName: string;
+  modelVersion: string;
+  description: string | null;
+  assetUrl: string;
+  assetFormat: Venue3DModelFormat;
+  checksumSha256: string;
+  assetSizeBytes: number | null;
+  dracoVersion: string | null;
+  provenanceStatus: ProvenanceStatus;
+  validationStatus: 'PENDING' | 'VALIDATED' | 'INVALID' | string;
+  validationNotes: string | null;
+  validatedAt: string | null;
+  coordinateFrame: 'SRID_0_LOCAL' | 'THREE_JS_Y_UP' | string;
+  coordinateUnits: 'METERS' | string;
+  originMetadata: Venue3DModelOriginDto | null;
+  boundsMetadata: Venue3DModelBoundsDto | null;
+  supportedLevelIds: string[];
+  active: boolean;
+  withdrawn: boolean;
+  createdBy: string | null;
+  updatedBy: string | null;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  publishedBy: string | null;
+  publishedAt: string | null;
+  rejectedBy: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  withdrawnBy: string | null;
+  withdrawnAt: string | null;
+  withdrawalReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Venue3DModelValidationResultDto {
+  modelId: string;
+  valid: boolean;
+  validationStatus: string;
+  provenanceStatus: ProvenanceStatus | string;
+  errors: string[];
+  validatedAt: string;
+  note: string;
+}
+
+export interface RegisterVenue3DModelCommand {
+  modelName: string;
+  modelVersion: string;
+  assetUrl: string;
+  assetFormat: Venue3DModelFormat;
+  checksumSha256: string;
+  assetSizeBytes?: number | null;
+  dracoVersion?: string | null;
+  coordinateReferenceId?: string | null;
+  coordinateFrame: 'SRID_0_LOCAL' | 'THREE_JS_Y_UP';
+  coordinateUnits: 'METERS';
+  originMetadata?: Venue3DModelOriginDto | null;
+  boundsMetadata?: Venue3DModelBoundsDto | null;
+  supportedLevelIds?: string[];
+  initialProvenanceStatus?: 'DRAFT' | 'ESTIMATED' | 'PLACEHOLDER' | 'UNVERIFIED';
+  description?: string | null;
+}
+
+export interface UpdateVenue3DModelCommand {
+  modelName?: string | null;
+  assetUrl?: string | null;
+  assetFormat?: Venue3DModelFormat | null;
+  checksumSha256?: string | null;
+  assetSizeBytes?: number | null;
+  dracoVersion?: string | null;
+  coordinateReferenceId?: string | null;
+  coordinateFrame?: 'SRID_0_LOCAL' | 'THREE_JS_Y_UP' | null;
+  coordinateUnits?: 'METERS' | null;
+  originMetadata?: Venue3DModelOriginDto | null;
+  boundsMetadata?: Venue3DModelBoundsDto | null;
+  supportedLevelIds?: string[];
+  description?: string | null;
+}
+
 export interface DigitalTwinAssetValidationResult {
   status: DigitalTwinValidationStatus;
   canLoadModel: boolean;
@@ -68,6 +175,14 @@ export interface DigitalTwinAssetValidationResult {
   dracoVersion: string | null;
   reason: string;
   missingContractFields: string[];
+  modelName?: string | null;
+  manifestVersion?: string | null;
+  checksumSha256?: string | null;
+  coordinateFrame?: string | null;
+  coordinateUnits?: string | null;
+  assetSizeBytes?: number | null;
+  supportedLevelIds?: string[];
+  publishedAt?: string | null;
 }
 
 export interface DigitalTwinModelBounds {

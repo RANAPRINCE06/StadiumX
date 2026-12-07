@@ -81,4 +81,12 @@ export const venueKeys = {
       longitude,
       latitude,
     ] as const,
+  published3DModel: (stadiumId: string, levelId?: string | null) =>
+    levelId && levelId.trim().length > 0
+      ? ([...venueKeys.stadium(stadiumId), '3d-model', 'published', 'level', levelId.trim()] as const)
+      : ([...venueKeys.stadium(stadiumId), '3d-model', 'published'] as const),
+  published3DModelVersion: (stadiumId: string, version: string) =>
+    [...venueKeys.stadium(stadiumId), '3d-model', 'published', 'version', version.trim()] as const,
+  model3DHistory: (stadiumId: string) =>
+    [...venueKeys.stadium(stadiumId), '3d-model', 'history'] as const,
 };

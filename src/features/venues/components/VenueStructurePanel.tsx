@@ -1,7 +1,10 @@
 import { lazy, Suspense, useState } from 'react';
 import { Accessibility, Box, Compass, DoorOpen, Layers, LayoutGrid, Utensils } from 'lucide-react';
 import { DigitalTwinLoadingState } from '@/features/digital-twin/components/DigitalTwinLoadingState';
-import type { DigitalTwinViewMode } from '@/features/digital-twin/types/digitalTwin';
+import type {
+  DigitalTwinViewMode,
+  Venue3DModelManifestDto,
+} from '@/features/digital-twin/types/digitalTwin';
 import {
   NavigationErrorAlert,
   NavigationSkeletonBlock,
@@ -57,6 +60,10 @@ export interface VenueStructurePanelProps {
   selectedFacilityType: FacilityType | string;
   onSelectFacilityType: (facilityType: string) => void;
   readiness3D?: Venue3DReadinessMetadata | null;
+  published3DModel?: Venue3DModelManifestDto | null;
+  isManifestLoading?: boolean;
+  manifestError?: unknown;
+  onRetryManifest?: () => void;
   viewMode?: DigitalTwinViewMode;
   onChangeViewMode?: (mode: DigitalTwinViewMode) => void;
   webglSupportedOverride?: boolean;
@@ -76,6 +83,10 @@ export function VenueStructurePanel({
   selectedFacilityType,
   onSelectFacilityType,
   readiness3D = null,
+  published3DModel = null,
+  isManifestLoading = false,
+  manifestError = null,
+  onRetryManifest,
   viewMode,
   onChangeViewMode,
   webglSupportedOverride,
@@ -245,6 +256,10 @@ export function VenueStructurePanel({
             selectedLevelId={selectedLevelId}
             readiness3D={readiness3D}
             coordinateReferenceState={coordinateReferenceState}
+            backendManifest={published3DModel}
+            isManifestLoading={isManifestLoading}
+            manifestError={manifestError}
+            onRetryManifest={onRetryManifest}
             onSwitchTo2D={() => handleChangeViewMode('2d')}
             webglSupportedOverride={webglSupportedOverride}
           />

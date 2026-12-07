@@ -9,7 +9,10 @@ import type {
   Venue3DReadinessMetadata,
   VenueCoordinateReferenceState,
 } from '@/shared/types/venue';
-import type { DigitalTwinAssetDescriptor } from '../types/digitalTwin';
+import type {
+  DigitalTwinAssetDescriptor,
+  Venue3DModelManifestDto,
+} from '../types/digitalTwin';
 import { buildDigitalTwinSpatialFrameSummary } from '../utils/digitalTwinCoordinates';
 import { validateDigitalTwinAsset } from '../utils/digitalTwinModelValidation';
 import { DigitalTwinEmptyState } from './DigitalTwinEmptyState';
@@ -40,6 +43,10 @@ export interface DigitalTwinViewerProps {
   selectedLevelId: string | null;
   readiness3D: Venue3DReadinessMetadata | null;
   coordinateReferenceState: VenueCoordinateReferenceState | null;
+  backendManifest?: Venue3DModelManifestDto | null;
+  isManifestLoading?: boolean;
+  manifestError?: unknown;
+  onRetryManifest?: () => void;
   explicitAsset?: DigitalTwinAssetDescriptor | null;
   allowOperatorPreview?: boolean;
   onSwitchTo2D?: () => void;
@@ -52,6 +59,10 @@ export default function DigitalTwinViewer({
   selectedLevelId,
   readiness3D,
   coordinateReferenceState,
+  backendManifest = null,
+  isManifestLoading = false,
+  manifestError = null,
+  onRetryManifest,
   explicitAsset = null,
   allowOperatorPreview = false,
   onSwitchTo2D,
@@ -67,6 +78,7 @@ export default function DigitalTwinViewer({
 
   const validation = validateDigitalTwinAsset({
     readiness3D,
+    backendManifest,
     explicitAsset,
     allowOperatorPreview,
     auth: { backendRole, backendSyncStatus },
@@ -80,6 +92,37 @@ export default function DigitalTwinViewer({
   const activeLevel = selectedLevelId
     ? levels.find((l) => l.id === selectedLevelId) ?? null
     : null;
+
+  const hasLevelMismatch =
+    Boolean(activeLevel) &&
+    Array.isArray(validation.supportedLevelIds) &&
+    validation.supportedLevelIds.length > 0 &&
+    !validation.supportedLevelIds.includes(activeLevel!.id);
+
+  if (isManifestLoading) {
+    return (
+      <DigitalTwinLoadingState
+        label={`Checking published 3D model manifest for ${stadium.name}...`}
+      />
+    );
+  }
+
+  if (manifestError) {
+    const errMsg =
+      manifestError instanceof Error
+        ? manifestError.message
+        : 'Unable to retrieve 3D model manifest from backend.';
+    return (
+      <DigitalTwinErrorState
+        error={{
+          code: 'MODEL_LOAD_FAILED',
+          message: errMsg,
+        }}
+        onRetry={onRetryManifest}
+        onSwitchTo2D={onSwitchTo2D}
+      />
+    );
+  }
 
   return (
     <section
@@ -142,6 +185,32 @@ export default function DigitalTwinViewer({
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
                 Geographic alignment is unverified: displaying model in its local Three.js Y-up frame without a VERIFIED geographic CRS.
+              </span>
+            </div>
+          )}
+
+          {hasLevelMismatch && activeLevel && (
+            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
+                Selected level ({activeLevel.name}) is not explicitly listed in published model{' '}
+                {validation.manifestVersion ? `v${validation.manifestVersion}` : ''} supported levels.
+              </span>
+            </div>
+          )}
+
+          {validation.manifestVersion && (
+            <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/5 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-300">
+              <span>
+                {validation.modelName ?? 'Published Model'} • v{validation.manifestVersion} ({validation.format?.toUpperCase()})
+              </span>
+              <span className="text-zinc-400">
+                {validation.checksumSha256
+                  ? `SHA-256: ${validation.checksumSha256.slice(0, 12)}…`
+                  : ''}
+                {validation.assetSizeBytes
+                  ? ` • ${(validation.assetSizeBytes / (1024 * 1024)).toFixed(2)} MB`
+                  : ''}
               </span>
             </div>
           )}

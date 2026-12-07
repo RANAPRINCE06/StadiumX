@@ -3,6 +3,7 @@ import {
   NavigationSkeletonBlock,
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
+import type { Venue3DModelManifestDto } from '@/features/digital-twin/types/digitalTwin';
 import type {
   SeatingSectionDto,
   StadiumDto,
@@ -24,6 +25,7 @@ export interface VenueOverviewCardProps {
   facilitiesSummary: VenueFilteredCollection<StadiumFacilityDto> | null;
   coordinateReferenceState: VenueCoordinateReferenceState | null;
   readiness3D: Venue3DReadinessMetadata | null;
+  published3DModel?: Venue3DModelManifestDto | null;
   isLoading: boolean;
 }
 
@@ -35,6 +37,7 @@ export function VenueOverviewCard({
   facilitiesSummary,
   coordinateReferenceState,
   readiness3D,
+  published3DModel = null,
   isLoading,
 }: VenueOverviewCardProps) {
   const availability = summarizeStructureAvailability({
@@ -180,13 +183,15 @@ export function VenueOverviewCard({
                 <Box className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
                 <span>
                   <strong className="font-mono uppercase tracking-wider text-white">
-                    3D Data-Readiness Metadata:
+                    3D Digital Twin Status:
                   </strong>{' '}
-                  {readiness3D.readinessStatus === 'ready_for_viewer'
-                    ? 'CRS & manifest metadata declared (viewer deferred to future milestone)'
-                    : readiness3D.readinessStatus === 'crs_only'
-                      ? 'CRS present; 3D manifest URL not declared'
-                      : '3D manifest & verified CRS unavailable'}
+                  {published3DModel
+                    ? `Published v${published3DModel.modelVersion} (${published3DModel.assetFormat}) • ${published3DModel.provenanceStatus}`
+                    : readiness3D.readinessStatus === 'ready_for_viewer'
+                      ? 'CRS & manifest reference declared; no verified 3D model asset published yet'
+                      : readiness3D.readinessStatus === 'crs_only'
+                        ? 'CRS present; no published 3D model asset yet'
+                        : '3D model asset & verified CRS unavailable'}
                 </span>
               </div>
               {readiness3D.model3dDracoVersion && (
