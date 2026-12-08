@@ -1,4 +1,10 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { isOperatorNavigationRole } from '@/features/navigation/navigationApi';
 import { shouldRetryVenueQuery } from '@/features/venues/hooks/useVenueExplorer';
 import { venueKeys } from '@/features/venues/venueKeys';
@@ -8,8 +14,19 @@ import {
   getPublishedVenue3DModel,
   getPublishedVenue3DModelVersion,
   getVenue3DModelHistory,
+  publishVenue3DModel,
+  registerDraftVenue3DModel,
+  rejectVenue3DModel,
+  updateDraftVenue3DModel,
+  validateVenue3DModel,
+  verifyVenue3DModel,
+  withdrawVenue3DModel,
 } from '../api/digitalTwinApi';
-import type { Venue3DModelManifestDto } from '../types/digitalTwin';
+import type {
+  RegisterVenue3DModelCommand,
+  UpdateVenue3DModelCommand,
+  Venue3DModelManifestDto,
+} from '../types/digitalTwin';
 
 const MANIFEST_STALE_TIME_MS = 1000 * 60 * 5; // 5 minutes
 const MANIFEST_GC_TIME_MS = 1000 * 60 * 30; // 30 minutes
@@ -80,5 +97,136 @@ export function useDigitalTwinModelHistory(
     staleTime: 1000 * 60,
     gcTime: MANIFEST_GC_TIME_MS,
     retry: shouldRetryVenueQuery,
+  });
+}
+
+function resolveOperatorAuth() {
+  const state = useAppStore.getState();
+  return {
+    backendRole: state.backendRole,
+    isAuthenticated: state.backendSyncStatus === 'authenticated',
+  };
+}
+
+export async function invalidate3DModelQueriesForStadium(
+  queryClient: QueryClient,
+  stadiumId: string,
+  options: { includePublicDiscovery?: boolean } = {},
+): Promise<void> {
+  if (!stadiumId.trim()) {
+    return;
+  }
+  await queryClient.invalidateQueries({
+    queryKey: venueKeys.model3DHistory(stadiumId),
+  });
+  if (options.includePublicDiscovery) {
+    await queryClient.invalidateQueries({
+      queryKey: venueKeys.model3DRoot(stadiumId),
+    });
+    await queryClient.invalidateQueries({
+      queryKey: venueKeys.detail(stadiumId),
+    });
+  }
+}
+
+export function useRegisterDraft3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (command: RegisterVenue3DModelCommand) =>
+      registerDraftVenue3DModel(stadiumId, command, resolveOperatorAuth()),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: false,
+      });
+    },
+  });
+}
+
+export function useUpdateDraft3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      modelId,
+      command,
+    }: {
+      modelId: string;
+      command: UpdateVenue3DModelCommand;
+    }) =>
+      updateDraftVenue3DModel(
+        stadiumId,
+        modelId,
+        command,
+        resolveOperatorAuth(),
+      ),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: false,
+      });
+    },
+  });
+}
+
+export function useValidate3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (modelId: string) =>
+      validateVenue3DModel(stadiumId, modelId, resolveOperatorAuth()),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: false,
+      });
+    },
+  });
+}
+
+export function useVerify3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelId, reason }: { modelId: string; reason?: string | null }) =>
+      verifyVenue3DModel(stadiumId, modelId, reason ?? null, resolveOperatorAuth()),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: true,
+      });
+    },
+  });
+}
+
+export function usePublish3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (modelId: string) =>
+      publishVenue3DModel(stadiumId, modelId, resolveOperatorAuth()),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: true,
+      });
+    },
+  });
+}
+
+export function useReject3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelId, reason }: { modelId: string; reason: string }) =>
+      rejectVenue3DModel(stadiumId, modelId, reason, resolveOperatorAuth()),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: false,
+      });
+    },
+  });
+}
+
+export function useWithdraw3DModelMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelId, reason }: { modelId: string; reason: string }) =>
+      withdrawVenue3DModel(stadiumId, modelId, reason, resolveOperatorAuth()),
+    onSuccess: async () => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: true,
+      });
+    },
   });
 }

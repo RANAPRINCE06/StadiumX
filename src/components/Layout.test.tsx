@@ -75,16 +75,19 @@ describe('Layout navigation integration', () => {
     expect(userIds).toContain('venues');
     expect(userIds).not.toContain('zenith');
     expect(userIds).not.toContain('scan');
+    expect(userIds).not.toContain('model-governance');
 
     const staffIds = getVisibleSidebarItems('staff').map((item) => item.id);
     expect(staffIds).toContain('nav');
     expect(staffIds).toContain('zenith');
     expect(staffIds).toContain('scan');
+    expect(staffIds).toContain('model-governance');
 
     const adminIds = getVisibleSidebarItems('admin').map((item) => item.id);
     expect(adminIds).toContain('nav');
     expect(adminIds).toContain('zenith');
     expect(adminIds).toContain('scan');
+    expect(adminIds).toContain('model-governance');
   });
 
   it('highlights Navigation in desktop header and sidebar when currentScreen is nav', () => {

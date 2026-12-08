@@ -4,6 +4,7 @@ import { useAppStore } from '@/shared/store/useAppStore';
 import type { UserRole } from '@/shared/types';
 import {
   Bell,
+  Box,
   Building2,
   Settings,
   LayoutDashboard,
@@ -68,6 +69,13 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
     label: 'Venue Explorer',
     icon: Building2,
     activeScreens: ['venues'],
+  },
+  {
+    id: 'model-governance',
+    label: '3D Model Governance',
+    icon: Box,
+    activeScreens: ['model-governance'],
+    roles: ['staff', 'admin'],
   },
   {
     id: 'nav',

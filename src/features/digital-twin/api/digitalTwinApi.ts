@@ -127,6 +127,20 @@ export async function getVenue3DModelHistory(
   );
 }
 
+export async function getVenue3DModelById(
+  stadiumId: string,
+  modelId: string,
+  auth: OperatorAuthContext,
+): Promise<Venue3DModelManifestDto> {
+  assertOperatorNavigationAccess(auth);
+  const encodedStadiumId = encodePathSegment(stadiumId, 'stadiumId');
+  const encodedModelId = encodePathSegment(modelId, 'modelId');
+  return springFetch<Venue3DModelManifestDto>(
+    `/stadiums/${encodedStadiumId}/3d-models/${encodedModelId}`,
+    { method: 'GET' },
+  );
+}
+
 export async function registerDraftVenue3DModel(
   stadiumId: string,
   command: RegisterVenue3DModelCommand,

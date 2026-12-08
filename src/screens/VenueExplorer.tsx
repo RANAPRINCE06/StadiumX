@@ -228,9 +228,18 @@ export default function VenueExplorer() {
               </p>
               {backendSyncStatus === 'authenticated' &&
                 (backendRole === 'STAFF' || backendRole === 'COMMAND_ADMIN') && (
-                  <p className="text-[11px] font-mono text-amber-200/90 pt-1">
-                    Operator Note ({backendRole}): Public structural endpoints only serve VERIFIED/PUBLISHED geometry. Review pending batches in Admin Spatial Imports.
-                  </p>
+                  <div className="space-y-2 pt-1">
+                    <p className="text-[11px] font-mono text-amber-200/90">
+                      Operator Note ({backendRole}): Public structural endpoints only serve VERIFIED/PUBLISHED geometry.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentScreen('model-governance')}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors"
+                    >
+                      Open 3D Model Governance
+                    </button>
+                  </div>
                 )}
             </div>
           )}
