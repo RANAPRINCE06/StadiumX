@@ -5,6 +5,7 @@ import type {
 } from '@/shared/types/venue';
 import type {
   DigitalTwinCameraPreset,
+  DigitalTwinCameraPresetId,
   DigitalTwinModelBounds,
   DigitalTwinSpatialFrameSummary,
   StadiumLocalPoint3D,
@@ -132,24 +133,51 @@ export const DEFAULT_DIGITAL_TWIN_CAMERA_PRESET: DigitalTwinCameraPreset = {
 };
 
 /**
- * Computes deterministic perspective camera bounds that frame a validated 3D model cleanly.
+ * Computes deterministic perspective camera bounds that frame a validated 3D model
+ * from the requested canonical viewing angle without producing invalid/extreme states.
  */
-export function computeFitCameraPreset(
+export function computeDirectionalCameraPreset(
+  presetId: DigitalTwinCameraPresetId,
   bounds: DigitalTwinModelBounds | null,
 ): DigitalTwinCameraPreset {
   if (!bounds || !Number.isFinite(bounds.boundingSphereRadius) || bounds.boundingSphereRadius <= 0) {
-    return DEFAULT_DIGITAL_TWIN_CAMERA_PRESET;
+    const base = DEFAULT_DIGITAL_TWIN_CAMERA_PRESET;
+    const distance = 217;
+    const offsets: Record<DigitalTwinCameraPresetId, [number, number, number]> = {
+      isometric: [120, 85, 160],
+      front: [0, 35, distance],
+      back: [0, 35, -distance],
+      left: [-distance, 35, 0],
+      right: [distance, 35, 0],
+      top: [0, distance, 0.5],
+    };
+    return {
+      ...base,
+      position: offsets[presetId],
+    };
   }
 
   const radius = Math.max(bounds.boundingSphereRadius, 1);
   const { center } = bounds;
   const distance = Math.max(radius * 2.2, 8);
 
+  const offsets: Record<DigitalTwinCameraPresetId, [number, number, number]> = {
+    isometric: [distance * 0.65, distance * 0.45, distance * 0.72],
+    front: [0, distance * 0.16, distance],
+    back: [0, distance * 0.16, -distance],
+    left: [-distance, distance * 0.16, 0],
+    right: [distance, distance * 0.16, 0],
+    // Small +Z epsilon keeps Three.js up-vector stable directly overhead
+    top: [0, distance * 1.15, Math.max(radius * 0.02, 0.1)],
+  };
+
+  const [dx, dy, dz] = offsets[presetId];
+
   return {
     position: [
-      roundMillimeter(center.x + distance * 0.65),
-      roundMillimeter(center.y + distance * 0.45),
-      roundMillimeter(center.z + distance * 0.72),
+      roundMillimeter(center.x + dx),
+      roundMillimeter(center.y + dy),
+      roundMillimeter(center.z + dz),
     ],
     target: [center.x, center.y, center.z],
     near: Math.max(radius / 500, 0.1),
@@ -157,4 +185,13 @@ export function computeFitCameraPreset(
     minDistance: Math.max(radius * 0.15, 1),
     maxDistance: Math.max(distance * 5, 500),
   };
+}
+
+/**
+ * Computes deterministic isometric perspective camera bounds framing a validated 3D model.
+ */
+export function computeFitCameraPreset(
+  bounds: DigitalTwinModelBounds | null,
+): DigitalTwinCameraPreset {
+  return computeDirectionalCameraPreset('isometric', bounds);
 }

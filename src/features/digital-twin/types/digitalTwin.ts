@@ -261,5 +261,57 @@ export interface DigitalTwinLoadError {
 
 export type DigitalTwinLoadPhase = 'idle' | 'loading' | 'ready' | 'error';
 
+export type DigitalTwinCameraPresetId =
+  | 'isometric'
+  | 'front'
+  | 'back'
+  | 'left'
+  | 'right'
+  | 'top';
+
+export type DigitalTwinOverlayCategory = 'gates' | 'facilities' | 'sections';
+
+export type DigitalTwinOverlayVisibility = Record<DigitalTwinOverlayCategory, boolean>;
+
+export const DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY: DigitalTwinOverlayVisibility = {
+  gates: true,
+  facilities: true,
+  sections: true,
+};
+
+export type DigitalTwinLevelCoverageStatus =
+  | 'covered_by_model'
+  | 'metadata_only'
+  | 'geometry_unpublished';
+
+export interface DigitalTwinLevelCoverageItem {
+  levelId: string;
+  levelIndex: number;
+  name: string;
+  elevationMeters: number;
+  threeJsY: number;
+  levelType: string | null;
+  status: string | null;
+  coverage: DigitalTwinLevelCoverageStatus;
+}
+
+export interface DigitalTwinSpatialOverlayItem {
+  id: string;
+  entityId: string;
+  stadiumId: string;
+  category: 'gates' | 'facilities';
+  name: string;
+  codeOrType: string;
+  levelId: string | null;
+  levelName: string | null;
+  elevationMeters: number | null;
+  provenanceStatus: ProvenanceStatus;
+  localCoordinates: StadiumLocalPoint3D | null;
+  threeJsCoordinates: ThreeJsPoint3D | null;
+  geographicCoordinates: { longitude: number; latitude: number } | null;
+  description: string | null;
+  attributes: ReadonlyArray<{ label: string; value: string }>;
+}
+
 export type DigitalTwinCoordinateReference = SpatialCoordinateReferenceDto;
 export type DigitalTwinLevelInput = StadiumLevelDto;

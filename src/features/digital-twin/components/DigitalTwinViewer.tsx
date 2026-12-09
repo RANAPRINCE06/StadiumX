@@ -1,24 +1,37 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Box, Compass, Layers, ShieldCheck } from 'lucide-react';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type {
+  SeatingSectionDto,
   StadiumDto,
+  StadiumFacilityDto,
   StadiumLevelDto,
   Venue3DReadinessMetadata,
   VenueCoordinateReferenceState,
+  VenueGateDto,
 } from '@/shared/types/venue';
-import type {
-  DigitalTwinAssetDescriptor,
-  Venue3DModelManifestDto,
+import {
+  DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY,
+  type DigitalTwinAssetDescriptor,
+  type DigitalTwinOverlayCategory,
+  type DigitalTwinOverlayVisibility,
+  type Venue3DModelManifestDto,
 } from '../types/digitalTwin';
 import { resolveDigitalTwinAssetDeliveryUrl } from '../api/digitalTwinApi';
 import { buildDigitalTwinSpatialFrameSummary } from '../utils/digitalTwinCoordinates';
 import { validateDigitalTwinAsset } from '../utils/digitalTwinModelValidation';
+import {
+  buildVerifiedSpatialOverlays,
+  computeLevelCoverage,
+} from '../utils/digitalTwinOverlays';
 import { DigitalTwinEmptyState } from './DigitalTwinEmptyState';
 import { DigitalTwinErrorState } from './DigitalTwinErrorState';
 import { DigitalTwinLoadingState } from './DigitalTwinLoadingState';
+import { DigitalTwinModelInfoPanel } from './DigitalTwinModelInfoPanel';
+import { DigitalTwinOverlayControls } from './DigitalTwinOverlayControls';
+import { DigitalTwinSpatialInspector } from './DigitalTwinSpatialInspector';
 
 const LazyDigitalTwinCanvas = lazy(() => import('./DigitalTwinCanvas'));
 
@@ -42,6 +55,12 @@ export interface DigitalTwinViewerProps {
   stadium: StadiumDto;
   levels: readonly StadiumLevelDto[];
   selectedLevelId: string | null;
+  onSelectLevel?: (levelId: string | null) => void;
+  gates?: readonly VenueGateDto[];
+  facilities?: readonly StadiumFacilityDto[];
+  sections?: readonly SeatingSectionDto[];
+  overlayVisibility?: DigitalTwinOverlayVisibility;
+  onChangeOverlayVisibility?: (next: DigitalTwinOverlayVisibility) => void;
   readiness3D: Venue3DReadinessMetadata | null;
   coordinateReferenceState: VenueCoordinateReferenceState | null;
   backendManifest?: Venue3DModelManifestDto | null;
@@ -58,6 +77,12 @@ export default function DigitalTwinViewer({
   stadium,
   levels,
   selectedLevelId,
+  onSelectLevel,
+  gates = [],
+  facilities = [],
+  sections = [],
+  overlayVisibility,
+  onChangeOverlayVisibility,
   readiness3D,
   coordinateReferenceState,
   backendManifest = null,
@@ -72,23 +97,129 @@ export default function DigitalTwinViewer({
   const backendRole = useAppStore((state) => state.backendRole);
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
 
+  const [internalOverlayVisibility, setInternalOverlayVisibility] =
+    useState<DigitalTwinOverlayVisibility>(DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY);
+  const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
+  const [selectedSection, setSelectedSection] = useState<SeatingSectionDto | null>(null);
+
+  useEffect(() => {
+    setSelectedOverlayId(null);
+    setSelectedSection(null);
+  }, [stadium.id]);
+
+  const effectiveOverlayVisibility = overlayVisibility ?? internalOverlayVisibility;
+  const handleToggleOverlayCategory = (category: DigitalTwinOverlayCategory) => {
+    const next: DigitalTwinOverlayVisibility = {
+      ...effectiveOverlayVisibility,
+      [category]: !effectiveOverlayVisibility[category],
+    };
+    if (onChangeOverlayVisibility) {
+      onChangeOverlayVisibility(next);
+      return;
+    }
+    setInternalOverlayVisibility(next);
+  };
+
   const webglSupported =
     webglSupportedOverride !== undefined
       ? webglSupportedOverride
       : detectWebGLSupport();
 
-  const validation = validateDigitalTwinAsset({
-    readiness3D,
-    backendManifest,
-    explicitAsset,
-    allowOperatorPreview,
-    auth: { backendRole, backendSyncStatus },
-  });
+  const validation = useMemo(
+    () =>
+      validateDigitalTwinAsset({
+        readiness3D,
+        backendManifest,
+        explicitAsset,
+        allowOperatorPreview,
+        auth: { backendRole, backendSyncStatus },
+      }),
+    [readiness3D, backendManifest, explicitAsset, allowOperatorPreview, backendRole, backendSyncStatus],
+  );
 
-  const spatialFrame = buildDigitalTwinSpatialFrameSummary({
-    readiness3D,
-    coordinateReferenceState,
-  });
+  const spatialFrame = useMemo(
+    () =>
+      buildDigitalTwinSpatialFrameSummary({
+        readiness3D,
+        coordinateReferenceState,
+      }),
+    [readiness3D, coordinateReferenceState],
+  );
+
+  const levelCoverage = useMemo(
+    () =>
+      computeLevelCoverage({
+        levels,
+        backendManifest,
+        validation,
+        selectedLevelId,
+      }),
+    [levels, backendManifest, validation, selectedLevelId],
+  );
+
+  const allStadiumOverlays = useMemo(
+    () =>
+      buildVerifiedSpatialOverlays({
+        stadiumId: stadium.id,
+        levels,
+        gates,
+        facilities,
+        sections,
+        selectedLevelId: null,
+        coordinateReferenceState,
+      }),
+    [stadium.id, levels, gates, facilities, sections, coordinateReferenceState],
+  );
+
+  const levelFilteredOverlays = useMemo(
+    () =>
+      selectedLevelId
+        ? buildVerifiedSpatialOverlays({
+            stadiumId: stadium.id,
+            levels,
+            gates,
+            facilities,
+            sections,
+            selectedLevelId,
+            coordinateReferenceState,
+          })
+        : allStadiumOverlays,
+    [stadium.id, levels, gates, facilities, sections, selectedLevelId, coordinateReferenceState, allStadiumOverlays],
+  );
+
+  const visibleMarkers = useMemo(
+    () =>
+      levelFilteredOverlays.markers.filter(
+        (marker) => effectiveOverlayVisibility[marker.category],
+      ),
+    [levelFilteredOverlays.markers, effectiveOverlayVisibility],
+  );
+
+  const selectedOverlayItem = useMemo(
+    () =>
+      selectedOverlayId
+        ? allStadiumOverlays.markers.find((m) => m.id === selectedOverlayId) ?? null
+        : null,
+    [allStadiumOverlays.markers, selectedOverlayId],
+  );
+
+  const selectedOverlayHiddenByLevel = Boolean(
+    selectedOverlayItem &&
+      !visibleMarkers.some((m) => m.id === selectedOverlayItem.id),
+  );
+
+  const resolvedCanvasAssetUrl = useMemo(() => {
+    if (!validation.assetUrl) {
+      return null;
+    }
+    return (
+      resolveDigitalTwinAssetDeliveryUrl(validation.assetUrl, {
+        stadiumId: stadium.id,
+        operatorModelId: backendManifest?.id ?? null,
+        isOperatorPreview: validation.status === 'unverified_operator_preview',
+      }) ?? validation.assetUrl
+    );
+  }, [validation.assetUrl, validation.status, stadium.id, backendManifest?.id]);
 
   const activeLevel = selectedLevelId
     ? levels.find((l) => l.id === selectedLevelId) ?? null
@@ -224,17 +355,17 @@ export default function DigitalTwinViewer({
             }
           >
             <LazyDigitalTwinCanvas
-              assetUrl={
-                resolveDigitalTwinAssetDeliveryUrl(validation.assetUrl, {
-                  stadiumId: stadium.id,
-                  operatorModelId: backendManifest?.id ?? null,
-                  isOperatorPreview: validation.status === 'unverified_operator_preview',
-                }) ?? validation.assetUrl
-              }
+              assetUrl={resolvedCanvasAssetUrl ?? validation.assetUrl}
               stadiumName={stadium.name}
               stadiumCode={stadium.code}
               expectedChecksumSha256={validation.checksumSha256 ?? null}
               requiresAuth={validation.status === 'unverified_operator_preview'}
+              overlayMarkers={visibleMarkers}
+              selectedOverlayId={selectedOverlayId}
+              onSelectOverlay={(id) => {
+                setSelectedSection(null);
+                setSelectedOverlayId(id);
+              }}
               onSwitchTo2D={onSwitchTo2D}
             />
           </Suspense>
@@ -256,6 +387,45 @@ export default function DigitalTwinViewer({
           </div>
         </div>
       )}
+
+      {/* Level Coverage, Verified Spatial Overlays & Object Inspector */}
+      <DigitalTwinOverlayControls
+        levelCoverage={levelCoverage}
+        selectedLevelId={selectedLevelId}
+        onSelectLevel={onSelectLevel}
+        overlayVisibility={effectiveOverlayVisibility}
+        onToggleCategory={handleToggleOverlayCategory}
+        overlays={levelFilteredOverlays}
+        visibleMarkers={visibleMarkers}
+        selectedOverlayId={selectedOverlayId}
+        selectedSectionId={selectedSection?.id ?? null}
+        onSelectOverlay={(id) => {
+          setSelectedSection(null);
+          setSelectedOverlayId(id);
+        }}
+        onSelectSection={(sec) => {
+          setSelectedOverlayId(null);
+          setSelectedSection(sec);
+        }}
+        showModelControls={Boolean(validation.canRenderCanvas && resolvedCanvasAssetUrl)}
+      />
+
+      <DigitalTwinSpatialInspector
+        selectedOverlay={selectedOverlayItem}
+        selectedSection={selectedSection}
+        selectedOverlayHiddenByLevel={selectedOverlayHiddenByLevel}
+        levels={levels}
+        onClearSelection={() => {
+          setSelectedOverlayId(null);
+          setSelectedSection(null);
+        }}
+      />
+
+      <DigitalTwinModelInfoPanel
+        validation={validation}
+        backendManifest={backendManifest}
+        levels={levels}
+      />
     </section>
   );
 }

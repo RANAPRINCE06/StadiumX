@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Accessibility, Box, Compass, DoorOpen, Layers, LayoutGrid, Utensils } from 'lucide-react';
 import { DigitalTwinLoadingState } from '@/features/digital-twin/components/DigitalTwinLoadingState';
 import type {
+  DigitalTwinOverlayVisibility,
   DigitalTwinViewMode,
   Venue3DModelManifestDto,
 } from '@/features/digital-twin/types/digitalTwin';
@@ -66,6 +67,8 @@ export interface VenueStructurePanelProps {
   onRetryManifest?: () => void;
   viewMode?: DigitalTwinViewMode;
   onChangeViewMode?: (mode: DigitalTwinViewMode) => void;
+  overlayVisibility?: DigitalTwinOverlayVisibility;
+  onChangeOverlayVisibility?: (next: DigitalTwinOverlayVisibility) => void;
   webglSupportedOverride?: boolean;
   isLoading: boolean;
   error: unknown;
@@ -89,6 +92,8 @@ export function VenueStructurePanel({
   onRetryManifest,
   viewMode,
   onChangeViewMode,
+  overlayVisibility,
+  onChangeOverlayVisibility,
   webglSupportedOverride,
   isLoading,
   error,
@@ -254,6 +259,12 @@ export function VenueStructurePanel({
             stadium={stadium}
             levels={sortedLevels}
             selectedLevelId={selectedLevelId}
+            onSelectLevel={onSelectLevel}
+            gates={gatesSummary?.items ?? []}
+            facilities={facilitiesSummary?.items ?? []}
+            sections={sectionsSummary?.items ?? []}
+            overlayVisibility={overlayVisibility}
+            onChangeOverlayVisibility={onChangeOverlayVisibility}
             readiness3D={readiness3D}
             coordinateReferenceState={coordinateReferenceState}
             backendManifest={published3DModel}

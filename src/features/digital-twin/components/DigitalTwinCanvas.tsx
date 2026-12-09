@@ -6,17 +6,25 @@ import {
   useRef,
   useState,
   type ComponentRef,
+  type KeyboardEvent,
+  type MutableRefObject,
   type ReactNode,
 } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { computeFitCameraPreset } from '../utils/digitalTwinCoordinates';
+import { computeDirectionalCameraPreset } from '../utils/digitalTwinCoordinates';
 import { useDigitalTwinModel } from '../hooks/useDigitalTwinModel';
-import type { DigitalTwinLoadError } from '../types/digitalTwin';
+import type {
+  DigitalTwinCameraPreset,
+  DigitalTwinCameraPresetId,
+  DigitalTwinLoadError,
+  DigitalTwinSpatialOverlayItem,
+} from '../types/digitalTwin';
 import { DigitalTwinErrorState } from './DigitalTwinErrorState';
 import { DigitalTwinLoadingState } from './DigitalTwinLoadingState';
 import { DigitalTwinModel } from './DigitalTwinModel';
+import { DigitalTwinOverlayMarkers } from './DigitalTwinOverlayMarkers';
 import { DigitalTwinToolbar } from './DigitalTwinToolbar';
 
 interface CanvasErrorBoundaryProps {
@@ -61,12 +69,57 @@ class CanvasErrorBoundary extends Component<
   }
 }
 
+interface CameraTransitionState {
+  active: boolean;
+  targetPosition: THREE.Vector3;
+  targetLookAt: THREE.Vector3;
+}
+
+function SmoothCameraRig({
+  transitionRef,
+  cameraRef,
+  controlsRef,
+}: {
+  transitionRef: MutableRefObject<CameraTransitionState>;
+  cameraRef: MutableRefObject<THREE.PerspectiveCamera | null>;
+  controlsRef: MutableRefObject<ComponentRef<typeof OrbitControls> | null>;
+}) {
+  useFrame((_, delta) => {
+    const state = transitionRef.current;
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!state.active || !cam || !ctrl) {
+      return;
+    }
+
+    const alpha = Math.min(1, Math.max(0.08, delta * 7));
+    cam.position.lerp(state.targetPosition, alpha);
+    ctrl.target.lerp(state.targetLookAt, alpha);
+    ctrl.update();
+
+    if (
+      cam.position.distanceTo(state.targetPosition) < 0.05 &&
+      ctrl.target.distanceTo(state.targetLookAt) < 0.05
+    ) {
+      cam.position.copy(state.targetPosition);
+      ctrl.target.copy(state.targetLookAt);
+      ctrl.update();
+      state.active = false;
+    }
+  });
+
+  return null;
+}
+
 export interface DigitalTwinCanvasProps {
   assetUrl: string;
   stadiumName: string;
   stadiumCode: string;
   expectedChecksumSha256?: string | null;
   requiresAuth?: boolean;
+  overlayMarkers?: readonly DigitalTwinSpatialOverlayItem[];
+  selectedOverlayId?: string | null;
+  onSelectOverlay?: (overlayId: string) => void;
   onSwitchTo2D?: () => void;
 }
 
@@ -76,15 +129,29 @@ export default function DigitalTwinCanvas({
   stadiumCode,
   expectedChecksumSha256 = null,
   requiresAuth = false,
+  overlayMarkers = [],
+  selectedOverlayId = null,
+  onSelectOverlay,
   onSwitchTo2D,
 }: DigitalTwinCanvasProps) {
   const [reloadToken, setReloadToken] = useState(0);
   const [showReferenceAxes, setShowReferenceAxes] = useState(true);
+  const [showModel, setShowModel] = useState(true);
+  const [wireframe, setWireframe] = useState(false);
+  const [activePreset, setActivePreset] =
+    useState<DigitalTwinCameraPresetId>('isometric');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [contextLostError, setContextLostError] =
     useState<DigitalTwinLoadError | null>(null);
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
+  const transitionRef = useRef<CameraTransitionState>({
+    active: false,
+    targetPosition: new THREE.Vector3(120, 85, 160),
+    targetLookAt: new THREE.Vector3(0, 0, 0),
+  });
 
   const { phase, scene, bounds, error } = useDigitalTwinModel({
     assetUrl,
@@ -94,49 +161,177 @@ export default function DigitalTwinCanvas({
     reloadToken,
   });
 
-  const cameraPreset = useMemo(() => computeFitCameraPreset(bounds), [bounds]);
+  const cameraPreset = useMemo(
+    () => computeDirectionalCameraPreset(activePreset, bounds),
+    [activePreset, bounds],
+  );
 
-  const applyCameraPreset = useCallback(() => {
-    const cam = cameraRef.current;
-    const ctrl = controlsRef.current;
-    if (!cam || !ctrl) {
-      return;
-    }
-    cam.position.set(...cameraPreset.position);
-    cam.near = cameraPreset.near;
-    cam.far = cameraPreset.far;
-    cam.updateProjectionMatrix();
-    ctrl.target.set(...cameraPreset.target);
-    ctrl.update();
-  }, [cameraPreset]);
+  const startTransition = useCallback(
+    (preset: DigitalTwinCameraPreset, immediate = false) => {
+      const cam = cameraRef.current;
+      const ctrl = controlsRef.current;
+      if (!cam || !ctrl) {
+        return;
+      }
+      cam.near = preset.near;
+      cam.far = preset.far;
+      cam.updateProjectionMatrix();
+
+      if (immediate) {
+        transitionRef.current.active = false;
+        cam.position.set(...preset.position);
+        ctrl.target.set(...preset.target);
+        ctrl.update();
+        return;
+      }
+
+      transitionRef.current.targetPosition.set(...preset.position);
+      transitionRef.current.targetLookAt.set(...preset.target);
+      transitionRef.current.active = true;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (phase === 'ready') {
-      applyCameraPreset();
+      const fit = computeDirectionalCameraPreset('isometric', bounds);
+      startTransition(fit, true);
     }
-  }, [phase, applyCameraPreset]);
+  }, [phase, bounds, startTransition]);
 
-  const handleZoom = (factor: number) => {
-    const cam = cameraRef.current;
-    const ctrl = controlsRef.current;
-    if (!cam || !ctrl) {
+  useEffect(() => {
+    if (typeof document === 'undefined') {
       return;
     }
-    const offset = cam.position.clone().sub(ctrl.target);
-    const nextLength = THREE.MathUtils.clamp(
-      offset.length() * factor,
-      cameraPreset.minDistance,
-      cameraPreset.maxDistance,
-    );
-    offset.setLength(nextLength);
-    cam.position.copy(ctrl.target).add(offset);
-    ctrl.update();
+    const handleFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+    };
+  }, []);
+
+  const handleSelectPreset = useCallback(
+    (presetId: DigitalTwinCameraPresetId) => {
+      setActivePreset(presetId);
+      const next = computeDirectionalCameraPreset(presetId, bounds);
+      startTransition(next, false);
+    },
+    [bounds, startTransition],
+  );
+
+  const handleResetOrFit = useCallback(() => {
+    setActivePreset('isometric');
+    const fit = computeDirectionalCameraPreset('isometric', bounds);
+    startTransition(fit, false);
+  }, [bounds, startTransition]);
+
+  const handleZoom = useCallback(
+    (factor: number) => {
+      const cam = cameraRef.current;
+      const ctrl = controlsRef.current;
+      if (!cam || !ctrl) {
+        return;
+      }
+      transitionRef.current.active = false;
+      const offset = cam.position.clone().sub(ctrl.target);
+      if (offset.lengthSq() === 0) {
+        offset.set(1, 1, 1);
+      }
+      const nextLength = THREE.MathUtils.clamp(
+        offset.length() * factor,
+        cameraPreset.minDistance,
+        cameraPreset.maxDistance,
+      );
+      offset.setLength(nextLength);
+      cam.position.copy(ctrl.target).add(offset);
+      ctrl.update();
+    },
+    [cameraPreset.minDistance, cameraPreset.maxDistance],
+  );
+
+  const handleToggleFullscreen = async () => {
+    const el = containerRef.current;
+    if (!el || typeof document === 'undefined') {
+      return;
+    }
+    try {
+      if (!document.fullscreenElement && typeof el.requestFullscreen === 'function') {
+        await el.requestFullscreen();
+      } else if (
+        document.fullscreenElement &&
+        typeof document.exitFullscreen === 'function'
+      ) {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen policy restrictions cleanly
+    }
+  };
+
+  const handleContainerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tag = (event.target as HTMLElement | null)?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      return;
+    }
+    switch (event.key) {
+      case '+':
+      case '=':
+        event.preventDefault();
+        handleZoom(0.8);
+        break;
+      case '-':
+      case '_':
+        event.preventDefault();
+        handleZoom(1.25);
+        break;
+      case 'r':
+      case 'R':
+      case 'f':
+      case 'F':
+        event.preventDefault();
+        handleResetOrFit();
+        break;
+      case '1':
+        handleSelectPreset('isometric');
+        break;
+      case '2':
+        handleSelectPreset('front');
+        break;
+      case '3':
+        handleSelectPreset('back');
+        break;
+      case '4':
+        handleSelectPreset('left');
+        break;
+      case '5':
+        handleSelectPreset('right');
+        break;
+      case '6':
+        handleSelectPreset('top');
+        break;
+      case 'w':
+      case 'W':
+        setWireframe((v) => !v);
+        break;
+      case 'm':
+      case 'M':
+        setShowModel((v) => !v);
+        break;
+      default:
+        break;
+    }
   };
 
   if (contextLostError) {
     return (
       <DigitalTwinErrorState
         error={contextLostError}
+        onRetry={() => {
+          setContextLostError(null);
+          setReloadToken((n) => n + 1);
+        }}
         onSwitchTo2D={onSwitchTo2D}
       />
     );
@@ -157,14 +352,30 @@ export default function DigitalTwinCanvas({
       onReset={() => setReloadToken((n) => n + 1)}
       onSwitchTo2D={onSwitchTo2D}
     >
-      <div className="space-y-3" data-testid="digital-twin-canvas-container">
+      <div
+        ref={containerRef}
+        tabIndex={0}
+        onKeyDown={handleContainerKeyDown}
+        className="space-y-3 outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-2xl"
+        data-testid="digital-twin-canvas-container"
+      >
         <DigitalTwinToolbar
           onZoomIn={() => handleZoom(0.8)}
           onZoomOut={() => handleZoom(1.25)}
-          onFitToView={applyCameraPreset}
-          onResetCamera={applyCameraPreset}
+          onFitToView={handleResetOrFit}
+          onResetCamera={handleResetOrFit}
           showReferenceAxes={showReferenceAxes}
           onToggleReferenceAxes={() => setShowReferenceAxes((v) => !v)}
+          activePreset={activePreset}
+          onSelectPreset={handleSelectPreset}
+          showModel={showModel}
+          onToggleModelVisibility={() => setShowModel((v) => !v)}
+          wireframe={wireframe}
+          onToggleWireframe={() => setWireframe((v) => !v)}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={() => {
+            void handleToggleFullscreen();
+          }}
           disabled={phase !== 'ready'}
         />
 
@@ -175,7 +386,11 @@ export default function DigitalTwinCanvas({
         )}
 
         <div
-          className="relative w-full h-80 sm:h-96 lg:h-[460px] rounded-2xl border border-white/15 bg-[#05080d] overflow-hidden"
+          className={
+            isFullscreen
+              ? 'relative w-full h-[calc(100vh-140px)] rounded-2xl border border-white/15 bg-[#05080d] overflow-hidden'
+              : 'relative w-full h-80 sm:h-96 lg:h-[480px] rounded-2xl border border-white/15 bg-[#05080d] overflow-hidden'
+          }
           role="region"
           aria-label={`Interactive 3D Digital Twin viewport for ${stadiumName}`}
         >
@@ -189,18 +404,17 @@ export default function DigitalTwinCanvas({
             }}
             onCreated={({ camera, gl }) => {
               cameraRef.current = camera as THREE.PerspectiveCamera;
-              gl.domElement.addEventListener(
-                'webglcontextlost',
-                (event) => {
-                  event.preventDefault();
-                  setContextLostError({
-                    code: 'WEBGL_UNAVAILABLE',
-                    message:
-                      'The browser lost the WebGL graphics context. Switch to 2D Spatial View or reload the page.',
-                  });
-                },
-                { once: true },
-              );
+              gl.domElement.addEventListener('webglcontextlost', (event) => {
+                event.preventDefault();
+                setContextLostError({
+                  code: 'WEBGL_UNAVAILABLE',
+                  message:
+                    'The browser lost the WebGL graphics context. Switch to 2D Spatial View or retry initialization.',
+                });
+              });
+              gl.domElement.addEventListener('webglcontextrestored', () => {
+                setContextLostError(null);
+              });
             }}
           >
             <color attach="background" args={['#05080d']} />
@@ -215,7 +429,25 @@ export default function DigitalTwinCanvas({
               </>
             )}
 
-            {scene && <DigitalTwinModel scene={scene} />}
+            {scene && (
+              <DigitalTwinModel
+                scene={scene}
+                visible={showModel}
+                wireframe={wireframe}
+              />
+            )}
+
+            <DigitalTwinOverlayMarkers
+              markers={overlayMarkers}
+              selectedOverlayId={selectedOverlayId}
+              onSelectOverlay={onSelectOverlay}
+            />
+
+            <SmoothCameraRig
+              transitionRef={transitionRef}
+              cameraRef={cameraRef}
+              controlsRef={controlsRef}
+            />
 
             <OrbitControls
               ref={controlsRef}
@@ -227,6 +459,9 @@ export default function DigitalTwinCanvas({
               minDistance={cameraPreset.minDistance}
               maxDistance={cameraPreset.maxDistance}
               maxPolarAngle={Math.PI * 0.495}
+              onStart={() => {
+                transitionRef.current.active = false;
+              }}
             />
           </Canvas>
         </div>

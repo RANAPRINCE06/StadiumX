@@ -12,7 +12,11 @@ import {
 } from '@/features/navigation/components/NavigationStatus';
 import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCard';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
-import type { DigitalTwinViewMode } from '@/features/digital-twin/types/digitalTwin';
+import {
+  DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY,
+  type DigitalTwinOverlayVisibility,
+  type DigitalTwinViewMode,
+} from '@/features/digital-twin/types/digitalTwin';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { VenueStructurePanel } from '@/features/venues/components/VenueStructurePanel';
 import {
@@ -42,6 +46,8 @@ export default function VenueExplorer() {
   const [selectedLevelId, setSelectedLevelId] = useState<string | null>(null);
   const [selectedFacilityType, setSelectedFacilityType] = useState<string>('');
   const [viewMode, setViewMode] = useState<DigitalTwinViewMode>('2d');
+  const [overlayVisibility, setOverlayVisibility] =
+    useState<DigitalTwinOverlayVisibility>(DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY);
   const [contextWarning, setContextWarning] = useState<string | null>(null);
   const [contextSource, setContextSource] = useState<string | null>(null);
 
@@ -288,6 +294,8 @@ export default function VenueExplorer() {
                 }}
                 viewMode={viewMode}
                 onChangeViewMode={setViewMode}
+                overlayVisibility={overlayVisibility}
+                onChangeOverlayVisibility={setOverlayVisibility}
                 isLoading={explorerData.isLoading}
                 error={explorerData.error}
               />
