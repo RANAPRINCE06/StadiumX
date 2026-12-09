@@ -40,6 +40,8 @@ public record Venue3DModelManifestDto(
         Instant withdrawnAt,
         String withdrawalReason,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        UUID activeAssetId,
+        Venue3DModelAssetDto activeAsset
 ) {
 }

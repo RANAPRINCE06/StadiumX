@@ -86,10 +86,12 @@ export function RegisterManifestModal({
     }));
   };
 
+  const hasStoredAsset = isEditing && Boolean(editingManifest?.activeAssetId);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isEditing && editingManifest) {
-      const check = validateUpdateModelForm(values);
+      const check = validateUpdateModelForm(values, { hasStoredAsset });
       if (!check.valid) {
         setFieldErrors(check.errors);
         return;
@@ -202,11 +204,17 @@ export function RegisterManifestModal({
               <input
                 id="reg-asset-url"
                 type="text"
+                disabled={hasStoredAsset}
                 value={values.assetUrl}
                 onChange={(e) => setValues({ ...values, assetUrl: e.target.value })}
                 placeholder="https://assets.stadiumx.io/models/nms/v1.glb"
                 className={inputClass}
               />
+              {hasStoredAsset && (
+                <p className="text-[10px] font-mono text-cyan-300 mt-1">
+                  Locked to controlled delivery path by attached binary asset.
+                </p>
+              )}
               {fieldErrors.assetUrl && (
                 <p className="text-[11px] text-red-300 mt-1">{fieldErrors.assetUrl}</p>
               )}
@@ -218,6 +226,7 @@ export function RegisterManifestModal({
               </label>
               <select
                 id="reg-asset-format"
+                disabled={hasStoredAsset}
                 value={values.assetFormat}
                 onChange={(e) =>
                   setValues({
@@ -244,11 +253,17 @@ export function RegisterManifestModal({
               <input
                 id="reg-checksum"
                 type="text"
+                disabled={hasStoredAsset}
                 value={values.checksumSha256}
                 onChange={(e) => setValues({ ...values, checksumSha256: e.target.value })}
                 placeholder="64 hexadecimal characters"
                 className={inputClass}
               />
+              {hasStoredAsset && (
+                <p className="text-[10px] font-mono text-cyan-300 mt-1">
+                  Authoritative SHA-256 and byte size are computed server-side from uploaded binary.
+                </p>
+              )}
               {fieldErrors.checksumSha256 && (
                 <p className="text-[11px] text-red-300 mt-1">{fieldErrors.checksumSha256}</p>
               )}
@@ -262,6 +277,7 @@ export function RegisterManifestModal({
                 id="reg-size-bytes"
                 type="number"
                 min={1}
+                disabled={hasStoredAsset}
                 value={values.assetSizeBytes}
                 onChange={(e) => setValues({ ...values, assetSizeBytes: e.target.value })}
                 placeholder="Optional"

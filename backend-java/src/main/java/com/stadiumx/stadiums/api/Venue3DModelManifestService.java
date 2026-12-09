@@ -1,13 +1,23 @@
 package com.stadiumx.stadiums.api;
 
-import com.stadiumx.stadiums.api.dto.Venue3DModelManifestDto;
-import com.stadiumx.stadiums.api.dto.Venue3DModelValidationResultDto;
 import com.stadiumx.stadiums.api.dto.RegisterVenue3DModelCommand;
 import com.stadiumx.stadiums.api.dto.UpdateVenue3DModelCommand;
+import com.stadiumx.stadiums.api.dto.Venue3DModelAssetDto;
+import com.stadiumx.stadiums.api.dto.Venue3DModelManifestDto;
+import com.stadiumx.stadiums.api.dto.Venue3DModelValidationResultDto;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.core.io.Resource;
+import org.springframework.web.multipart.MultipartFile;
 
 public interface Venue3DModelManifestService {
+
+    record Venue3DAssetDeliveryResource(
+            Venue3DModelAssetDto asset,
+            Resource resource,
+            boolean publicCacheable
+    ) {
+    }
 
     /**
      * Public discovery: returns only VERIFIED or PUBLISHED active, non-withdrawn model metadata.
@@ -45,7 +55,32 @@ public interface Venue3DModelManifestService {
     Venue3DModelManifestDto updateDraftModel(UUID stadiumId, UUID modelId, UpdateVenue3DModelCommand command, String actor);
 
     /**
-     * Authorized management: perform technical metadata validation without auto-promoting provenance.
+     * Authorized management: upload a validated GLB/GLTF asset for an eligible DRAFT manifest.
+     */
+    Venue3DModelManifestDto uploadAssetForDraft(UUID stadiumId, UUID modelId, MultipartFile file, boolean replace, String actor);
+
+    /**
+     * Authorized management: retrieve stored asset metadata attached to a manifest.
+     */
+    Venue3DModelAssetDto getAssetMetadataForModel(UUID stadiumId, UUID modelId);
+
+    /**
+     * Public asset delivery: resolves the stored binary for the active VERIFIED/PUBLISHED, non-withdrawn manifest.
+     */
+    Venue3DAssetDeliveryResource loadPublishedActiveAsset(UUID stadiumId);
+
+    /**
+     * Public asset delivery: resolves the stored binary for a specific VERIFIED/PUBLISHED, non-withdrawn version.
+     */
+    Venue3DAssetDeliveryResource loadPublishedVersionAsset(UUID stadiumId, String modelVersion);
+
+    /**
+     * Operator preview delivery: resolves the stored binary for an authorized STAFF/COMMAND_ADMIN manifest inspection.
+     */
+    Venue3DAssetDeliveryResource loadOperatorModelAsset(UUID stadiumId, UUID modelId);
+
+    /**
+     * Authorized management: perform technical metadata and stored-asset integrity validation without auto-promoting provenance.
      */
     Venue3DModelValidationResultDto validateModelMetadata(UUID stadiumId, UUID modelId, String actor);
 

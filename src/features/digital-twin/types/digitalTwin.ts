@@ -57,6 +57,31 @@ export type DigitalTwinValidationStatus =
 
 export type Venue3DModelFormat = 'GLB' | 'GLTF';
 
+export type Venue3DModelAssetIntegrityStatus =
+  | 'STORED'
+  | 'VERIFIED_INTEGRITY'
+  | 'CORRUPTED'
+  | 'MISSING';
+
+/**
+ * Mirrors `com.stadiumx.stadiums.api.dto.Venue3DModelAssetDto`.
+ */
+export interface Venue3DModelAssetDto {
+  id: string;
+  stadiumId: string;
+  manifestId: string;
+  storageProvider: string;
+  originalFilename: string;
+  contentType: string;
+  detectedFormat: Venue3DModelFormat;
+  fileSizeBytes: number;
+  checksumSha256: string;
+  integrityStatus: Venue3DModelAssetIntegrityStatus | string;
+  uploadedBy: string | null;
+  uploadedAt: string;
+  lastVerifiedAt: string | null;
+}
+
 export interface Venue3DModelOriginDto {
   x: number | null;
   y: number | null;
@@ -116,6 +141,8 @@ export interface Venue3DModelManifestDto {
   withdrawalReason: string | null;
   createdAt: string;
   updatedAt: string;
+  activeAssetId?: string | null;
+  activeAsset?: Venue3DModelAssetDto | null;
 }
 
 export interface Venue3DModelValidationResultDto {
@@ -124,6 +151,7 @@ export interface Venue3DModelValidationResultDto {
   validationStatus: string;
   provenanceStatus: ProvenanceStatus | string;
   errors: string[];
+  warnings?: string[];
   validatedAt: string;
   note: string;
 }

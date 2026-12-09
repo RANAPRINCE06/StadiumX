@@ -1,4 +1,9 @@
-import { SpringApiError, springFetch } from '@/shared/lib/api';
+import {
+  SpringApiError,
+  getSpringApiBaseUrl,
+  springFetch,
+  springUploadFormData,
+} from '@/shared/lib/api';
 import {
   assertOperatorNavigationAccess,
   encodePathSegment,
@@ -8,9 +13,14 @@ import {
 import type {
   RegisterVenue3DModelCommand,
   UpdateVenue3DModelCommand,
+  Venue3DModelAssetDto,
   Venue3DModelManifestDto,
   Venue3DModelValidationResultDto,
 } from '../types/digitalTwin';
+import {
+  isSafeModelAssetUrl,
+  parseConfiguredAllowedModelOrigins,
+} from '../utils/digitalTwinModelValidation';
 
 function isPublicManifestEligible(
   manifest: Venue3DModelManifestDto | null | undefined,
@@ -255,4 +265,120 @@ export async function withdrawVenue3DModel(
       body: JSON.stringify({ reason }),
     },
   );
+}
+
+/**
+ * Staff/Command Admin upload of an authentic `.glb` / `.gltf` file onto an eligible DRAFT manifest.
+ * Backend computes authoritative SHA-256 checksum, byte size, and content signature.
+ */
+export async function uploadVenue3DModelAsset(
+  stadiumId: string,
+  modelId: string,
+  file: File,
+  auth: OperatorAuthContext,
+  options: {
+    replace?: boolean;
+    onProgress?: (percent: number) => void;
+  } = {},
+): Promise<Venue3DModelManifestDto> {
+  assertOperatorNavigationAccess(auth);
+  const encodedStadiumId = encodePathSegment(stadiumId, 'stadiumId');
+  const encodedModelId = encodePathSegment(modelId, 'modelId');
+  const replaceFlag = options.replace ? 'true' : 'false';
+  const formData = new FormData();
+  formData.append('file', file, file.name);
+
+  return springUploadFormData<Venue3DModelManifestDto>(
+    `/stadiums/${encodedStadiumId}/3d-models/${encodedModelId}/asset?replace=${replaceFlag}`,
+    formData,
+    { onProgress: options.onProgress },
+  );
+}
+
+export async function getVenue3DModelAssetMetadata(
+  stadiumId: string,
+  modelId: string,
+  auth: OperatorAuthContext,
+): Promise<Venue3DModelAssetDto> {
+  assertOperatorNavigationAccess(auth);
+  const encodedStadiumId = encodePathSegment(stadiumId, 'stadiumId');
+  const encodedModelId = encodePathSegment(modelId, 'modelId');
+  return springFetch<Venue3DModelAssetDto>(
+    `/stadiums/${encodedStadiumId}/3d-models/${encodedModelId}/asset-metadata`,
+    { method: 'GET' },
+  );
+}
+
+/**
+ * Resolves a validated backend manifest asset URL to an approved delivery endpoint URL
+ * without weakening remote-origin security guarantees.
+ */
+export function resolveDigitalTwinAssetDeliveryUrl(
+  assetUrl: string | null | undefined,
+  options: {
+    stadiumId?: string | null;
+    operatorModelId?: string | null;
+    isOperatorPreview?: boolean;
+    springApiBaseUrlOverride?: string;
+    windowOriginOverride?: string;
+  } = {},
+): string | null {
+  if (!assetUrl || !isSafeModelAssetUrl(assetUrl)) {
+    return null;
+  }
+
+  let effectivePath = assetUrl.trim();
+  const isApiAssetPath = effectivePath.startsWith('/api/v1/');
+
+  if (
+    isApiAssetPath &&
+    options.isOperatorPreview &&
+    options.stadiumId &&
+    options.operatorModelId
+  ) {
+    const extMatch = /\.(glb|gltf)(?:[?#].*)?$/i.exec(effectivePath);
+    const ext = extMatch ? extMatch[1].toLowerCase() : 'glb';
+    const encodedStadiumId = encodePathSegment(options.stadiumId, 'stadiumId');
+    const encodedModelId = encodePathSegment(options.operatorModelId, 'operatorModelId');
+    effectivePath = `/api/v1/stadiums/${encodedStadiumId}/3d-models/${encodedModelId}/asset.${ext}`;
+  }
+
+  if (!effectivePath.startsWith('/api/v1/')) {
+    return effectivePath;
+  }
+
+  const springBase = (
+    options.springApiBaseUrlOverride ?? getSpringApiBaseUrl()
+  ).replace(/\/+$/, '');
+
+  if (springBase.startsWith('/')) {
+    return effectivePath;
+  }
+
+  try {
+    const parsedSpring = new URL(springBase);
+    const currentOrigin =
+      options.windowOriginOverride ??
+      (typeof window !== 'undefined' && window.location ? window.location.origin : '');
+
+    const isSameOrigin = currentOrigin.length > 0 && parsedSpring.origin === currentOrigin;
+    const isLoopbackDev =
+      parsedSpring.hostname === 'localhost' || parsedSpring.hostname === '127.0.0.1';
+    const isAllowlistedHttps =
+      parsedSpring.protocol === 'https:' &&
+      (parseConfiguredAllowedModelOrigins().includes(parsedSpring.origin) ||
+        parsedSpring.origin === new URL(getSpringApiBaseUrl(), 'http://localhost').origin);
+
+    if (isSameOrigin) {
+      return effectivePath;
+    }
+
+    if (isLoopbackDev || isAllowlistedHttps) {
+      return `${parsedSpring.origin}${effectivePath}`;
+    }
+  } catch {
+    return null;
+  }
+
+  return effectivePath;
 }

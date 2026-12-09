@@ -65,6 +65,8 @@ export interface DigitalTwinCanvasProps {
   assetUrl: string;
   stadiumName: string;
   stadiumCode: string;
+  expectedChecksumSha256?: string | null;
+  requiresAuth?: boolean;
   onSwitchTo2D?: () => void;
 }
 
@@ -72,6 +74,8 @@ export default function DigitalTwinCanvas({
   assetUrl,
   stadiumName,
   stadiumCode,
+  expectedChecksumSha256 = null,
+  requiresAuth = false,
   onSwitchTo2D,
 }: DigitalTwinCanvasProps) {
   const [reloadToken, setReloadToken] = useState(0);
@@ -85,6 +89,8 @@ export default function DigitalTwinCanvas({
   const { phase, scene, bounds, error } = useDigitalTwinModel({
     assetUrl,
     enabled: Boolean(assetUrl),
+    expectedChecksumSha256,
+    requiresAuth,
     reloadToken,
   });
 

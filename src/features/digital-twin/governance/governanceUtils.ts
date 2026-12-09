@@ -629,10 +629,12 @@ export function validateRegisterModelForm(
 
 export function validateUpdateModelForm(
   values: GovernanceFormValues,
+  options: { hasStoredAsset?: boolean } = {},
 ):
   | { valid: true; command: UpdateVenue3DModelCommand; errors: Record<string, string> }
   | { valid: false; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
+  const hasStoredAsset = Boolean(options.hasStoredAsset);
 
   const modelName = values.modelName.trim();
   if (!modelName) {
@@ -645,25 +647,27 @@ export function validateUpdateModelForm(
     values.assetFormat === 'GLB' || values.assetFormat === 'GLTF'
       ? values.assetFormat
       : null;
-  if (!format) {
+  if (!hasStoredAsset && !format) {
     errors.assetFormat = 'Asset format must be GLB or GLTF.';
   }
 
   const assetUrl = values.assetUrl.trim();
-  if (!assetUrl) {
-    errors.assetUrl = 'Asset URL is required.';
-  } else if (format && !isAllowedManifestAssetUrl(assetUrl, format)) {
-    errors.assetUrl = `Asset URL must be a safe HTTPS URL or relative /... path ending in .${format.toLowerCase()}.`;
+  if (!hasStoredAsset) {
+    if (!assetUrl) {
+      errors.assetUrl = 'Asset URL is required.';
+    } else if (format && !isAllowedManifestAssetUrl(assetUrl, format)) {
+      errors.assetUrl = `Asset URL must be a safe HTTPS URL or relative /... path ending in .${format.toLowerCase()}.`;
+    }
   }
 
   const checksum = values.checksumSha256.trim().toLowerCase();
-  if (!SHA256_REGEX.test(checksum)) {
+  if (!hasStoredAsset && !SHA256_REGEX.test(checksum)) {
     errors.checksumSha256 =
       'SHA-256 checksum must be exactly 64 hexadecimal characters.';
   }
 
   let assetSizeBytes: number | null = null;
-  if (values.assetSizeBytes.trim()) {
+  if (!hasStoredAsset && values.assetSizeBytes.trim()) {
     const parsedSize = Number(values.assetSizeBytes.trim());
     if (!Number.isInteger(parsedSize) || parsedSize <= 0) {
       errors.assetSizeBytes = 'Asset size in bytes must be a positive integer.';
@@ -674,7 +678,7 @@ export function validateUpdateModelForm(
 
   const { originMetadata, boundsMetadata } = parseOriginAndBounds(values, errors);
 
-  if (Object.keys(errors).length > 0 || !format) {
+  if (Object.keys(errors).length > 0 || (!hasStoredAsset && !format)) {
     return { valid: false, errors };
   }
 
@@ -683,10 +687,14 @@ export function validateUpdateModelForm(
     errors: {},
     command: {
       modelName,
-      assetUrl,
-      assetFormat: format,
-      checksumSha256: checksum,
-      assetSizeBytes,
+      ...(hasStoredAsset
+        ? {}
+        : {
+            assetUrl,
+            assetFormat: format ?? undefined,
+            checksumSha256: checksum,
+            assetSizeBytes,
+          }),
       dracoVersion: values.dracoVersion.trim() || null,
       coordinateReferenceId: values.coordinateReferenceId.trim() || null,
       coordinateFrame: values.coordinateFrame,
@@ -697,6 +705,52 @@ export function validateUpdateModelForm(
       description: values.description.trim() || null,
     },
   };
+}
+
+export const DEFAULT_MAX_3D_ASSET_UPLOAD_BYTES = 104_857_600; // 100 MiB matching Spring multipart cap
+
+export function getConfiguredMaxAssetUploadBytes(): number {
+  const raw =
+    typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    typeof import.meta.env.VITE_MAX_3D_ASSET_BYTES === 'string'
+      ? Number(import.meta.env.VITE_MAX_3D_ASSET_BYTES)
+      : NaN;
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : DEFAULT_MAX_3D_ASSET_UPLOAD_BYTES;
+}
+
+export function validateDraftAssetFile(
+  file: Pick<File, 'name' | 'size' | 'type'> | null | undefined,
+  maxBytes: number = getConfiguredMaxAssetUploadBytes(),
+):
+  | { valid: true; format: Venue3DModelFormat }
+  | { valid: false; error: string } {
+  if (!file) {
+    return { valid: false, error: 'Select a .glb or .gltf 3D asset file to upload.' };
+  }
+  const lowerName = file.name.trim().toLowerCase();
+  let format: Venue3DModelFormat | null = null;
+  if (lowerName.endsWith('.glb')) {
+    format = 'GLB';
+  } else if (lowerName.endsWith('.gltf')) {
+    format = 'GLTF';
+  }
+  if (!format) {
+    return {
+      valid: false,
+      error: 'Unsupported file format. Only .glb and .gltf binary/manifest assets are accepted.',
+    };
+  }
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    return { valid: false, error: 'Selected 3D asset file is empty (0 bytes).' };
+  }
+  if (file.size > maxBytes) {
+    return {
+      valid: false,
+      error: `Selected file (${formatBytes(file.size)}) exceeds the maximum upload limit of ${formatBytes(maxBytes)}.`,
+    };
+  }
+  return { valid: true, format };
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

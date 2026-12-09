@@ -10,7 +10,19 @@ public record Venue3DModelValidationResultDto(
         String validationStatus,
         String provenanceStatus,
         List<String> errors,
+        List<String> warnings,
         Instant validatedAt,
         String note
 ) {
+    public Venue3DModelValidationResultDto(
+            UUID modelId,
+            boolean valid,
+            String validationStatus,
+            String provenanceStatus,
+            List<String> errors,
+            Instant validatedAt,
+            String note
+    ) {
+        this(modelId, valid, validationStatus, provenanceStatus, errors, List.of(), validatedAt, note);
+    }
 }

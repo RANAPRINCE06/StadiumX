@@ -22,7 +22,9 @@ import type {
   Venue3DModelManifestDto,
   Venue3DModelValidationResultDto,
 } from '../../types/digitalTwin';
+import { DraftAssetUploadPanel } from './DraftAssetUploadPanel';
 import {
+  AssetIntegrityBadge,
   LifecycleStateBadges,
   ValidationStatusBadge,
 } from './GovernanceStatusBadges';
@@ -35,8 +37,16 @@ export interface ManifestDetailsPanelProps {
   auth: GovernanceAuthState;
   latestValidationResult?: Venue3DModelValidationResultDto | null;
   isActionPending: boolean;
+  isUploadPending?: boolean;
+  uploadProgress?: number | null;
+  uploadError?: unknown;
   onEditDraft: (manifest: Venue3DModelManifestDto) => void;
   onValidate: (manifest: Venue3DModelManifestDto) => void;
+  onUploadAsset?: (
+    manifest: Venue3DModelManifestDto,
+    file: File,
+    replace: boolean,
+  ) => Promise<void>;
   onRequestTransition: (
     action: GovernanceTransitionKind,
     manifest: Venue3DModelManifestDto,
@@ -51,8 +61,12 @@ export function ManifestDetailsPanel({
   auth,
   latestValidationResult = null,
   isActionPending,
+  isUploadPending = false,
+  uploadProgress = null,
+  uploadError = null,
   onEditDraft,
   onValidate,
+  onUploadAsset,
   onRequestTransition,
   onOpenDigitalTwinViewer,
 }: ManifestDetailsPanelProps) {
@@ -121,6 +135,7 @@ export function ManifestDetailsPanel({
         <div className="flex flex-wrap items-center gap-2">
           <VenueProvenanceBadge status={manifest.provenanceStatus} />
           <ValidationStatusBadge status={manifest.validationStatus} />
+          <AssetIntegrityBadge status={manifest.activeAsset?.integrityStatus ?? 'NO_ASSET'} />
           <LifecycleStateBadges active={manifest.active} withdrawn={manifest.withdrawn} />
         </div>
       </div>
@@ -186,20 +201,41 @@ export function ManifestDetailsPanel({
       </div>
 
       {matchingValidation && (
-        <NavigationStatusBanner
-          tone={matchingValidation.valid ? 'info' : 'error'}
-          title={
-            matchingValidation.valid
-              ? `Technical Validation Passed (${matchingValidation.provenanceStatus} Unchanged)`
-              : 'Technical Validation Failed'
-          }
-          message={
-            matchingValidation.errors.length > 0
-              ? matchingValidation.errors.join('; ')
-              : matchingValidation.note
-          }
-        />
+        <div className="space-y-2">
+          <NavigationStatusBanner
+            tone={matchingValidation.valid ? 'info' : 'error'}
+            title={
+              matchingValidation.valid
+                ? `Technical Validation Passed (${matchingValidation.provenanceStatus} Unchanged)`
+                : 'Technical Validation Failed'
+            }
+            message={
+              matchingValidation.errors.length > 0
+                ? matchingValidation.errors.join('; ')
+                : matchingValidation.note
+            }
+          />
+          {Array.isArray(matchingValidation.warnings) &&
+            matchingValidation.warnings.length > 0 && (
+              <NavigationStatusBanner
+                tone="warning"
+                title="Technical Validation Warnings"
+                message={matchingValidation.warnings.join('; ')}
+              />
+            )}
+        </div>
       )}
+
+      <DraftAssetUploadPanel
+        manifest={manifest}
+        auth={auth}
+        isUploadPending={isUploadPending}
+        isValidatePending={isActionPending}
+        uploadProgress={uploadProgress}
+        uploadError={uploadError}
+        onUploadAsset={onUploadAsset}
+        onValidateStoredAsset={onValidate}
+      />
 
       {/* Role-Gated Action Bar */}
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-white/10 bg-black/45 p-3.5">

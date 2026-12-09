@@ -13,6 +13,7 @@ import type {
   DigitalTwinAssetDescriptor,
   Venue3DModelManifestDto,
 } from '../types/digitalTwin';
+import { resolveDigitalTwinAssetDeliveryUrl } from '../api/digitalTwinApi';
 import { buildDigitalTwinSpatialFrameSummary } from '../utils/digitalTwinCoordinates';
 import { validateDigitalTwinAsset } from '../utils/digitalTwinModelValidation';
 import { DigitalTwinEmptyState } from './DigitalTwinEmptyState';
@@ -223,9 +224,17 @@ export default function DigitalTwinViewer({
             }
           >
             <LazyDigitalTwinCanvas
-              assetUrl={validation.assetUrl}
+              assetUrl={
+                resolveDigitalTwinAssetDeliveryUrl(validation.assetUrl, {
+                  stadiumId: stadium.id,
+                  operatorModelId: backendManifest?.id ?? null,
+                  isOperatorPreview: validation.status === 'unverified_operator_preview',
+                }) ?? validation.assetUrl
+              }
               stadiumName={stadium.name}
               stadiumCode={stadium.code}
+              expectedChecksumSha256={validation.checksumSha256 ?? null}
+              requiresAuth={validation.status === 'unverified_operator_preview'}
               onSwitchTo2D={onSwitchTo2D}
             />
           </Suspense>

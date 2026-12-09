@@ -16,6 +16,11 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 
+  servlet:
+    multipart:
+      max-file-size: ${MULTIPART_MAX_FILE_SIZE:100MB}
+      max-request-size: ${MULTIPART_MAX_REQUEST_SIZE:105MB}
+
   jpa:
     open-in-view: false
     hibernate:
@@ -56,6 +61,11 @@ stadiumx:
   security:
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,https://stadium-x-phi.vercel.app}
+  assets:
+    storage:
+      provider: ${STADIUMX_ASSET_STORAGE_PROVIDER:LOCAL_FS}
+      local-root-path: ${STADIUMX_ASSET_STORAGE_ROOT:./var/stadiumx-3d-assets}
+      max-upload-bytes: ${STADIUMX_ASSET_MAX_UPLOAD_BYTES:52428800}
 
 management:
   endpoints:

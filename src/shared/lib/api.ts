@@ -170,6 +170,79 @@ export async function springFetch<T>(path: string, init: RequestInit = {}): Prom
   return parseSpringResponse<T>(response);
 }
 
+/**
+ * Uploads multipart FormData to a Spring endpoint with optional XHR upload progress tracking,
+ * reusing Firebase Bearer auth and SpringApiError envelope unwrapping.
+ */
+export async function springUploadFormData<T>(
+  path: string,
+  formData: FormData,
+  options: { onProgress?: (percent: number) => void } = {},
+): Promise<T> {
+  const { onProgress } = options;
+  if (!onProgress || typeof XMLHttpRequest === 'undefined') {
+    return springFetch<T>(path, {
+      method: 'POST',
+      body: formData,
+    });
+  }
+
+  const url = buildSpringUrl(path);
+  const token = await getFirebaseIdToken(false);
+
+  const runXhr = (bearerToken: string | null) =>
+    new Promise<{ status: number; responseText: string; correlationId?: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url, true);
+      if (bearerToken) {
+        xhr.setRequestHeader('Authorization', `Bearer ${bearerToken}`);
+      }
+      if (xhr.upload) {
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+          }
+        };
+      }
+      xhr.onload = () => {
+        resolve({
+          status: xhr.status,
+          responseText: xhr.responseText ?? '',
+          correlationId: xhr.getResponseHeader('X-Correlation-Id') ?? undefined,
+        });
+      };
+      xhr.onerror = () => {
+        reject(
+          new SpringApiError({
+            status: 0,
+            code: 'NETWORK_ERROR',
+            message: 'Network error while uploading 3D asset to Spring Boot API.',
+          }),
+        );
+      };
+      xhr.send(formData);
+    });
+
+  let result = await runXhr(token);
+  if (result.status === 401) {
+    let refreshedToken: string | null = null;
+    try {
+      refreshedToken = await getFirebaseIdToken(true);
+    } catch {
+      refreshedToken = null;
+    }
+    if (refreshedToken) {
+      result = await runXhr(refreshedToken);
+    }
+  }
+
+  const syntheticResponse = new Response(result.responseText, {
+    status: result.status,
+    headers: result.correlationId ? { 'X-Correlation-Id': result.correlationId } : undefined,
+  });
+  return parseSpringResponse<T>(syntheticResponse);
+}
+
 export async function getAuthHeaders(): Promise<HeadersInit> {
   const token = await getFirebaseIdToken();
   const headers: Record<string, string> = {

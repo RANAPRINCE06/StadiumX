@@ -67,3 +67,42 @@ export function LifecycleStateBadges({
     </div>
   );
 }
+
+export function AssetIntegrityBadge({
+  status,
+  className,
+}: {
+  status: string | null | undefined;
+  className?: string;
+}) {
+  const normalized = (status ?? 'NO_ASSET').trim().toUpperCase();
+  const tone =
+    normalized === 'VERIFIED_INTEGRITY'
+      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+      : normalized === 'STORED'
+        ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+        : normalized === 'CORRUPTED' || normalized === 'MISSING'
+          ? 'bg-red-500/15 border-red-400/40 text-red-300'
+          : 'bg-zinc-800 border-white/15 text-zinc-400';
+
+  const Icon =
+    normalized === 'VERIFIED_INTEGRITY'
+      ? CheckCircle2
+      : normalized === 'CORRUPTED' || normalized === 'MISSING'
+        ? AlertTriangle
+        : Clock3;
+
+  return (
+    <span
+      data-integrity-status={normalized}
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider',
+        tone,
+        className,
+      )}
+    >
+      <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+      <span>{normalized}</span>
+    </span>
+  );
+}

@@ -89,6 +89,9 @@ public class Venue3DModelManifestEntity extends BaseEntity {
     @Column(name = "withdrawn", nullable = false)
     private boolean withdrawn = false;
 
+    @Column(name = "active_asset_id")
+    private UUID activeAssetId;
+
     @Column(name = "created_by", length = 128)
     private String createdBy;
 
@@ -392,5 +395,13 @@ public class Venue3DModelManifestEntity extends BaseEntity {
 
     public void setWithdrawalReason(String withdrawalReason) {
         this.withdrawalReason = withdrawalReason;
+    }
+
+    public UUID getActiveAssetId() {
+        return activeAssetId;
+    }
+
+    public void setActiveAssetId(UUID activeAssetId) {
+        this.activeAssetId = activeAssetId;
     }
 }

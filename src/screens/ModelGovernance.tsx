@@ -14,6 +14,7 @@ import {
   useRegisterDraft3DModelMutation,
   useReject3DModelMutation,
   useUpdateDraft3DModelMutation,
+  useUpload3DModelAssetMutation,
   useValidate3DModelMutation,
   useVerify3DModelMutation,
   useWithdraw3DModelMutation,
@@ -96,6 +97,8 @@ export default function ModelGovernance({
 
   const [latestValidationResult, setLatestValidationResult] =
     useState<Venue3DModelValidationResultDto | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<unknown>(null);
 
   const effectiveStadium = useMemo(() => {
     if (selectedStadiumId) {
@@ -129,7 +132,14 @@ export default function ModelGovernance({
     setSelectedModelId(null);
     setPage(1);
     setLatestValidationResult(null);
+    setUploadProgress(null);
+    setUploadError(null);
   }, [effectiveStadiumId]);
+
+  useEffect(() => {
+    setUploadProgress(null);
+    setUploadError(null);
+  }, [selectedModelId]);
 
   useEffect(() => {
     if (manifests.length > 0 && !manifests.some((m) => m.id === selectedModelId)) {
@@ -150,6 +160,7 @@ export default function ModelGovernance({
   const registerMutation = useRegisterDraft3DModelMutation(effectiveStadiumId);
   const updateMutation = useUpdateDraft3DModelMutation(effectiveStadiumId);
   const validateMutation = useValidate3DModelMutation(effectiveStadiumId);
+  const uploadAssetMutation = useUpload3DModelAssetMutation(effectiveStadiumId);
   const verifyMutation = useVerify3DModelMutation(effectiveStadiumId);
   const publishMutation = usePublish3DModelMutation(effectiveStadiumId);
   const rejectMutation = useReject3DModelMutation(effectiveStadiumId);
@@ -159,6 +170,7 @@ export default function ModelGovernance({
     registerMutation.isPending ||
     updateMutation.isPending ||
     validateMutation.isPending ||
+    uploadAssetMutation.isPending ||
     verifyMutation.isPending ||
     publishMutation.isPending ||
     rejectMutation.isPending ||
@@ -241,6 +253,33 @@ export default function ModelGovernance({
         message: formatted.message,
         type: 'error',
       });
+    }
+  };
+
+  const handleUploadAsset = async (
+    manifest: Venue3DModelManifestDto,
+    file: File,
+    replace: boolean,
+  ) => {
+    setUploadError(null);
+    setUploadProgress(0);
+    try {
+      const updated = await uploadAssetMutation.mutateAsync({
+        modelId: manifest.id,
+        file,
+        replace,
+        onProgress: (percent) => setUploadProgress(percent),
+      });
+      setUploadProgress(100);
+      addToast({
+        title: '3D Binary Asset Stored',
+        message: `${updated.activeAsset?.originalFilename ?? file.name} hashed server-side (${updated.checksumSha256.slice(0, 12)}...).`,
+        type: 'success',
+      });
+    } catch (err) {
+      setUploadError(err);
+      setUploadProgress(null);
+      throw err;
     }
   };
 
@@ -470,10 +509,14 @@ export default function ModelGovernance({
                 auth={auth}
                 latestValidationResult={latestValidationResult}
                 isActionPending={isAnyMutationPending}
+                isUploadPending={uploadAssetMutation.isPending}
+                uploadProgress={uploadProgress}
+                uploadError={uploadError}
                 onEditDraft={handleOpenEditDraft}
                 onValidate={(m) => {
                   void handleValidateManifest(m);
                 }}
+                onUploadAsset={handleUploadAsset}
                 onRequestTransition={(action, manifest) => {
                   setTransitionServerError(null);
                   setTransitionDialog({ action, manifest });

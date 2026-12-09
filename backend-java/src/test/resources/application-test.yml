@@ -25,6 +25,11 @@ stadiumx:
   firebase:
     mock-verifier-enabled: true
     project-id: test-project
+  assets:
+    storage:
+      provider: LOCAL_FS
+      local-root-path: ${java.io.tmpdir}/stadiumx-test-3d-assets
+      max-upload-bytes: 52428800
 
 logging:
   level:

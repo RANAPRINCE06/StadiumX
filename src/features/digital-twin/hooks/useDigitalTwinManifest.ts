@@ -18,6 +18,7 @@ import {
   registerDraftVenue3DModel,
   rejectVenue3DModel,
   updateDraftVenue3DModel,
+  uploadVenue3DModelAsset,
   validateVenue3DModel,
   verifyVenue3DModel,
   withdrawVenue3DModel,
@@ -226,6 +227,35 @@ export function useWithdraw3DModelMutation(stadiumId: string) {
     onSuccess: async () => {
       await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
         includePublicDiscovery: true,
+      });
+    },
+  });
+}
+
+export function useUpload3DModelAssetMutation(stadiumId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      modelId,
+      file,
+      replace = false,
+      onProgress,
+    }: {
+      modelId: string;
+      file: File;
+      replace?: boolean;
+      onProgress?: (percent: number) => void;
+    }) =>
+      uploadVenue3DModelAsset(stadiumId, modelId, file, resolveOperatorAuth(), {
+        replace,
+        onProgress,
+      }),
+    onSuccess: async (updatedManifest) => {
+      await invalidate3DModelQueriesForStadium(queryClient, stadiumId, {
+        includePublicDiscovery: false,
+      });
+      await queryClient.invalidateQueries({
+        queryKey: venueKeys.model3DDetail(stadiumId, updatedManifest.id),
       });
     },
   });
