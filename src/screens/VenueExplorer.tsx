@@ -18,7 +18,10 @@ import {
   type DigitalTwinViewMode,
 } from '@/features/digital-twin/types/digitalTwin';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
-import { VenueStructurePanel } from '@/features/venues/components/VenueStructurePanel';
+import {
+  VenueStructurePanel,
+  type VenueStructureTab,
+} from '@/features/venues/components/VenueStructurePanel';
 import {
   useVenueExplorerData,
   useVenueStadiums,
@@ -46,6 +49,8 @@ export default function VenueExplorer() {
   const [selectedLevelId, setSelectedLevelId] = useState<string | null>(null);
   const [selectedFacilityType, setSelectedFacilityType] = useState<string>('');
   const [viewMode, setViewMode] = useState<DigitalTwinViewMode>('2d');
+  const [activeStructureTab, setActiveStructureTab] =
+    useState<VenueStructureTab>('levels');
   const [overlayVisibility, setOverlayVisibility] =
     useState<DigitalTwinOverlayVisibility>(DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY);
   const [contextWarning, setContextWarning] = useState<string | null>(null);
@@ -71,6 +76,9 @@ export default function VenueExplorer() {
       setSelectedStadiumId(stadium.id);
       setSelectedLevelId(null);
       setSelectedFacilityType('');
+    }
+    if (venueExplorerContext.initialViewMode) {
+      setViewMode(venueExplorerContext.initialViewMode);
     }
 
     clearVenueExplorerContext();
@@ -126,9 +134,9 @@ export default function VenueExplorer() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 space-y-6">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       {/* Header Bar */}
-      <header className="glass-panel rounded-2xl p-6 border border-white/10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <header className="sx-surface rounded-2xl p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
@@ -219,10 +227,10 @@ export default function VenueExplorer() {
           {activeStadium && (
             <div
               className={cn(
-                'rounded-2xl border p-4 space-y-2',
+                'sx-surface rounded-2xl p-4 space-y-2',
                 navEligibility.canOpenPublicNavigation
-                  ? 'border-cyan-500/30 bg-cyan-500/5'
-                  : 'border-white/10 bg-black/35',
+                  ? 'border-cyan-500/35'
+                  : 'border-white/10',
               )}
             >
               <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
@@ -272,6 +280,11 @@ export default function VenueExplorer() {
                 readiness3D={explorerData.readiness3D}
                 published3DModel={publishedModelQuery.data ?? null}
                 isLoading={explorerData.isLoading}
+                onOpen3DViewer={() => setViewMode('3d')}
+                onOpenStructureTab={(tab) => {
+                  setViewMode('2d');
+                  setActiveStructureTab(tab);
+                }}
               />
 
               <VenueStructurePanel
@@ -285,6 +298,8 @@ export default function VenueExplorer() {
                 coordinateReferenceState={explorerData.coordinateReferenceState}
                 selectedFacilityType={selectedFacilityType}
                 onSelectFacilityType={setSelectedFacilityType}
+                activeTab={activeStructureTab}
+                onChangeActiveTab={setActiveStructureTab}
                 readiness3D={explorerData.readiness3D}
                 published3DModel={publishedModelQuery.data ?? null}
                 isManifestLoading={publishedModelQuery.isLoading}

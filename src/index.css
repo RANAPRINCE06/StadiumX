@@ -96,6 +96,35 @@
   .glass-panel {
     @apply bg-surface-variant/40 backdrop-blur-xl border border-white/5;
   }
+  .sx-surface {
+    background: linear-gradient(180deg, rgba(20, 26, 36, 0.78) 0%, rgba(10, 14, 21, 0.88) 100%);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .sx-surface-interactive {
+    background: linear-gradient(180deg, rgba(20, 26, 36, 0.78) 0%, rgba(10, 14, 21, 0.88) 100%);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+  }
+  .sx-surface-interactive:hover {
+    border-color: rgba(0, 210, 255, 0.35);
+    box-shadow: 0 24px 55px -20px rgba(0, 210, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .sx-floodlight-bg {
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% 0%, rgba(0, 210, 255, 0.12), transparent 65%),
+      radial-gradient(ellipse 55% 40% at 85% 5%, rgba(16, 185, 129, 0.09), transparent 65%),
+      radial-gradient(circle at 50% 100%, rgba(30, 58, 138, 0.14), transparent 70%);
+  }
+  .sx-grid-backdrop {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
   .luminous-shadow {
     box-shadow: 0 0 30px rgba(0, 210, 255, 0.05);
   }

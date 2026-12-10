@@ -128,6 +128,7 @@ export interface VenueLevelElevationSummary {
 export interface VenueExplorerContext {
   stadiumId?: string | null;
   stadiumCode?: string | null;
+  initialViewMode?: '2d' | '3d';
   sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct';
   requestedAt: number;
 }

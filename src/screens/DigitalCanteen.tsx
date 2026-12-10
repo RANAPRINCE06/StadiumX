@@ -1,255 +1,563 @@
-import { MapPin, Search, ChevronRight, ShoppingCart, Plus, Minus, CreditCard, Apple } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { createOrder, subscribeToOrders, Order } from '../lib/db';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Info,
+  MapPin,
+  Minus,
+  PackageCheck,
+  Plus,
+  Search,
+  ShoppingCart,
+  UtensilsCrossed,
+} from 'lucide-react';
+import {
+  CANTEEN_CATEGORIES,
+  DEFAULT_CANTEEN_DELIVERY_FEE,
+  ORDER_STATUS_META,
+  calculateCanteenTotals,
+  filterCanteenItems,
+  type CanteenCartEntry,
+  type CanteenCategory,
+  type CanteenMenuItem,
+} from '@/features/matchday/matchdayUtils';
+import { createOrder, subscribeToOrders, type Order } from '@/lib/db';
+import { cn } from '@/shared/lib/utils';
+import { useAppStore } from '@/shared/store/useAppStore';
+import type { UserProfile } from '@/shared/types';
 
-// Using consistent high-quality food images
-const foodItems = [
-  { id: 1, name: 'Premium Wagyu Burger', price: 24.00, img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=800', isLarge: true },
-  { id: 2, name: 'Truffle Fries', price: 8.50, img: 'https://images.unsplash.com/photo-1534080564583-6be75777b70a?auto=format&fit=crop&q=80&w=800', isLarge: false },
-  { id: 3, name: 'Stadium Draft IPA', price: 12.00, img: 'https://images.unsplash.com/photo-1614316047711-2d7c07da29b4?auto=format&fit=crop&q=80&w=800', isLarge: false },
-  { id: 4, name: 'Artisan Pizza Slice', price: 9.00, img: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&q=80&w=800', isLarge: false },
-  { id: 5, name: 'Loaded Nachos', price: 14.00, img: 'https://images.unsplash.com/photo-1513442542281-bfd850ec43b1?auto=format&fit=crop&q=80&w=800', isLarge: true },
-  { id: 6, name: 'Spicy Chicken Wings', price: 16.00, img: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&q=80&w=800', isLarge: false },
+export const CANTEEN_MENU_ITEMS: readonly CanteenMenuItem[] = [
+  {
+    id: 1,
+    name: 'Signature Matchday Burger',
+    price: 24.0,
+    category: 'Hot Food',
+    img: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&q=80&w=800',
+    isLarge: true,
+    prepWindow: '8–12 min prep (Sample)',
+    dietaryTag: 'Chef Special',
+  },
+  {
+    id: 2,
+    name: 'Truffle Parm Fries',
+    price: 8.5,
+    category: 'Snacks',
+    img: 'https://images.unsplash.com/photo-1534080564583-6be75777b70a?auto=format&fit=crop&q=80&w=800',
+    isLarge: false,
+    prepWindow: '4–6 min prep (Sample)',
+    dietaryTag: 'Vegetarian',
+  },
+  {
+    id: 3,
+    name: 'Chilled Citrus Cooler',
+    price: 9.0,
+    category: 'Beverages',
+    img: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&q=80&w=800',
+    isLarge: false,
+    prepWindow: '2 min pour (Sample)',
+    dietaryTag: 'Zero Alcohol',
+  },
+  {
+    id: 4,
+    name: 'Artisan Pizza Slice',
+    price: 11.0,
+    category: 'Hot Food',
+    img: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&q=80&w=800',
+    isLarge: false,
+    prepWindow: '5–8 min prep (Sample)',
+    dietaryTag: 'Vegetarian',
+  },
+  {
+    id: 5,
+    name: 'Loaded Stadium Nachos',
+    price: 14.0,
+    category: 'Snacks',
+    img: 'https://images.unsplash.com/photo-1513442542281-bfd850ec43b1?auto=format&fit=crop&q=80&w=800',
+    isLarge: true,
+    prepWindow: '5 min prep (Sample)',
+    dietaryTag: 'Shareable',
+  },
+  {
+    id: 6,
+    name: 'Spiced Masala Lemonade',
+    price: 6.5,
+    category: 'Beverages',
+    img: 'https://images.unsplash.com/photo-1523677011781-c91d1bbe2f9e?auto=format&fit=crop&q=80&w=800',
+    isLarge: false,
+    prepWindow: '2 min pour (Sample)',
+    dietaryTag: 'Refreshing',
+  },
 ];
 
-export default function DigitalCanteen({ user }: { user?: any }) {
-  const [cart, setCart] = useState<{id: number, quantity: number}[]>([]);
+interface DigitalCanteenProps {
+  user?: UserProfile | null;
+}
+
+export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) {
+  const storeUser = useAppStore((state) => state.user);
+  const addToast = useAppStore((state) => state.addToast);
+  const activeUser = propUser ?? storeUser;
+
+  const [cart, setCart] = useState<CanteenCartEntry[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [activeCategory, setActiveCategory] = useState<CanteenCategory>('All');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [orderFeedback, setOrderFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (!user) return;
-    const unsubscribe = subscribeToOrders(user.uid, (data) => {
+    if (!activeUser?.uid) {
+      setOrders([]);
+      return;
+    }
+    const unsubscribe = subscribeToOrders(activeUser.uid, (data) => {
       setOrders(data);
     });
     return () => unsubscribe();
-  }, [user]);
+  }, [activeUser?.uid]);
+
+  const filteredItems = useMemo(
+    () =>
+      filterCanteenItems(CANTEEN_MENU_ITEMS, {
+        searchTerm,
+        category: activeCategory,
+      }),
+    [searchTerm, activeCategory],
+  );
+
+  const totals = useMemo(
+    () => calculateCanteenTotals(cart, CANTEEN_MENU_ITEMS, DEFAULT_CANTEEN_DELIVERY_FEE),
+    [cart],
+  );
 
   const updateQuantity = (id: number, delta: number) => {
-    setCart(current => {
-      const existing = current.find(item => item.id === id);
+    setOrderFeedback(null);
+    setCart((current) => {
+      const existing = current.find((item) => item.id === id);
       if (existing) {
-        const newQuantity = existing.quantity + delta;
-        if (newQuantity <= 0) {
-          return current.filter(item => item.id !== id);
+        const nextQty = existing.quantity + delta;
+        if (nextQty <= 0) {
+          return current.filter((item) => item.id !== id);
         }
-        return current.map(item => item.id === id ? { ...item, quantity: newQuantity } : item);
+        return current.map((item) =>
+          item.id === id ? { ...item, quantity: nextQty } : item,
+        );
       }
-      if (delta > 0) return [...current, { id, quantity: 1 }];
+      if (delta > 0) {
+        return [...current, { id, quantity: 1 }];
+      }
       return current;
     });
   };
 
-  const getCartTotal = () => {
-    return cart.reduce((total, cartItem) => {
-      const item = foodItems.find(f => f.id === cartItem.id);
-      return total + (item?.price || 0) * cartItem.quantity;
-    }, 0);
-  };
-
   const handleCheckout = async () => {
-    if (!user || cart.length === 0) return;
+    if (!activeUser?.uid) {
+      setOrderFeedback({
+        type: 'error',
+        message: 'Sign in first to persist canteen orders to Firestore.',
+      });
+      return;
+    }
+    if (cart.length === 0) return;
+
     setIsProcessing(true);
+    setOrderFeedback(null);
+
     try {
-      const total = getCartTotal() + 2.50; // Add fixed delivery fee
       await createOrder({
-        userId: user.uid,
-        items: cart.map(cartItem => {
-          const item = foodItems.find(f => f.id === cartItem.id);
+        userId: activeUser.uid,
+        items: cart.map((entry) => {
+          const menuItem = CANTEEN_MENU_ITEMS.find((item) => item.id === entry.id);
           return {
-            itemId: item?.id,
-            name: item?.name,
-            price: item?.price,
-            quantity: cartItem.quantity
+            itemId: menuItem?.id ?? entry.id,
+            name: menuItem?.name ?? 'Menu Item',
+            price: menuItem?.price ?? 0,
+            quantity: entry.quantity,
           };
         }),
-        total: total,
-        status: 'pending'
+        total: totals.total,
+        status: 'pending',
       });
-      setCart([]); // Clear cart
-      alert("Order placed successfully!");
+      setCart([]);
+      setOrderFeedback({
+        type: 'success',
+        message:
+          'Order recorded in Firestore (/orders) with status "Pending Sync". Track fulfillment below.',
+      });
+      addToast({
+        title: 'Canteen Order Submitted',
+        message: 'Order persisted to Firestore pending preparation.',
+        type: 'success',
+      });
     } catch (error) {
-      console.error("Order error", error);
-      alert("Error placing order.");
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Unable to submit order to Firestore right now.';
+      setOrderFeedback({
+        type: 'error',
+        message,
+      });
+      addToast({
+        title: 'Order Submission Failed',
+        message,
+        type: 'error',
+      });
     } finally {
       setIsProcessing(false);
     }
   };
 
   return (
-    <div className="flex w-full h-[calc(100vh-72px)] bg-background overflow-hidden relative">
-      {/* Background Ambience */}
-      <div className="absolute inset-0 pointer-events-none z-0">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-[100px] animate-pulse"></div>
-          <div className="absolute bottom-1/4 right-1/3 w-[500px] h-[500px] bg-secondary/5 rounded-full blur-[120px] animate-float-delayed"></div>
+    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
+      {/* Header Banner */}
+      <section className="sx-surface rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div className="space-y-2.5 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+              Matchday Companion • Refreshments
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-amber-200">
+              <Info className="w-3 h-3" aria-hidden="true" />
+              Sample Menu • Orders Persist to Firestore (/orders)
+            </span>
+          </div>
+          <h1 className="font-headline font-black text-3xl md:text-4xl uppercase tracking-tight text-white">
+            Digital Canteen
+          </h1>
+          <p className="text-xs md:text-sm text-zinc-400 leading-relaxed flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-zinc-300">
+              <MapPin className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+              Sample Concourse Menu (No live POS payment processed)
+            </span>
+          </p>
+        </div>
+
+        {/* Search Input */}
+        <div className="relative w-full lg:w-80">
+          <Search
+            className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            aria-label="Search canteen menu items"
+            placeholder="Search menu items..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-xl bg-black/50 border border-white/10 pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 outline-none"
+          />
+        </div>
+      </section>
+
+      {/* Category Filter Pills */}
+      <div
+        className="flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Menu categories"
+      >
+        {CANTEEN_CATEGORIES.map((category) => (
+          <button
+            key={category}
+            type="button"
+            aria-pressed={activeCategory === category}
+            onClick={() => setActiveCategory(category)}
+            className={cn(
+              'px-4 py-2 rounded-full text-xs font-mono font-bold uppercase tracking-wider transition-colors border',
+              activeCategory === category
+                ? 'border-cyan-300 bg-cyan-400 text-black'
+                : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/25 hover:text-white',
+            )}
+          >
+            {category}
+          </button>
+        ))}
       </div>
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col p-6 md:p-10 lg:pr-6 overflow-y-auto z-10 no-scrollbar relative">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-6">
-            <div>
-                <h1 className="text-4xl md:text-5xl font-black font-headline tracking-tighter text-white mb-2 uppercase drop-shadow-[0_0_15px_rgba(0,210,255,0.4)]">
-                    Digital <span className="text-primary">Canteen</span>
-                </h1>
-                <div className="flex items-center gap-3">
-                    <span className="flex items-center gap-1.5 bg-surface-container-high border border-outline-variant/30 px-3 py-1 rounded-full text-xs font-bold text-on-surface-variant tracking-wider uppercase">
-                        <MapPin className="w-3.5 h-3.5 text-primary" /> Sector 2, Concourse
-                    </span>
-                    <span className="text-[10px] text-zinc-500 font-mono tracking-widest uppercase">Select & Checkout</span>
-                </div>
-            </div>
-
-            <div className="flex items-center bg-surface-container-lowest/80 border border-white/10 rounded-full px-5 py-3 w-full md:w-auto md:min-w-[300px] shadow-[inset_0_0_20px_rgba(0,0,0,0.5)]">
-                <Search className="text-outline w-5 h-5 mr-3" />
-                <input 
-                    type="text" 
-                    placeholder="Search menu..." 
-                    className="bg-transparent border-none text-sm text-white focus:ring-0 placeholder-zinc-600 outline-none w-full font-['Inter']"
-                />
-            </div>
-        </div>
-
-        {/* Categories */}
-        <div className="flex gap-4 overflow-x-auto no-scrollbar mb-8 pb-2">
-            <button className="whitespace-nowrap px-6 py-2.5 rounded-full bg-primary text-black font-bold text-xs uppercase tracking-widest shadow-[0_0_15px_rgba(0,210,255,0.5)] transition-all">Featured</button>
-            <button className="whitespace-nowrap px-6 py-2.5 rounded-full bg-surface-container-high border border-white/5 text-zinc-400 font-bold text-xs uppercase tracking-widest hover:text-white transition-all">Hot Food</button>
-            <button className="whitespace-nowrap px-6 py-2.5 rounded-full bg-surface-container-high border border-white/5 text-zinc-400 font-bold text-xs uppercase tracking-widest hover:text-white transition-all">Snacks</button>
-            <button className="whitespace-nowrap px-6 py-2.5 rounded-full bg-surface-container-high border border-white/5 text-zinc-400 font-bold text-xs uppercase tracking-widest hover:text-white transition-all">Beverages</button>
-            <button className="whitespace-nowrap px-6 py-2.5 rounded-full bg-surface-container-high border border-white/5 text-zinc-400 font-bold text-xs uppercase tracking-widest hover:text-white transition-all">Alcohol</button>
-        </div>
-
-        {/* Bento Grid layout */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 auto-rows-[240px]">
-          {foodItems.map((item) => (
-            <div 
-              key={item.id} 
-              className={`group relative rounded-3xl overflow-hidden glass-panel border border-white/10 hover:border-primary/50 transition-all duration-300 ${item.isLarge ? 'md:col-span-2 xl:col-span-2' : 'col-span-1'} shadow-xl hover:shadow-[0_0_30px_rgba(0,210,255,0.15)] flex flex-col`}
-            >
-                {/* Background Image Image */}
-                <div className="absolute inset-0 z-0 overflow-hidden bg-zinc-900">
-                    <img 
-                      src={item.img} 
-                      alt={item.name} 
-                      className="w-full h-full object-cover opacity-60 group-hover:opacity-80 transition-all duration-700 group-hover:scale-105 mix-blend-luminosity group-hover:mix-blend-normal"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>
-                </div>
-
-                {/* Content Overlay */}
-                <div className="relative z-10 p-6 flex flex-col justify-end h-full">
-                    {/* Add to cart button (Top Right) */}
-                    <button 
-                      onClick={() => updateQuantity(item.id, 1)}
-                      className="absolute top-6 right-6 w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-primary hover:text-black hover:border-primary transition-all duration-300 z-20 shadow-lg"
-                    >
-                        <Plus className="w-5 h-5" />
-                    </button>
-
-                    <div className="flex justify-between items-end gap-4 mt-auto">
-                        <div>
-                            <h3 className="text-xl md:text-2xl font-black font-headline text-white tracking-tight drop-shadow-md group-hover:text-primary transition-colors">{item.name}</h3>
-                            <p className="text-sm font-mono text-zinc-400 mt-1 uppercase tracking-widest">In Stock</p>
-                        </div>
-                        <div className="text-2xl font-black font-mono text-white bg-black/60 px-4 py-2 rounded-xl border border-white/10 backdrop-blur-md">
-                            ${item.price.toFixed(2)}
-                        </div>
-                    </div>
-                </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Right Sidebar: Checkout Panel */}
-      <div className="hidden lg:flex w-[400px] flex-col bg-surface-container-lowest border-l border-white/5 shadow-[-20px_0_50px_rgba(0,0,0,0.5)] z-20 relative">
-          <div className="absolute top-0 left-0 w-[1px] h-full bg-gradient-to-b from-transparent via-primary/30 to-transparent"></div>
-          
-          <div className="p-8 border-b border-white/5 flex items-center justify-between bg-surface-container-highest/20">
-              <h2 className="text-xl font-black font-headline tracking-tight text-white flex gap-3 items-center uppercase">
-                  <ShoppingCart className="w-6 h-6 text-primary" /> Active Order
+      {/* Main Responsive Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Menu Cards */}
+        <section className="lg:col-span-8 space-y-6" aria-label="Menu catalog">
+          {filteredItems.length === 0 ? (
+            <div className="sx-surface rounded-3xl p-10 text-center space-y-3">
+              <UtensilsCrossed className="w-8 h-8 text-zinc-500 mx-auto" aria-hidden="true" />
+              <h2 className="font-headline font-bold text-lg text-white">
+                No Menu Items Match Your Search
               </h2>
-              <span className="bg-primary/20 text-primary border border-primary/30 px-3 py-1 rounded-full text-xs font-bold font-mono tracking-widest">
-                  {cart.reduce((acc, item) => acc + item.quantity, 0)} ITEMS
-              </span>
-          </div>
+              <p className="text-xs text-zinc-400">
+                Reset category filters or adjust your search term to see all sample items.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  setActiveCategory('All');
+                }}
+                className="px-4 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-mono font-bold uppercase tracking-wider text-cyan-200"
+              >
+                Show Full Menu
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {filteredItems.map((item) => {
+                const qtyInCart =
+                  cart.find((entry) => entry.id === item.id)?.quantity ?? 0;
 
-          <div className="flex-1 overflow-y-auto p-8 flex flex-col gap-6 no-scrollbar">
-              {cart.map(cartItem => {
-                  const item = foodItems.find(f => f.id === cartItem.id);
-                  if (!item) return null;
-                  return (
-                      <div key={cartItem.id} className="flex gap-4 items-center glass-panel p-4 rounded-2xl border border-white/5 relative overflow-hidden group">
-                          <div className="w-16 h-16 rounded-xl bg-zinc-800 overflow-hidden flex-shrink-0 border border-white/10">
-                              <img src={item.img} alt={item.name} className="w-full h-full object-cover opacity-80" />
-                          </div>
-                          
-                          <div className="flex-1 min-w-0">
-                              <h4 className="text-sm font-bold text-white truncate">{item.name}</h4>
-                              <p className="text-xs font-mono text-primary mt-1">${item.price.toFixed(2)}</p>
-                          </div>
-                          
-                          <div className="flex items-center gap-2 bg-black/40 rounded-lg p-1 border border-white/10">
-                              <button 
-                                onClick={() => updateQuantity(item.id, -1)}
-                                className="w-6 h-6 rounded flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
-                              >
-                                  <Minus className="w-4 h-4" />
-                              </button>
-                              <span className="w-6 text-center text-sm font-mono font-bold text-white">{cartItem.quantity}</span>
-                              <button 
-                                onClick={() => updateQuantity(item.id, 1)}
-                                className="w-6 h-6 rounded flex items-center justify-center text-primary hover:text-black hover:bg-primary transition-colors"
-                              >
-                                  <Plus className="w-4 h-4" />
-                              </button>
-                          </div>
+                return (
+                  <article
+                    key={item.id}
+                    className={cn(
+                      'group relative rounded-3xl overflow-hidden sx-surface-interactive min-h-[235px] flex flex-col justify-end',
+                      item.isLarge ? 'md:col-span-2' : 'md:col-span-1',
+                    )}
+                  >
+                    <div className="absolute inset-0 z-0 bg-zinc-900">
+                      <img
+                        src={item.img}
+                        alt={item.name}
+                        className="w-full h-full object-cover opacity-55 group-hover:opacity-75 transition-opacity duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#080b11] via-black/55 to-transparent" />
+                    </div>
+
+                    <div className="relative z-10 p-5 md:p-6 flex flex-col justify-between h-full gap-6">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="rounded-full border border-white/15 bg-black/65 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200 backdrop-blur-md">
+                            {item.category}
+                          </span>
+                          {item.dietaryTag && (
+                            <span className="rounded-full border border-white/10 bg-black/55 px-2.5 py-0.5 font-mono text-[10px] text-zinc-300 backdrop-blur-md">
+                              {item.dietaryTag}
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => updateQuantity(item.id, 1)}
+                          aria-label={`Add ${item.name} to order`}
+                          className="w-10 h-10 rounded-full bg-black/65 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-cyan-400 hover:text-black hover:border-cyan-300 transition-colors"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                        </button>
                       </div>
-                  );
+
+                      <div className="flex items-end justify-between gap-4">
+                        <div>
+                          <h2 className="text-xl font-headline font-black text-white">
+                            {item.name}
+                          </h2>
+                          <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
+                            {item.prepWindow}
+                            {qtyInCart > 0 ? ` • ${qtyInCart} in cart` : ''}
+                          </p>
+                        </div>
+
+                        <div className="font-mono text-lg font-black text-white bg-black/75 border border-white/15 px-3.5 py-1.5 rounded-xl backdrop-blur-md shrink-0">
+                          ${item.price.toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
               })}
+            </div>
+          )}
 
-              {cart.length === 0 && (
-                  <div className="flex flex-col items-center justify-center h-full text-zinc-500 gap-4 opacity-50">
-                      <ShoppingCart className="w-12 h-12" />
-                      <p className="font-mono text-sm uppercase tracking-widest">Order is empty</p>
-                  </div>
+          {/* Firestore Order History Panel */}
+          <section className="sx-surface rounded-3xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+              <div className="flex items-center gap-2">
+                <PackageCheck className="w-5 h-5 text-cyan-300" aria-hidden="true" />
+                <h2 className="font-headline font-bold text-base uppercase tracking-wide text-white">
+                  Firestore Order History &amp; Fulfillment Status
+                </h2>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                {activeUser ? `${orders.length} order(s) synced` : 'Sign in required for sync'}
+              </span>
+            </div>
+
+            {!activeUser ? (
+              <p className="text-xs text-zinc-400">
+                Sign in to view persisted canteen orders from Firestore.
+              </p>
+            ) : orders.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 bg-black/30 p-6 text-center space-y-1">
+                <p className="font-mono text-xs uppercase tracking-wider text-zinc-300">
+                  No Canteen Orders Recorded Yet
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Submitted orders persist in Firestore (/orders) with status updates from staff operations.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {orders.map((order, idx) => {
+                  const statusMeta =
+                    ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
+                  return (
+                    <div
+                      key={order.id ?? `order-${idx}`}
+                      className="rounded-2xl border border-white/10 bg-black/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-white">
+                            Order {order.id ? `#${order.id.slice(0, 8)}` : idx + 1}
+                          </span>
+                          <span
+                            className={cn(
+                              'rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider',
+                              statusMeta.toneClass,
+                            )}
+                          >
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400 font-mono">
+                          {order.items
+                            .map((item) => `${item.quantity}× ${item.name}`)
+                            .join(', ')}
+                        </p>
+                      </div>
+                      <div className="font-mono text-sm font-bold text-cyan-300 shrink-0">
+                        ${Number(order.total ?? 0).toFixed(2)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </section>
+
+        {/* Right / Responsive Stacked Order & Checkout Panel */}
+        <aside className="lg:col-span-4 sx-surface rounded-3xl p-6 space-y-5 lg:sticky lg:top-24">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <h2 className="text-lg font-headline font-black text-white flex items-center gap-2.5 uppercase">
+              <ShoppingCart className="w-5 h-5 text-cyan-400" aria-hidden="true" /> Active Order
+            </h2>
+            <span className="rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 text-xs font-mono font-bold text-cyan-200">
+              {totals.itemCount} ITEMS
+            </span>
+          </div>
+
+          {orderFeedback && (
+            <div
+              role={orderFeedback.type === 'error' ? 'alert' : 'status'}
+              className={cn(
+                'rounded-xl border p-3.5 flex items-start gap-2.5 text-xs',
+                orderFeedback.type === 'error'
+                  ? 'border-rose-400/40 bg-rose-950/30 text-rose-100'
+                  : 'border-emerald-400/40 bg-emerald-950/30 text-emerald-100',
               )}
+            >
+              {orderFeedback.type === 'error' ? (
+                <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <span>{orderFeedback.message}</span>
+            </div>
+          )}
+
+          {cart.length === 0 ? (
+            <div className="py-10 px-4 text-center rounded-2xl border border-dashed border-white/15 bg-black/25 space-y-2">
+              <ShoppingCart className="w-8 h-8 text-zinc-500 mx-auto" aria-hidden="true" />
+              <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+                Your Order Is Empty
+              </p>
+              <p className="text-[11px] text-zinc-500">
+                Add items from the sample concourse menu to test Firestore order persistence.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-80 overflow-y-auto no-scrollbar">
+              {cart.map((entry) => {
+                const item = CANTEEN_MENU_ITEMS.find((f) => f.id === entry.id);
+                if (!item) return null;
+                return (
+                  <div
+                    key={entry.id}
+                    className="flex gap-3 items-center rounded-2xl border border-white/10 bg-black/40 p-3"
+                  >
+                    <img
+                      src={item.img}
+                      alt={item.name}
+                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-white/10"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-xs font-bold text-white truncate">{item.name}</h3>
+                      <p className="text-[11px] font-mono text-cyan-300 mt-0.5">
+                        ${item.price.toFixed(2)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-black/55 rounded-lg p-1 border border-white/10">
+                      <button
+                        type="button"
+                        aria-label={`Decrease quantity of ${item.name}`}
+                        onClick={() => updateQuantity(item.id, -1)}
+                        className="w-6 h-6 rounded flex items-center justify-center text-zinc-300 hover:text-white hover:bg-white/10"
+                      >
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <span className="w-5 text-center font-mono text-xs font-bold text-white">
+                        {entry.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Increase quantity of ${item.name}`}
+                        onClick={() => updateQuantity(item.id, 1)}
+                        className="w-6 h-6 rounded flex items-center justify-center text-cyan-300 hover:bg-cyan-400 hover:text-black"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="border-t border-white/10 pt-4 space-y-2.5 text-xs font-mono">
+            <div className="flex justify-between text-zinc-400">
+              <span>Subtotal</span>
+              <span>${totals.subtotal.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-zinc-400">
+              <span>Sample Runner Fee</span>
+              <span>${totals.deliveryFee.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-white text-base font-bold pt-2 border-t border-white/10">
+              <span>Order Total</span>
+              <span className="text-cyan-300">${totals.total.toFixed(2)}</span>
+            </div>
           </div>
 
-          <div className="p-8 border-t border-white/5 bg-surface-container-highest/20 backdrop-blur-xl">
-              <div className="space-y-3 mb-6">
-                  <div className="flex justify-between text-zinc-400 text-sm font-medium">
-                      <span>Subtotal</span>
-                      <span className="font-mono">${getCartTotal().toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400 text-sm font-medium">
-                      <span>Live Delivery Fee</span>
-                      <span className="font-mono">$2.50</span>
-                  </div>
-                  <div className="flex justify-between text-white text-lg font-black pt-3 border-t border-white/10">
-                      <span>Total</span>
-                      <span className="font-mono text-primary">${(getCartTotal() + (cart.length > 0 ? 2.50 : 0)).toFixed(2)}</span>
-                  </div>
-              </div>
-
-              <div className="flex flex-col gap-3">
-                  <button 
-                    onClick={handleCheckout}
-                    disabled={cart.length === 0 || isProcessing}
-                    className="w-full py-4 rounded-xl font-black font-headline tracking-widest text-on-primary-fixed bg-gradient-to-r from-primary to-primary-container shadow-[0_0_20px_rgba(0,210,255,0.3)] hover:shadow-[0_0_30px_rgba(0,210,255,0.5)] hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 uppercase disabled:opacity-50 disabled:cursor-not-allowed">
-                      {isProcessing ? 'Processing...' : 'Confirm & Pay'}
-                      <ChevronRight className="w-5 h-5" />
-                  </button>
-                  <div className="flex gap-3">
-                      <button className="flex-1 py-3 bg-surface-container border border-white/10 rounded-xl flex items-center justify-center text-zinc-300 hover:text-white hover:border-white/30 transition-all">
-                          <Apple className="w-5 h-5" />
-                      </button>
-                      <button className="flex-1 py-3 bg-surface-container border border-white/10 rounded-xl flex items-center justify-center text-zinc-300 hover:text-white hover:border-white/30 transition-all">
-                          <CreditCard className="w-5 h-5" />
-                      </button>
-                  </div>
-              </div>
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                void handleCheckout();
+              }}
+              disabled={cart.length === 0 || isProcessing || !activeUser}
+              className="w-full py-3.5 rounded-xl font-headline font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-cyan-400 to-sky-500 text-black hover:brightness-110 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Clock className="w-4 h-4" aria-hidden="true" />
+              {isProcessing ? 'Recording Order...' : 'Submit Firestore Order'}
+            </button>
+            <p className="text-[10px] font-mono text-zinc-500 text-center">
+              Records an order document directly to Firestore without charging a card.
+            </p>
           </div>
+        </aside>
       </div>
     </div>
   );

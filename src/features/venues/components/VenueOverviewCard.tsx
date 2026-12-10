@@ -1,4 +1,15 @@
-import { Box, Globe2, Layers, MapPin, Navigation2, Users } from 'lucide-react';
+import {
+  ArrowRight,
+  Box,
+  DoorOpen,
+  Globe2,
+  Layers,
+  LayoutGrid,
+  MapPin,
+  Navigation2,
+  Users,
+  Utensils,
+} from 'lucide-react';
 import {
   NavigationSkeletonBlock,
   NavigationStatusBanner,
@@ -16,6 +27,7 @@ import type {
 } from '@/shared/types/venue';
 import { summarizeStructureAvailability } from '../venueExplorerUtils';
 import { VenueProvenanceBadge } from './VenueProvenanceBadge';
+import type { VenueStructureTab } from './VenueStructurePanel';
 
 export interface VenueOverviewCardProps {
   stadium: StadiumDto;
@@ -27,6 +39,8 @@ export interface VenueOverviewCardProps {
   readiness3D: Venue3DReadinessMetadata | null;
   published3DModel?: Venue3DModelManifestDto | null;
   isLoading: boolean;
+  onOpen3DViewer?: () => void;
+  onOpenStructureTab?: (tab: VenueStructureTab) => void;
 }
 
 export function VenueOverviewCard({
@@ -39,6 +53,8 @@ export function VenueOverviewCard({
   readiness3D,
   published3DModel = null,
   isLoading,
+  onOpen3DViewer,
+  onOpenStructureTab,
 }: VenueOverviewCardProps) {
   const availability = summarizeStructureAvailability({
     gatesSummary,
@@ -54,12 +70,17 @@ export function VenueOverviewCard({
     typeof stadium.longitude === 'number' &&
     Number.isFinite(stadium.longitude);
 
+  const verifiedGates = gatesSummary?.verifiedCount ?? 0;
+  const verifiedSections = sectionsSummary?.verifiedCount ?? 0;
+  const verifiedFacilities = facilitiesSummary?.verifiedCount ?? 0;
+
   return (
     <section
       aria-label={`Venue overview for ${stadium.name}`}
-      className="glass-panel rounded-2xl p-6 border border-white/10 space-y-5"
+      data-testid="venue-overview-card"
+      className="sx-surface rounded-2xl p-6 space-y-5"
     >
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-white/10 pb-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-2xl font-headline font-black uppercase tracking-tight text-white">
@@ -98,7 +119,9 @@ export function VenueOverviewCard({
           {coordinateReferenceState?.isVerified && crs ? (
             <VenueProvenanceBadge status={crs.provenanceStatus} />
           ) : (
-            <VenueProvenanceBadge status={coordinateReferenceState?.rawProvenanceStatus ?? 'UNVERIFIED'} />
+            <VenueProvenanceBadge
+              status={coordinateReferenceState?.rawProvenanceStatus ?? 'UNVERIFIED'}
+            />
           )}
         </div>
       </div>
@@ -108,7 +131,7 @@ export function VenueOverviewCard({
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-1">
+            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
               <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
                 <Users className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
                 Seated Capacity
@@ -120,7 +143,7 @@ export function VenueOverviewCard({
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-1">
+            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
               <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
                 <Globe2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
                 Geographic Center (WGS84)
@@ -135,7 +158,7 @@ export function VenueOverviewCard({
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-1">
+            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
               <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
                 <Layers className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
                 Structural Levels
@@ -150,7 +173,7 @@ export function VenueOverviewCard({
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 space-y-1">
+            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
               <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
                 <Navigation2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
                 Coordinate Reference
@@ -177,9 +200,68 @@ export function VenueOverviewCard({
             </div>
           </div>
 
+          {/* Verified Public Structure Counts Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {(
+              [
+                {
+                  tab: 'gates' as const,
+                  label: 'Verified Gates',
+                  count: verifiedGates,
+                  availability: gatesSummary?.availability ?? 'empty',
+                  icon: DoorOpen,
+                },
+                {
+                  tab: 'sections' as const,
+                  label: 'Verified Sections',
+                  count: verifiedSections,
+                  availability: sectionsSummary?.availability ?? 'empty',
+                  icon: LayoutGrid,
+                },
+                {
+                  tab: 'facilities' as const,
+                  label: 'Verified Facilities',
+                  count: verifiedFacilities,
+                  availability: facilitiesSummary?.availability ?? 'empty',
+                  icon: Utensils,
+                },
+              ] as const
+            ).map((entry) => {
+              const Icon = entry.icon;
+              return (
+                <button
+                  key={entry.tab}
+                  type="button"
+                  disabled={!onOpenStructureTab}
+                  onClick={() => onOpenStructureTab?.(entry.tab)}
+                  className="text-left rounded-xl border border-white/10 bg-black/35 hover:border-cyan-400/40 px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                >
+                  <div className="flex items-center gap-2">
+                    <Icon className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                        {entry.label}
+                      </p>
+                      <p className="font-mono text-xs font-bold text-white">
+                        {entry.count > 0
+                          ? `${entry.count} Published`
+                          : entry.availability === 'unavailable'
+                            ? 'Unavailable'
+                            : 'Not Yet Published'}
+                      </p>
+                    </div>
+                  </div>
+                  {onOpenStructureTab && (
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
           {readiness3D && (
-            <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-zinc-300">
+            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-zinc-300">
                 <Box className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
                 <span>
                   <strong className="font-mono uppercase tracking-wider text-white">
@@ -194,11 +276,23 @@ export function VenueOverviewCard({
                         : '3D model asset & verified CRS unavailable'}
                 </span>
               </div>
-              {readiness3D.model3dDracoVersion && (
-                <span className="font-mono text-[10px] text-zinc-400 px-2 py-0.5 rounded bg-white/5 border border-white/10 w-fit">
-                  Draco v{readiness3D.model3dDracoVersion}
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {readiness3D.model3dDracoVersion && (
+                  <span className="font-mono text-[10px] text-zinc-400 px-2 py-0.5 rounded bg-white/5 border border-white/10 w-fit">
+                    Draco v{readiness3D.model3dDracoVersion}
+                  </span>
+                )}
+                {onOpen3DViewer && (
+                  <button
+                    type="button"
+                    onClick={onOpen3DViewer}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  >
+                    <Box className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{published3DModel ? 'Open 3D Viewer' : 'Check 3D Readiness'}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

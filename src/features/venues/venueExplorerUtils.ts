@@ -4,6 +4,7 @@ import {
   type BackendAuthSnapshot,
 } from '@/features/navigation/navigationUtils';
 import {
+  matchBackendStadiumForMapVenue,
   resolveContextStadium,
 } from '@/features/navigation/navigationContext';
 import { isVerifiedProvenance } from '@/features/venues/venueApi';
@@ -494,5 +495,225 @@ export function summarizeStructureAvailability(params: {
     headline: 'Verified Indoor Venue Data Not Yet Published',
     detail:
       'No VERIFIED or PUBLISHED indoor venue structure has been released for this stadium yet. Existing physical gates and facilities are withheld until survey verification.',
+  };
+}
+
+export interface GlobalReferenceVenueSeed {
+  id: string;
+  name: string;
+  code: string;
+  city: string;
+  country: string;
+  location: string;
+  latitude: number | null;
+  longitude: number | null;
+  listedCapacity: number | null;
+  surfaceTag: string;
+}
+
+/**
+ * Static venue reference directory for showcase awareness. Entries here are explicitly
+ * marked unregistered (`isBackendRegistered = false`) unless matched to a real Spring Boot
+ * `StadiumDto`, and carry zero live operational/crowd/parking telemetry.
+ */
+export const GLOBAL_REFERENCE_VENUES: readonly GlobalReferenceVenueSeed[] = [
+  {
+    id: 'modi',
+    name: 'Narendra Modi Stadium',
+    code: 'NMS-AHM',
+    city: 'Ahmedabad',
+    country: 'India',
+    location: 'Ahmedabad, India',
+    latitude: 23.0917,
+    longitude: 72.5975,
+    listedCapacity: 132000,
+    surfaceTag: 'Cricket Colosseum',
+  },
+  {
+    id: 'wembley',
+    name: 'Wembley Stadium',
+    code: 'WMB-LON',
+    city: 'London',
+    country: 'United Kingdom',
+    location: 'London, UK',
+    latitude: 51.556,
+    longitude: -0.2795,
+    listedCapacity: 90000,
+    surfaceTag: 'Reference Arena',
+  },
+  {
+    id: 'mcg',
+    name: 'Melbourne Cricket Ground',
+    code: 'MCG-MEL',
+    city: 'Melbourne',
+    country: 'Australia',
+    location: 'Melbourne, Australia',
+    latitude: -37.82,
+    longitude: 144.9834,
+    listedCapacity: 100024,
+    surfaceTag: 'Cricket Ground',
+  },
+  {
+    id: 'metlife',
+    name: 'MetLife Stadium',
+    code: 'MLF-NYC',
+    city: 'East Rutherford',
+    country: 'United States',
+    location: 'New York, USA',
+    latitude: 40.8135,
+    longitude: -74.0745,
+    listedCapacity: 82500,
+    surfaceTag: 'Reference Arena',
+  },
+  {
+    id: 'national',
+    name: 'National Stadium',
+    code: 'NAT-TYO',
+    city: 'Tokyo',
+    country: 'Japan',
+    location: 'Tokyo, Japan',
+    latitude: 35.6778,
+    longitude: 139.7145,
+    listedCapacity: 68000,
+    surfaceTag: 'Reference Arena',
+  },
+];
+
+export interface UnifiedDiscoveryVenueItem {
+  id: string;
+  name: string;
+  code: string;
+  city: string;
+  state: string | null;
+  country: string;
+  locationLabel: string;
+  timezone: string | null;
+  capacity: number | null;
+  latitude: number | null;
+  longitude: number | null;
+  hasGeoCoordinates: boolean;
+  isBackendRegistered: boolean;
+  backendStadium: StadiumDto | null;
+  statusLabel: string;
+  surfaceTag: string;
+}
+
+export type DiscoveryFilterScope = 'all' | 'backend' | 'geo';
+
+export function buildUnifiedDiscoveryCatalog(
+  backendStadiums: readonly StadiumDto[],
+): UnifiedDiscoveryVenueItem[] {
+  const matchedBackendIds = new Set<string>();
+  const items: UnifiedDiscoveryVenueItem[] = [];
+
+  for (const backend of backendStadiums) {
+    const hasGeo =
+      typeof backend.latitude === 'number' &&
+      Number.isFinite(backend.latitude) &&
+      typeof backend.longitude === 'number' &&
+      Number.isFinite(backend.longitude);
+    matchedBackendIds.add(backend.id);
+    const locationParts = [backend.city, backend.state, backend.country].filter(
+      (part): part is string => Boolean(part && part.trim().length > 0),
+    );
+    items.push({
+      id: backend.id,
+      name: backend.name,
+      code: backend.code,
+      city: backend.city,
+      state: backend.state,
+      country: backend.country,
+      locationLabel: locationParts.join(', ') || 'Location details unavailable',
+      timezone: backend.timezone,
+      capacity: backend.totalCapacity > 0 ? backend.totalCapacity : null,
+      latitude: hasGeo ? backend.latitude : null,
+      longitude: hasGeo ? backend.longitude : null,
+      hasGeoCoordinates: hasGeo,
+      isBackendRegistered: true,
+      backendStadium: backend,
+      statusLabel: backend.status || 'REGISTERED',
+      surfaceTag: 'Backend Verified Catalog',
+    });
+  }
+
+  for (const seed of GLOBAL_REFERENCE_VENUES) {
+    const matchedBackend = matchBackendStadiumForMapVenue(
+      { id: seed.id, name: seed.name, location: seed.location, code: seed.code },
+      backendStadiums,
+    );
+    if (matchedBackend && matchedBackendIds.has(matchedBackend.id)) {
+      continue;
+    }
+    const hasGeo =
+      typeof seed.latitude === 'number' &&
+      Number.isFinite(seed.latitude) &&
+      typeof seed.longitude === 'number' &&
+      Number.isFinite(seed.longitude);
+
+    items.push({
+      id: seed.id,
+      name: seed.name,
+      code: seed.code,
+      city: seed.city,
+      state: null,
+      country: seed.country,
+      locationLabel: seed.location,
+      timezone: null,
+      capacity: seed.listedCapacity,
+      latitude: hasGeo ? seed.latitude : null,
+      longitude: hasGeo ? seed.longitude : null,
+      hasGeoCoordinates: hasGeo,
+      isBackendRegistered: false,
+      backendStadium: null,
+      statusLabel: 'REFERENCE_ONLY',
+      surfaceTag: seed.surfaceTag,
+    });
+  }
+
+  return items;
+}
+
+export function filterDiscoveryCatalog(
+  catalog: readonly UnifiedDiscoveryVenueItem[],
+  params: { search: string; scope: DiscoveryFilterScope },
+): UnifiedDiscoveryVenueItem[] {
+  const q = params.search.trim().toLowerCase();
+  return catalog.filter((item) => {
+    if (params.scope === 'backend' && !item.isBackendRegistered) {
+      return false;
+    }
+    if (params.scope === 'geo' && !item.hasGeoCoordinates) {
+      return false;
+    }
+    if (!q) {
+      return true;
+    }
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.code.toLowerCase().includes(q) ||
+      item.city.toLowerCase().includes(q) ||
+      item.country.toLowerCase().includes(q) ||
+      item.locationLabel.toLowerCase().includes(q)
+    );
+  });
+}
+
+export function projectWgs84ToEquirectangular(
+  longitude: number,
+  latitude: number,
+): { xPercent: number; yPercent: number } | null {
+  if (
+    !Number.isFinite(longitude) ||
+    !Number.isFinite(latitude) ||
+    longitude < -180 ||
+    longitude > 180 ||
+    latitude < -90 ||
+    latitude > 90
+  ) {
+    return null;
+  }
+  return {
+    xPercent: Number((((longitude + 180) / 360) * 100).toFixed(2)),
+    yPercent: Number((((90 - latitude) / 180) * 100).toFixed(2)),
   };
 }

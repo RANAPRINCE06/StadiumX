@@ -20,6 +20,7 @@ const LiveDashboard = lazy(() => import('@/screens/LiveDashboard'));
 const NavigationRoute = lazy(() => import('@/screens/NavigationRoute'));
 const DigitalCanteen = lazy(() => import('@/screens/DigitalCanteen'));
 const Support = lazy(() => import('@/screens/Support'));
+const Profile = lazy(() => import('@/screens/Profile'));
 
 const EventCatalog = lazy(() => import('@/features/events/EventCatalog'));
 const InteractiveSeatMap = lazy(() => import('@/features/booking/InteractiveSeatMap'));
@@ -159,6 +160,9 @@ export default function App() {
           {currentScreen === 'nav' && <NavigationRoute />}
           {currentScreen === 'canteen' && <DigitalCanteen user={user} />}
           {currentScreen === 'support' && <Support />}
+          {currentScreen === 'profile' && (
+            <Profile onLogout={handleLogout} setCurrentScreen={setCurrentScreen} />
+          )}
 
           {/* Modal for Stripe Checkout */}
           {checkoutSeats && selectedEvent && (

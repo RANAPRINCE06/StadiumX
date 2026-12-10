@@ -204,6 +204,7 @@ export const useAppStore = create<AppState>((set) => ({
         ? {
             stadiumId: context.stadiumId?.trim() || null,
             stadiumCode: context.stadiumCode?.trim() || null,
+            initialViewMode: context.initialViewMode,
             sourceScreen: context.sourceScreen ?? 'direct',
             requestedAt: Date.now(),
           }

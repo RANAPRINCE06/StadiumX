@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Accessibility, Box, Compass, DoorOpen, Layers, LayoutGrid, Utensils } from 'lucide-react';
+import { Accessibility, Box, Compass, DoorOpen, Layers, LayoutGrid, Search, Utensils, X } from 'lucide-react';
 import { DigitalTwinLoadingState } from '@/features/digital-twin/components/DigitalTwinLoadingState';
 import type {
   DigitalTwinOverlayVisibility,
@@ -60,6 +60,8 @@ export interface VenueStructurePanelProps {
   coordinateReferenceState: VenueCoordinateReferenceState | null;
   selectedFacilityType: FacilityType | string;
   onSelectFacilityType: (facilityType: string) => void;
+  activeTab?: VenueStructureTab;
+  onChangeActiveTab?: (tab: VenueStructureTab) => void;
   readiness3D?: Venue3DReadinessMetadata | null;
   published3DModel?: Venue3DModelManifestDto | null;
   isManifestLoading?: boolean;
@@ -85,6 +87,8 @@ export function VenueStructurePanel({
   coordinateReferenceState,
   selectedFacilityType,
   onSelectFacilityType,
+  activeTab: controlledActiveTab,
+  onChangeActiveTab,
   readiness3D = null,
   published3DModel = null,
   isManifestLoading = false,
@@ -98,8 +102,20 @@ export function VenueStructurePanel({
   isLoading,
   error,
 }: VenueStructurePanelProps) {
-  const [activeTab, setActiveTab] = useState<VenueStructureTab>('levels');
+  const [internalActiveTab, setInternalActiveTab] = useState<VenueStructureTab>('levels');
   const [internalViewMode, setInternalViewMode] = useState<DigitalTwinViewMode>('2d');
+  const [gateSearchTerm, setGateSearchTerm] = useState('');
+  const [selectedGateId, setSelectedGateId] = useState<string | null>(null);
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(null);
+
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const setActiveTab = (tab: VenueStructureTab) => {
+    if (onChangeActiveTab) {
+      onChangeActiveTab(tab);
+      return;
+    }
+    setInternalActiveTab(tab);
+  };
 
   const effectiveViewMode = viewMode ?? internalViewMode;
   const handleChangeViewMode = (mode: DigitalTwinViewMode) => {
@@ -115,6 +131,17 @@ export function VenueStructurePanel({
     gatesSummary?.items ?? [],
     selectedLevelId,
   );
+  const filteredVerifiedGates = gateSearchTerm.trim()
+    ? verifiedGates.filter(
+        (g) =>
+          g.name.toLowerCase().includes(gateSearchTerm.trim().toLowerCase()) ||
+          g.gateCode.toLowerCase().includes(gateSearchTerm.trim().toLowerCase()) ||
+          g.gateType.toLowerCase().includes(gateSearchTerm.trim().toLowerCase()),
+      )
+    : verifiedGates;
+  const selectedGate =
+    verifiedGates.find((g) => g.id === selectedGateId) ?? null;
+
   const verifiedSections = filterVenueItemsByLevel(
     sectionsSummary?.items ?? [],
     selectedLevelId,
@@ -123,6 +150,8 @@ export function VenueStructurePanel({
     facilitiesSummary?.items ?? [],
     selectedLevelId,
   );
+  const selectedFacility =
+    verifiedFacilities.find((f) => f.id === selectedFacilityId) ?? null;
 
   const tabs: ReadonlyArray<{
     id: VenueStructureTab;
@@ -140,7 +169,7 @@ export function VenueStructurePanel({
   return (
     <section
       aria-label="Venue structural explorer"
-      className="glass-panel rounded-2xl p-6 border border-white/10 space-y-5"
+      className="sx-surface rounded-2xl p-6 space-y-5"
     >
       {/* Level Filter Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -327,45 +356,117 @@ export function VenueStructurePanel({
 
           {activeTab === 'gates' && (
             <div className="space-y-3">
+              {verifiedGates.length > 0 && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="relative w-full sm:w-72">
+                    <Search
+                      className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <label htmlFor="venue-gate-search" className="sr-only">
+                      Filter verified gates
+                    </label>
+                    <input
+                      id="venue-gate-search"
+                      type="text"
+                      value={gateSearchTerm}
+                      onChange={(e) => setGateSearchTerm(e.target.value)}
+                      placeholder="Filter gates by code or name..."
+                      className="w-full rounded-xl bg-black/50 border border-white/15 pl-8 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    />
+                  </div>
+                  {selectedGate && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedGateId(null)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-300 hover:text-white w-fit"
+                    >
+                      <X className="w-3 h-3" aria-hidden="true" />
+                      Clear Gate Highlight
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {selectedGate && (
+                <div
+                  data-testid="venue-selected-gate-card"
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-4 space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-emerald-300">
+                      SELECTED GATE: {selectedGate.gateCode} — {selectedGate.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('spatial')}
+                      className="font-mono text-[10px] uppercase tracking-wider text-cyan-300 hover:underline"
+                    >
+                      Inspect in Spatial View
+                    </button>
+                  </div>
+                  <p className="font-mono text-[11px] text-zinc-300">
+                    {selectedGate.gateType} • {selectedGate.turnstileCount} turnstiles • Status: {selectedGate.status}
+                  </p>
+                </div>
+              )}
+
               {verifiedGates.length === 0 ? (
                 <VenueDataEmptyState
                   availability={gatesSummary?.availability ?? 'empty'}
                   entityLabel="Gates"
                 />
+              ) : filteredVerifiedGates.length === 0 ? (
+                <p className="font-mono text-xs text-zinc-400 py-2">
+                  No verified gates match &quot;{gateSearchTerm}&quot;.
+                </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {verifiedGates.map((gate) => (
-                    <article
-                      key={gate.id}
-                      className="rounded-xl border border-white/10 bg-black/40 p-4 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="font-mono text-xs font-bold text-cyan-300">
-                            {gate.gateCode}
-                          </span>
-                          <h3 className="font-semibold text-sm text-white">{gate.name}</h3>
-                        </div>
-                        <VenueProvenanceBadge status={gate.provenanceStatus} compact />
-                      </div>
-                      <div className="flex flex-wrap gap-2 text-[11px] text-zinc-300 font-mono">
-                        <span>{gate.gateType}</span>
-                        <span>• {gate.turnstileCount} turnstiles</span>
-                        <span>• {gate.status}</span>
-                        {gate.isAccessible && (
-                          <span className="inline-flex items-center gap-1 text-emerald-300">
-                            <Accessibility className="w-3 h-3" aria-hidden="true" />
-                            Step-free
-                          </span>
+                  {filteredVerifiedGates.map((gate) => {
+                    const isSelected = selectedGateId === gate.id;
+                    return (
+                      <button
+                        key={gate.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedGateId(isSelected ? null : gate.id)
+                        }
+                        aria-pressed={isSelected}
+                        className={cn(
+                          'text-left rounded-xl border p-4 space-y-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                          isSelected
+                            ? 'border-emerald-400/60 bg-emerald-500/10'
+                            : 'border-white/10 bg-black/40 hover:border-white/25',
                         )}
-                      </div>
-                      <p className="text-[11px] font-mono text-zinc-400">
-                        {gate.localX !== null && gate.localY !== null
-                          ? `Local: (${gate.localX.toFixed(1)}m, ${gate.localY.toFixed(1)}m)`
-                          : 'Local coordinates unavailable'}
-                      </p>
-                    </article>
-                  ))}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-mono text-xs font-bold text-cyan-300">
+                              {gate.gateCode}
+                            </span>
+                            <h3 className="font-semibold text-sm text-white">{gate.name}</h3>
+                          </div>
+                          <VenueProvenanceBadge status={gate.provenanceStatus} compact />
+                        </div>
+                        <div className="flex flex-wrap gap-2 text-[11px] text-zinc-300 font-mono">
+                          <span>{gate.gateType}</span>
+                          <span>• {gate.turnstileCount} turnstiles</span>
+                          <span>• {gate.status}</span>
+                          {gate.isAccessible && (
+                            <span className="inline-flex items-center gap-1 text-emerald-300">
+                              <Accessibility className="w-3 h-3" aria-hidden="true" />
+                              Step-free
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-mono text-zinc-400">
+                          {gate.localX !== null && gate.localY !== null
+                            ? `Local: (${gate.localX.toFixed(1)}m, ${gate.localY.toFixed(1)}m)`
+                            : 'Local coordinates unavailable'}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -437,6 +538,32 @@ export function VenueStructurePanel({
                 </div>
               </div>
 
+              {selectedFacility && (
+                <div
+                  data-testid="venue-selected-facility-card"
+                  className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 p-4 space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-bold text-emerald-300">
+                      SELECTED FACILITY: {selectedFacility.name} ({selectedFacility.facilityType})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFacilityId(null)}
+                      className="font-mono text-[10px] uppercase tracking-wider text-zinc-300 hover:text-white"
+                    >
+                      Clear Highlight
+                    </button>
+                  </div>
+                  <p className="font-mono text-[11px] text-zinc-300">
+                    Status: {selectedFacility.operatingStatus}
+                    {selectedFacility.accessibilityAttributes
+                      ? ` • ${selectedFacility.accessibilityAttributes}`
+                      : ''}
+                  </p>
+                </div>
+              )}
+
               {verifiedFacilities.length === 0 ? (
                 <VenueDataEmptyState
                   availability={facilitiesSummary?.availability ?? 'empty'}
@@ -444,30 +571,43 @@ export function VenueStructurePanel({
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {verifiedFacilities.map((facility) => (
-                    <article
-                      key={facility.id}
-                      className="rounded-xl border border-white/10 bg-black/40 p-4 space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="font-mono text-[11px] font-bold text-cyan-300">
-                            {facility.facilityType}
-                          </span>
-                          <h3 className="font-semibold text-sm text-white">{facility.name}</h3>
+                  {verifiedFacilities.map((facility) => {
+                    const isSelected = selectedFacilityId === facility.id;
+                    return (
+                      <button
+                        key={facility.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedFacilityId(isSelected ? null : facility.id)
+                        }
+                        aria-pressed={isSelected}
+                        className={cn(
+                          'text-left rounded-xl border p-4 space-y-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                          isSelected
+                            ? 'border-emerald-400/60 bg-emerald-500/10'
+                            : 'border-white/10 bg-black/40 hover:border-white/25',
+                        )}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-mono text-[11px] font-bold text-cyan-300">
+                              {facility.facilityType}
+                            </span>
+                            <h3 className="font-semibold text-sm text-white">{facility.name}</h3>
+                          </div>
+                          <VenueProvenanceBadge status={facility.provenanceStatus} compact />
                         </div>
-                        <VenueProvenanceBadge status={facility.provenanceStatus} compact />
-                      </div>
-                      <p className="text-[11px] font-mono text-zinc-300">
-                        Operating Status: {facility.operatingStatus}
-                      </p>
-                      <p className="text-[11px] font-mono text-zinc-400">
-                        {facility.localX !== null && facility.localY !== null
-                          ? `Local: (${facility.localX.toFixed(1)}m, ${facility.localY.toFixed(1)}m)`
-                          : 'Coordinates unavailable'}
-                      </p>
-                    </article>
-                  ))}
+                        <p className="text-[11px] font-mono text-zinc-300">
+                          Operating Status: {facility.operatingStatus}
+                        </p>
+                        <p className="text-[11px] font-mono text-zinc-400">
+                          {facility.localX !== null && facility.localY !== null
+                            ? `Local: (${facility.localX.toFixed(1)}m, ${facility.localY.toFixed(1)}m)`
+                            : 'Coordinates unavailable'}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
