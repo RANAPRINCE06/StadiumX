@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
 import {
   NavigationErrorAlert,
@@ -119,7 +120,8 @@ export default function GlobalMap() {
       <header className="sx-surface rounded-3xl p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StadiumXLogo variant="icon" size="sm" decorative />
               <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
                 <Globe2 className="w-3.5 h-3.5" aria-hidden="true" />
                 Stadium Discovery &amp; Spatial Directory

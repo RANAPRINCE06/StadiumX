@@ -1,0 +1,23 @@
+{
+  "name": "StadiumX — Smart Stadium Ecosystem & 3D Digital Twin",
+  "short_name": "StadiumX",
+  "description": "Cricket-first Smart Stadium Ecosystem featuring interactive 2D/3D Digital Twin visualization, venue discovery, matchday companion, and 3D model governance.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06090f",
+  "theme_color": "#080c14",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

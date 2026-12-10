@@ -9,6 +9,7 @@ import { ensureUserProfile } from '@/lib/db';
 import { StadiumEvent, Seat, Booking } from '@/shared/types';
 
 import Layout from '@/components/Layout';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import Login from '@/screens/Login';
 import Home from '@/screens/Home';
 
@@ -32,8 +33,9 @@ const EventScheduler = lazy(() => import('@/features/admin/EventScheduler'));
 function ScreenLoadingFallback() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center">
-      <div className="rounded-xl border border-white/10 bg-zinc-900/70 px-4 py-2.5 font-mono text-xs uppercase tracking-widest text-cyan-300">
-        Loading module...
+      <div className="sx-surface rounded-2xl border border-white/10 px-5 py-3.5 font-mono text-xs uppercase tracking-widest text-cyan-300 flex items-center gap-3">
+        <StadiumXLogo variant="icon" size="xs" decorative />
+        <span>Loading module...</span>
       </div>
     </div>
   );
@@ -115,9 +117,12 @@ export default function App() {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center text-cyan-400 font-mono">
-        <span className="w-8 h-8 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin mr-3"></span>
-        INITIALIZING ZENITH SYSTEM ENGINE...
+      <div className="min-h-screen bg-[#06090f] sx-floodlight-bg flex flex-col items-center justify-center gap-5 px-6 text-cyan-300 font-mono">
+        <StadiumXLogo variant="full" size="xl" showWordmark={false} />
+        <div className="flex items-center gap-3 text-xs tracking-widest uppercase">
+          <span className="w-5 h-5 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
+          <span>INITIALIZING STADIUMX PLATFORM...</span>
+        </div>
       </div>
     );
   }

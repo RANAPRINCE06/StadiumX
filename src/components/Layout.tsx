@@ -25,6 +25,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import GlobalAlert from './GlobalAlert';
+import { StadiumXLogo } from './StadiumXLogo';
 
 export type NavGroupId = 'discover' | 'matchday' | 'operations';
 
@@ -254,10 +255,11 @@ export default function Layout({ children, onLogout }: LayoutProps) {
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="text-xl font-headline font-black tracking-tighter text-white drop-shadow-[0_0_8px_rgba(0,210,255,0.45)] md:hidden flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-lg px-1"
+            aria-label="StadiumX Home"
+            className="md:hidden flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-lg px-1"
           >
-            <ShieldAlert className="w-5 h-5 text-cyan-400" aria-hidden="true" />
-            <span>STADIUMX</span>
+            <StadiumXLogo variant="compact" size="xs" decorative />
+            <span className="sr-only">STADIUMX</span>
           </button>
 
           <nav
@@ -354,6 +356,13 @@ export default function Layout({ children, onLogout }: LayoutProps) {
       {/* Mobile Navigation Drawer */}
       {isMobileMenuOpen && (
         <div className="md:hidden fixed inset-x-0 top-[64px] bottom-0 z-40 bg-[#070b12]/95 backdrop-blur-2xl border-t border-white/10 overflow-y-auto shadow-2xl">
+          <div className="px-6 py-4 border-b border-white/10 bg-[#080c14]/80 flex items-center justify-between">
+            <StadiumXLogo
+              variant="compact"
+              size="sm"
+              subtitle="SMART STADIUM ENGINE"
+            />
+          </div>
           <nav
             aria-label="Mobile navigation"
             className="flex flex-col py-3 font-headline text-xs font-semibold tracking-widest uppercase"
@@ -409,17 +418,21 @@ export default function Layout({ children, onLogout }: LayoutProps) {
 
       {/* Desktop Sidebar Navigation Shell */}
       <aside className="hidden md:flex fixed left-0 top-0 h-screen flex-col pt-4 pb-6 bg-[#080c14]/92 backdrop-blur-2xl w-64 border-r border-white/10 shadow-[10px_0_30px_rgba(0,0,0,0.45)] z-40">
-        <div className="px-6 py-4 border-b border-white/5">
+        <div className="px-5 py-4 border-b border-white/5">
           <button
             type="button"
             onClick={() => handleNavigate('home')}
-            className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-lg p-1 -ml-1"
+            aria-label="StadiumX Smart Stadium Engine Home"
+            className="w-full text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-xl p-1.5 flex flex-col items-start gap-1.5"
           >
-            <div className="text-cyan-400 font-headline font-black text-2xl tracking-tighter flex items-center gap-2 drop-shadow-[0_0_8px_rgba(0,210,255,0.45)]">
-              <ShieldAlert className="w-6 h-6 shrink-0" aria-hidden="true" />
-              <span className="text-white group-hover:text-cyan-300 transition-colors">STADIUMX</span>
-            </div>
-            <div className="text-[10px] text-zinc-500 font-mono font-bold tracking-[0.2em] uppercase ml-8 mt-0.5">
+            <StadiumXLogo
+              variant="full"
+              size="md"
+              showWordmark={false}
+              imageClassName="w-full max-w-[186px] h-auto transition-transform duration-300 group-hover:scale-[1.02]"
+            />
+            <span className="sr-only">STADIUMX</span>
+            <div className="text-[10px] text-zinc-400 font-mono font-bold tracking-[0.2em] uppercase pl-0.5">
               SMART STADIUM ENGINE
             </div>
           </button>
@@ -475,8 +488,16 @@ export default function Layout({ children, onLogout }: LayoutProps) {
       </aside>
 
       {/* Main Content Workspace */}
-      <main className="flex-1 ml-0 md:ml-64 h-full relative z-10 overflow-y-auto overflow-x-hidden pt-[68px]">
-        {children}
+      <main className="flex-1 ml-0 md:ml-64 h-full relative z-10 overflow-y-auto overflow-x-hidden pt-[68px] flex flex-col justify-between">
+        <div className="flex-1">{children}</div>
+        <footer className="border-t border-white/10 bg-[#06090f]/75 px-4 sm:px-8 py-4 mt-8">
+          <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+            <StadiumXLogo variant="compact" size="xs" subtitle="Smart Stadium Ecosystem" />
+            <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+              Provenance-Aware Venue &amp; 3D Digital Twin Platform
+            </span>
+          </div>
+        </footer>
       </main>
     </div>
   );

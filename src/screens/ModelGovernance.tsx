@@ -47,6 +47,8 @@ import {
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
 import { formatNavigationError } from '@/features/navigation/navigationUtils';
+import { OperationsSubNav } from '@/features/staff/OperationsSubNav';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import {
   useVenueCoordinateReference,
@@ -64,7 +66,9 @@ export default function ModelGovernance({
   const storeBackendRole = useAppStore((state) => state.backendRole);
   const storeBackendSyncStatus = useAppStore((state) => state.backendSyncStatus);
   const backendSyncError = useAppStore((state) => state.backendSyncError);
+  const venueExplorerContext = useAppStore((state) => state.venueExplorerContext);
   const setVenueExplorerContext = useAppStore((state) => state.setVenueExplorerContext);
+  const setNavigationContext = useAppStore((state) => state.setNavigationContext);
   const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
   const addToast = useAppStore((state) => state.addToast);
 
@@ -79,7 +83,9 @@ export default function ModelGovernance({
   const stadiumsQuery = useVenueStadiums();
   const stadiums = stadiumsQuery.data ?? [];
 
-  const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(null);
+  const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(
+    venueExplorerContext?.stadiumId ?? null,
+  );
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [filters, setFilters] = useState<RegistryFilters>(DEFAULT_REGISTRY_FILTERS);
   const [page, setPage] = useState(1);
@@ -175,6 +181,23 @@ export default function ModelGovernance({
     publishMutation.isPending ||
     rejectMutation.isPending ||
     withdrawMutation.isPending;
+
+  const handleSelectStadium = (stadiumId: string) => {
+    setSelectedStadiumId(stadiumId);
+    const match = stadiums.find((s) => s.id === stadiumId);
+    if (match) {
+      setVenueExplorerContext({
+        stadiumId: match.id,
+        stadiumCode: match.code,
+        sourceScreen: 'direct',
+      });
+      setNavigationContext({
+        stadiumId: match.id,
+        stadiumCode: match.code,
+        sourceScreen: 'venues',
+      });
+    }
+  };
 
   const handleOpenVenueExplorer = (stadium: StadiumDto) => {
     setVenueExplorerContext({
@@ -329,7 +352,7 @@ export default function ModelGovernance({
 
   if (backendSyncStatus === 'loading') {
     return (
-      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 space-y-4">
+      <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-4">
         <NavigationSkeletonBlock rows={4} />
       </div>
     );
@@ -337,8 +360,8 @@ export default function ModelGovernance({
 
   if (!isAuthorized) {
     return (
-      <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 space-y-6">
-        <div className="glass-panel rounded-2xl p-6 border border-red-500/30 space-y-4">
+      <div className="max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-16 space-y-6">
+        <div className="sx-surface rounded-3xl p-6 md:p-8 border border-rose-500/35 space-y-4">
           <div className="flex items-center gap-3 text-red-200">
             <ShieldAlert className="w-6 h-6 shrink-0" aria-hidden="true" />
             <div>
@@ -375,11 +398,14 @@ export default function ModelGovernance({
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-16 space-y-6">
+    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
+      <OperationsSubNav activeScreen="model-governance" selectedStadium={effectiveStadium} />
+
       {/* Header */}
-      <header className="glass-panel rounded-2xl p-6 border border-white/10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <header className="sx-surface rounded-3xl p-6 md:p-8 border border-white/10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <StadiumXLogo variant="icon" size="sm" decorative />
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
               <Box className="w-3.5 h-3.5" aria-hidden="true" />
               3D Model Governance
@@ -429,13 +455,13 @@ export default function ModelGovernance({
           <VenueStadiumSelector
             stadiums={stadiums}
             selectedStadiumId={effectiveStadium?.id ?? null}
-            onSelectStadium={setSelectedStadiumId}
+            onSelectStadium={handleSelectStadium}
             isLoading={stadiumsQuery.isLoading}
             error={stadiumsQuery.error}
           />
 
           {effectiveStadium && (
-            <div className="glass-panel rounded-2xl border border-white/10 p-5 space-y-3">
+            <div className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
                   Governance Status — {effectiveStadium.code}

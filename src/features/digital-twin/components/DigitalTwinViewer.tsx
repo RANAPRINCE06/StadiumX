@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Box, Compass, Layers, ShieldCheck } from 'lucide-react';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useAppStore } from '@/shared/store/useAppStore';
@@ -264,6 +265,7 @@ export default function DigitalTwinViewer({
       {/* Header strip showing coordinate & provenance status */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-black/40 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
+          <StadiumXLogo variant="icon" size="xs" decorative />
           <Box className="w-4 h-4 text-cyan-400" aria-hidden="true" />
           <span className="font-mono font-bold uppercase tracking-wider text-white">
             3D Digital Twin — {stadium.code}

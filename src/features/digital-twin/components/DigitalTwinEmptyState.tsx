@@ -1,4 +1,5 @@
 import { Box, Globe2, Layers, ShieldAlert } from 'lucide-react';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import type { StadiumDto } from '@/shared/types/venue';
@@ -27,8 +28,8 @@ export function DigitalTwinEmptyState({
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shrink-0">
-            <Box className="w-5 h-5" aria-hidden="true" />
+          <div className="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-400/30 flex items-center justify-center shrink-0">
+            <StadiumXLogo variant="icon" size="sm" decorative />
           </div>
           <div>
             <h3 className="font-headline font-bold text-base uppercase tracking-wider text-white">

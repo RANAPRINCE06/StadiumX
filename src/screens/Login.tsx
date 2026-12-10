@@ -1,5 +1,6 @@
 import { ArrowRight, EyeOff, Eye, BadgeInfo, Key, UserPlus, LogIn, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import {
   signInWithGoogle,
   loginWithEmail,
@@ -95,46 +96,66 @@ export default function Login({ onLogin }: LoginProps) {
       <div className="absolute inset-0 bg-surface z-0"></div>
 
       {/* Right Side: 3D Stadium Visual */}
-      <div className="absolute lg:relative inset-0 lg:inset-auto lg:w-3/5 lg:h-screen lg:flex lg:items-center lg:justify-center z-0 lg:z-10 overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center animate-slow-zoom" 
-          style={{ backgroundImage: "url('https://lh3.googleusercontent.com/aida-public/AB6AXuAm8fhO9xvmXkLm1UZeNuwGBtpuUMR94y2PMiPerEYsbCVscs0rWH8Q5Hp8BPAVrfclnnDCvGQnpkZCL6Z0JKeqXsmgNMsTjbOfkYuET4MuSev_zp6A2nnnYXPck_BzeBD9KVOtuhP7wYnCFNHrvgXhkfc6EQE9PHEAyfSafUofSPk48X-fJKZF1RwYVHth-gOKAB7ycOH0cXC-Rv_zlWfzaM9Ok_j8HhSx8umpK10W-4cHiaS7IN2vv-aIqQEJEHrd0NEM8IlaiCA')", opacity: 0.5 }}
-        ></div>
-        <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/80 to-transparent lg:hidden"></div>
-        <div className="absolute inset-0 bg-gradient-to-l from-surface/40 via-surface/10 to-surface lg:block hidden"></div>
-        
-        {/* Decorative elements */}
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/20 rounded-full blur-[100px] pointer-events-none animate-float"></div>
-        <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-primary-container/15 rounded-full blur-[120px] pointer-events-none animate-float-delayed"></div>
+      <div className="hidden lg:flex lg:w-3/5 lg:h-screen lg:flex-col lg:justify-between p-12 xl:p-16 relative z-10 overflow-hidden bg-[#06090f] sx-floodlight-bg border-r border-white/10">
+        <div className="pointer-events-none absolute inset-0 sx-grid-backdrop opacity-50" aria-hidden="true" />
+        <div className="pointer-events-none absolute top-1/4 left-1/4 w-96 h-96 bg-cyan-500/15 rounded-full blur-[110px]" aria-hidden="true" />
+        <div className="pointer-events-none absolute bottom-1/4 right-1/4 w-[420px] h-[420px] bg-sky-500/10 rounded-full blur-[120px]" aria-hidden="true" />
 
-        {/* Branding Overlay */}
-        <div className="relative z-10 hidden lg:flex flex-col items-start p-16 w-full h-full justify-between pointer-events-none">
-          <div>
-             <h1 className="text-primary font-black text-7xl tracking-tighter drop-shadow-[0_0_30px_rgba(165,231,255,0.6)] animate-pulse-glow">STADIUMX</h1>
-             <p className="text-on-surface font-semibold tracking-[0.3em] uppercase mt-4 text-sm drop-shadow-md">The Digital Colosseum</p>
-          </div>
-          <div className="bg-surface-container-low/40 backdrop-blur-[30px] border border-white/10 p-6 rounded-2xl max-w-md pointer-events-auto shadow-[0_15px_50px_rgba(0,0,0,0.5),inset_0_0_0_1px_rgba(255,255,255,0.05)]">
-             <p className="text-on-surface text-lg font-medium italic drop-shadow-sm">"Initializing Zenith Engine..."</p>
-             <div className="flex items-center gap-3 mt-4">
-                <span className="flex h-2 w-2 rounded-full bg-secondary shadow-[0_0_12px_rgba(255,249,239,1)] animate-pulse"></span>
-                <span className="text-on-surface text-sm font-bold tracking-widest uppercase">System Online</span>
-             </div>
+        <div className="relative z-10 flex items-center justify-between">
+          <StadiumXLogo
+            variant="compact"
+            size="md"
+            subtitle="SMART STADIUM ECOSYSTEM"
+          />
+          <span className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+            2D / 3D Digital Twin Platform
+          </span>
+        </div>
+
+        <div className="relative z-10 flex flex-col items-center justify-center my-auto py-6">
+          <StadiumXLogo
+            variant="full"
+            size="xl"
+            showWordmark={false}
+            imageClassName="w-full max-w-[540px] h-auto drop-shadow-[0_24px_60px_rgba(0,210,255,0.22)]"
+          />
+        </div>
+
+        <div className="relative z-10 sx-surface rounded-2xl p-6 max-w-lg border border-white/10">
+          <p className="text-on-surface text-base font-medium">
+            Unified Venue Discovery, Provenance-Gated 3D Digital Twin, Matchday Companion, and Staff Command Governance.
+          </p>
+          <div className="flex items-center gap-3 mt-3">
+            <span className="flex h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(0,210,255,0.9)] animate-pulse" />
+            <span className="text-cyan-300 text-xs font-mono font-bold tracking-widest uppercase">
+              Firebase + Spring Boot Identity Sync
+            </span>
           </div>
         </div>
       </div>
 
       {/* Left Side: Glassmorphic Login Form */}
-      <div className="relative w-full lg:w-2/5 flex flex-col justify-center items-center p-8 sm:p-12 z-20 min-h-screen lg:h-screen lg:bg-surface-container-lowest/80 lg:backdrop-blur-xl bg-transparent overflow-y-auto">
-        <div className="mb-6 text-center lg:hidden">
-          <h1 className="text-primary font-black text-5xl tracking-tighter drop-shadow-[0_0_20px_rgba(165,231,255,0.7)]">STADIUMX</h1>
-          <p className="text-on-surface font-semibold tracking-[0.2em] uppercase mt-2 text-xs drop-shadow-md">The Digital Colosseum</p>
+      <div className="relative w-full lg:w-2/5 flex flex-col justify-center items-center p-8 sm:p-12 z-20 min-h-screen lg:h-screen lg:bg-surface-container-lowest/90 lg:backdrop-blur-xl bg-[#070b12] overflow-y-auto">
+        <div className="mb-6 flex flex-col items-center text-center lg:hidden">
+          <StadiumXLogo
+            variant="full"
+            size="lg"
+            showWordmark={false}
+            imageClassName="w-56 h-auto mb-2"
+          />
+          <p className="text-zinc-400 font-mono font-bold tracking-[0.2em] uppercase text-[10px]">
+            Smart Stadium Ecosystem
+          </p>
         </div>
 
         <div className="w-full max-w-md bg-surface-container-lowest/70 lg:bg-surface-container-lowest/50 backdrop-blur-[40px] rounded-2xl p-6 sm:p-8 border border-white/10 shadow-[0_25px_60px_rgba(0,0,0,0.8),inset_0_0_0_1px_rgba(255,255,255,0.05)] relative overflow-hidden">
           <div className="mb-6 relative z-10">
-            <h2 className="text-on-surface text-2xl sm:text-3xl font-extrabold tracking-tight mb-1 drop-shadow-sm">
-              {authMode === 'login' ? 'Access Portal' : authMode === 'register' ? 'Create Account' : 'Reset Password'}
-            </h2>
+            <div className="flex items-center gap-3 mb-2">
+              <StadiumXLogo variant="icon" size="sm" decorative />
+              <h2 className="text-on-surface text-2xl sm:text-3xl font-extrabold tracking-tight drop-shadow-sm">
+                {authMode === 'login' ? 'Access Portal' : authMode === 'register' ? 'Create Account' : 'Reset Password'}
+              </h2>
+            </div>
             <p className="text-on-surface-variant text-xs sm:text-sm font-medium">
               {authMode === 'login'
                 ? 'Authenticate to access the stadium digital twin.'

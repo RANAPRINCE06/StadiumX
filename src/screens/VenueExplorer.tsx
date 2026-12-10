@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import {
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
@@ -139,6 +140,7 @@ export default function VenueExplorer() {
       <header className="sx-surface rounded-2xl p-6 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
+            <StadiumXLogo variant="icon" size="sm" decorative />
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
               <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
               Verified Spatial Catalog

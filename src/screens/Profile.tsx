@@ -12,6 +12,7 @@ import {
   UserCircle2,
 } from 'lucide-react';
 import { buildSessionDiagnosticsSummary } from '@/features/matchday/matchdayUtils';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { cn } from '@/shared/lib/utils';
 import { useAppStore } from '@/shared/store/useAppStore';
 
@@ -79,7 +80,8 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
               )}
             </div>
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <StadiumXLogo variant="icon" size="xs" decorative />
                 <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-cyan-300">
                   Identity &amp; Session Diagnostics
                 </span>

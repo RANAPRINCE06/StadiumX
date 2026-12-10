@@ -20,6 +20,7 @@ import {
   Users,
 } from 'lucide-react';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
 import { cn } from '@/shared/lib/utils';
@@ -303,10 +304,11 @@ export default function Home({ setCurrentScreen }: HomeProps) {
         <div className="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
           {/* Left Hero Column */}
           <div className="xl:col-span-7 space-y-6">
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <StadiumXLogo variant="icon" size="sm" decorative />
               <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                Cricket-First Digital Colosseum
+                Cricket-First Smart Stadium Ecosystem
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300">
                 {backendSyncStatus === 'authenticated' && backendRole
