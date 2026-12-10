@@ -35,7 +35,7 @@ public class ProductionFirebaseTokenVerifier implements FirebaseTokenVerifier {
     @Value("${stadiumx.firebase.service-account-path:}")
     private String serviceAccountPath;
 
-    @Value("${stadiumx.firebase.project-id:areana-493706}")
+    @Value("${stadiumx.firebase.project-id:gen-lang-client-0624442612}")
     private String projectId;
 
     @Value("${spring.profiles.active:local}")

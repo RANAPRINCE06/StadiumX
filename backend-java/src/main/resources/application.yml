@@ -56,7 +56,7 @@ server:
 stadiumx:
   firebase:
     service-account-path: ${FIREBASE_CREDENTIALS_PATH:}
-    project-id: ${FIREBASE_PROJECT_ID:areana-493706}
+    project-id: ${FIREBASE_PROJECT_ID:gen-lang-client-0624442612}
     mock-verifier-enabled: ${MOCK_FIREBASE_VERIFIER:false}
   security:
     cors:

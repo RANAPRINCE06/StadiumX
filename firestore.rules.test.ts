@@ -8,7 +8,7 @@ let isEmulatorActive = false;
 beforeAll(async () => {
   try {
     testEnv = await initializeTestEnvironment({
-      projectId: 'areana-493706',
+      projectId: 'gen-lang-client-0624442612',
       firestore: {
         rules: readFileSync(resolve(__dirname, 'firestore.rules'), 'utf8'),
         host: '127.0.0.1',

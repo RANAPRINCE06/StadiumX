@@ -18,7 +18,7 @@ import { getFirestore, Firestore } from 'firebase/firestore';
  * Validates and retrieves environment-based Firebase client configuration.
  * Hardcoded fallbacks and sensitive keys in source are strictly eliminated.
  */
-function getFirebaseConfig() {
+export function getFirebaseConfig() {
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
   const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
   const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
@@ -49,6 +49,11 @@ function getFirebaseConfig() {
   };
 }
 
+export function isFirebaseConfigured(): boolean {
+  const cfg = getFirebaseConfig();
+  return Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
+}
+
 const config = getFirebaseConfig();
 
 // Guarantee single-instance initialization (prevents duplicate app crash in HMR/testing)
@@ -63,7 +68,7 @@ export const db: Firestore = config.firestoreDatabaseId && config.firestoreDatab
   : getFirestore(app);
 
 // Configure Google Auth Provider
-const googleProvider = new GoogleAuthProvider();
+export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: 'select_account'
 });
@@ -84,6 +89,8 @@ export function getAuthErrorMessage(error: any): string {
       return 'Authentication request was canceled due to a subsequent popup request.';
     case 'auth/unauthorized-domain':
       return 'This domain is not authorized in Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in provider is not enabled in Firebase Console. Use Google Sign-In or enable the provider in Authentication -> Sign-in method.';
     case 'auth/network-request-failed':
       return 'Network connection failed. Please check your internet connection.';
     case 'auth/invalid-credential':
