@@ -166,15 +166,21 @@ export default function Login({ onLogin }: LoginProps) {
           </div>
           
           {error && (
-            <div className="mb-4 p-3.5 bg-red-500/10 border border-red-500/40 rounded-xl text-red-400 text-xs sm:text-sm font-medium relative z-10 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <div
+              role="alert"
+              className="mb-4 p-3.5 bg-red-500/10 border border-red-500/40 rounded-xl text-red-400 text-xs sm:text-sm font-medium relative z-10 flex items-start gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3.5 bg-emerald-500/10 border border-emerald-500/40 rounded-xl text-emerald-400 text-xs sm:text-sm font-medium relative z-10 flex items-start gap-2.5">
-              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+            <div
+              role="status"
+              className="mb-4 p-3.5 bg-emerald-500/10 border border-emerald-500/40 rounded-xl text-emerald-400 text-xs sm:text-sm font-medium relative z-10 flex items-start gap-2.5"
+            >
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               <span>{successMessage}</span>
             </div>
           )}
@@ -221,13 +227,19 @@ export default function Login({ onLogin }: LoginProps) {
           <form className="space-y-4 relative z-10" onSubmit={handleManualSubmit}>
             {authMode === 'register' && (
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold tracking-[0.12em] uppercase text-on-surface-variant">Display Name</label>
+                <label
+                  htmlFor="login-display-name"
+                  className="block text-xs font-bold tracking-[0.12em] uppercase text-on-surface-variant"
+                >
+                  Display Name
+                </label>
                 <div className="relative group">
                   <input 
+                    id="login-display-name"
                     type="text"
                     value={displayName}
                     onChange={e => setDisplayName(e.target.value)}
-                    placeholder="Virat Kohli"
+                    placeholder="Supporter Name"
                     className="w-full bg-surface-container-lowest/80 border border-white/10 text-on-surface rounded-xl py-2.5 px-4 text-sm font-medium transition-all focus:border-primary/60 focus:bg-surface-container-low focus:outline-none focus:ring-1 focus:ring-primary/60 shadow-inner" 
                   />
                 </div>
@@ -235,12 +247,18 @@ export default function Login({ onLogin }: LoginProps) {
             )}
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold tracking-[0.12em] uppercase text-on-surface-variant">Email Address</label>
+              <label
+                htmlFor="login-email"
+                className="block text-xs font-bold tracking-[0.12em] uppercase text-on-surface-variant"
+              >
+                Email Address
+              </label>
               <div className="relative group">
                 <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-outline group-focus-within:text-primary transition-colors">
-                  <BadgeInfo className="w-4 h-4" />
+                  <BadgeInfo className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <input 
+                  id="login-email"
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -254,7 +272,12 @@ export default function Login({ onLogin }: LoginProps) {
             {authMode !== 'forgot_password' && (
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <label className="block text-xs font-bold tracking-[0.12em] uppercase text-on-surface-variant">Password</label>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-xs font-bold tracking-[0.12em] uppercase text-on-surface-variant"
+                  >
+                    Password
+                  </label>
                   {authMode === 'login' && (
                     <button
                       type="button"
@@ -267,9 +290,10 @@ export default function Login({ onLogin }: LoginProps) {
                 </div>
                 <div className="relative group">
                   <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-outline group-focus-within:text-primary transition-colors">
-                    <Key className="w-4 h-4" />
+                    <Key className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <input 
+                    id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
@@ -278,8 +302,13 @@ export default function Login({ onLogin }: LoginProps) {
                     minLength={6}
                     className="w-full bg-surface-container-lowest/80 border border-white/10 text-on-surface rounded-xl py-2.5 pl-10 pr-10 text-sm font-medium transition-all focus:border-primary/60 focus:bg-surface-container-low focus:outline-none focus:ring-1 focus:ring-primary/60 shadow-inner" 
                   />
-                  <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-outline hover:text-on-surface transition-colors">
-                    {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword(p => !p)}
+                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-outline hover:text-on-surface transition-colors focus:outline-none focus-visible:text-cyan-300"
+                  >
+                    {showPassword ? <Eye className="w-4 h-4" aria-hidden="true" /> : <EyeOff className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>

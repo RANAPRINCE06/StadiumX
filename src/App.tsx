@@ -52,6 +52,8 @@ export default function App() {
     setBackendUser,
     setBackendSyncError,
     clearBackendUser,
+    clearNavigationContext,
+    clearVenueExplorerContext,
     addToast
   } = useAppStore();
 
@@ -96,6 +98,10 @@ export default function App() {
     authCoordinatorRef.current?.invalidate();
     await signOut();
     clearBackendUser();
+    clearNavigationContext();
+    clearVenueExplorerContext();
+    setSelectedEvent(null);
+    setCheckoutSeats(null);
     setUser(null);
     setCurrentScreen('login');
     addToast({ title: 'Logged Out', message: 'Session closed securely.', type: 'info' });
@@ -146,12 +152,32 @@ export default function App() {
           {currentScreen === 'home' && <Home setCurrentScreen={setCurrentScreen} />}
           {currentScreen === 'events' && <EventCatalog onSelectEvent={handleSelectEvent} />}
           
-          {currentScreen === 'booking' && selectedEvent && (
-            <InteractiveSeatMap
-              event={selectedEvent}
-              onProceedToCheckout={handleProceedToCheckout}
-            />
-          )}
+          {currentScreen === 'booking' &&
+            (selectedEvent ? (
+              <InteractiveSeatMap
+                event={selectedEvent}
+                onProceedToCheckout={handleProceedToCheckout}
+                onBack={() => setCurrentScreen('events')}
+              />
+            ) : (
+              <div className="max-w-2xl mx-auto px-4 py-14">
+                <div className="sx-surface rounded-3xl p-8 text-center space-y-4">
+                  <h1 className="font-headline font-black text-2xl uppercase tracking-tight text-white">
+                    No Match Selected
+                  </h1>
+                  <p className="text-xs text-zinc-400">
+                    Choose a match or venue fixture from the Events catalog before selecting seats.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentScreen('events')}
+                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-bold text-xs uppercase tracking-wider"
+                  >
+                    Browse Events
+                  </button>
+                </div>
+              </div>
+            ))}
 
           {currentScreen === 'scan' && <GateScanner />}
           {currentScreen === 'tickets' && <MyTickets />}

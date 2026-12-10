@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Compass, Layers, MapPin, ShieldCheck } from 'lucide-react';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
 import {
   useNavigationGraphEdges,
   useNavigationGraphNodes,
@@ -327,23 +328,28 @@ export default function NavigationRoute() {
   const selectedStadium = stadiums.find((s) => s.id === effectiveStadiumId) ?? null;
 
   return (
-    <div className="min-h-full w-full bg-background relative px-4 sm:px-6 lg:px-10 py-6 md:py-8">
+    <div className="min-h-full w-full relative px-4 sm:px-6 lg:px-10 py-6 md:py-8">
       <div className="max-w-[1600px] mx-auto space-y-6">
-        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-6">
+        <header className="sx-surface rounded-3xl p-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              {(contextSource === 'map' || contextSource === 'tickets') && (
+              {(contextSource === 'map' || contextSource === 'tickets' || contextSource === 'venues') && (
                 <button
                   type="button"
                   onClick={() => setCurrentScreen(contextSource)}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[10px] font-mono uppercase tracking-wider transition-colors"
                 >
-                  <ArrowLeft className="w-3 h-3 text-cyan-400" />
-                  {contextSource === 'map' ? 'Back to Global Map' : 'Back to My Tickets'}
+                  <ArrowLeft className="w-3 h-3 text-cyan-400" aria-hidden="true" />
+                  {contextSource === 'map'
+                    ? 'Back to Global Map'
+                    : contextSource === 'venues'
+                      ? 'Back to Venue Explorer'
+                      : 'Back to My Tickets'}
                 </button>
               )}
+              <StadiumXLogo variant="icon" size="xs" decorative />
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[10px] font-mono font-bold uppercase tracking-widest">
-                <Compass className="w-3.5 h-3.5" />
+                <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                 Indoor Wayfinding Engine
               </span>
               {selectedStadium && (
