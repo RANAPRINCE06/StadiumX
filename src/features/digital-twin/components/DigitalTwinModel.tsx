@@ -1,10 +1,19 @@
 import { useEffect } from 'react';
 import * as THREE from 'three';
+import {
+  applyLayerVisibilityToScene,
+  applySectorHighlightToScene,
+  isSelectableStandBlockName,
+  type DigitalTwinLayerVisibility,
+} from '../models/nmsEstimatedReference';
 
 export interface DigitalTwinModelProps {
   scene: THREE.Group;
   visible?: boolean;
   wireframe?: boolean;
+  layerVisibility?: DigitalTwinLayerVisibility;
+  selectedBlockName?: string | null;
+  onSelectBlock?: (meshName: string | null) => void;
 }
 
 const originalWireframeFlags = new WeakMap<THREE.Material, boolean>();
@@ -33,6 +42,9 @@ export function DigitalTwinModel({
   scene,
   visible = true,
   wireframe = false,
+  layerVisibility,
+  selectedBlockName = null,
+  onSelectBlock,
 }: DigitalTwinModelProps) {
   useEffect(() => {
     scene.visible = visible;
@@ -45,5 +57,35 @@ export function DigitalTwinModel({
     };
   }, [scene, wireframe]);
 
-  return <primitive object={scene} dispose={null} />;
+  useEffect(() => {
+    if (!layerVisibility) {
+      return;
+    }
+    applyLayerVisibilityToScene(scene, layerVisibility);
+  }, [scene, layerVisibility]);
+
+  useEffect(() => {
+    applySectorHighlightToScene(scene, selectedBlockName ?? null);
+    return () => {
+      applySectorHighlightToScene(scene, null);
+    };
+  }, [scene, selectedBlockName]);
+
+  return (
+    <primitive
+      object={scene}
+      dispose={null}
+      onClick={
+        onSelectBlock
+          ? (event: { object?: THREE.Object3D; stopPropagation: () => void }) => {
+              const name = event.object?.name ?? '';
+              if (isSelectableStandBlockName(name)) {
+                event.stopPropagation();
+                onSelectBlock(name);
+              }
+            }
+          : undefined
+      }
+    />
+  );
 }

@@ -1,4 +1,4 @@
-import { SpringApiError } from '@/shared/lib/api';
+import { getSpringApiBaseUrl, SpringApiError } from '@/shared/lib/api';
 import { isOperatorNavigationRole, isVerifiedProvenance } from '@/features/navigation/navigationApi';
 import type { BackendSyncStatus, BackendUserRole } from '@/shared/types';
 import type {
@@ -223,6 +223,13 @@ export function formatNavigationError(error: unknown): FormattedNavigationError 
   }
 
   if (error instanceof Error) {
+    if (/failed to fetch|networkerror|load failed|network request failed/i.test(error.message)) {
+      return {
+        title: 'Backend API Unreachable',
+        message: `${error.message} — Unable to connect to Spring Boot API (${getSpringApiBaseUrl()}). Live verified spatial data is unavailable until the backend server is reachable.`,
+        code: 'BACKEND_UNREACHABLE',
+      };
+    }
     return {
       title: 'Navigation Error',
       message: error.message,

@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
+  Box,
   Building2,
   Compass,
   FlaskConical,
@@ -8,10 +10,16 @@ import {
 } from 'lucide-react';
 import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
+import { DigitalTwinLoadingState } from '@/features/digital-twin/components/DigitalTwinLoadingState';
+import {
+  NMS_ESTIMATED_REFERENCE_MANIFEST,
+  createNmsEstimatedReferenceStadiumDescriptor,
+} from '@/features/digital-twin/models/nmsEstimatedReference';
 import {
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
 import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCard';
+import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
 import {
   DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY,
@@ -33,6 +41,10 @@ import {
 } from '@/features/venues/venueExplorerUtils';
 import { useAppStore } from '@/shared/store/useAppStore';
 import { cn } from '@/shared/lib/utils';
+
+const LazyDigitalTwinViewer = lazy(
+  () => import('@/features/digital-twin/components/DigitalTwinViewer'),
+);
 
 export default function VenueExplorer() {
   const backendRole = useAppStore((state) => state.backendRole);
@@ -56,6 +68,12 @@ export default function VenueExplorer() {
     useState<DigitalTwinOverlayVisibility>(DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY);
   const [contextWarning, setContextWarning] = useState<string | null>(null);
   const [contextSource, setContextSource] = useState<string | null>(null);
+  const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
+
+  const referenceNmsStadium = useMemo(
+    () => createNmsEstimatedReferenceStadiumDescriptor(),
+    [],
+  );
 
   const stadiumsQuery = useVenueStadiums();
   const stadiums = stadiumsQuery.data ?? [];
@@ -94,6 +112,7 @@ export default function VenueExplorer() {
     setSelectedStadiumId(stadiumId);
     setSelectedLevelId(null);
     setSelectedFacilityType('');
+    setIsStandaloneReferenceOpen(false);
     setContextWarning(null);
     setContextSource(null);
   };
@@ -226,6 +245,63 @@ export default function VenueExplorer() {
             error={stadiumsQuery.error}
           />
 
+          {/* Independent Reference-Only Entry (strictly separate from verified Spring Boot catalog) */}
+          <section
+            aria-label="Approximate Visual Reference 3D Model"
+            data-testid="nms-standalone-reference-card"
+            className="sx-surface rounded-2xl p-5 border border-amber-400/35 bg-amber-950/15 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                    APPROXIMATE VISUAL REFERENCE MODEL — ESTIMATED
+                  </span>
+                </div>
+                <h2 className="font-headline font-bold text-base text-white">
+                  {NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumName}
+                </h2>
+                <p className="font-mono text-xs text-zinc-300">
+                  {NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumCode} • Ahmedabad, India
+                </p>
+              </div>
+              <VenueProvenanceBadge status="ESTIMATED" compact />
+            </div>
+
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              Independent visual preview reconstructed from public architectural &amp; photographic references. Kept separate from the{' '}
+              <span className="font-mono text-zinc-200">VERIFIED / PUBLISHED</span>{' '}
+              spatial catalog; does not provide surveyed seats, gates, facilities, or indoor routing coordinates.
+            </p>
+
+            {isStandaloneReferenceOpen ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2">
+                <span className="font-mono text-[11px] text-amber-200">
+                  Reference 3D Preview Open
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsStandaloneReferenceOpen(false)}
+                  className="rounded-lg border border-white/15 bg-black/50 hover:bg-white/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-zinc-200"
+                >
+                  Close Preview
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsStandaloneReferenceOpen(true);
+                  setContextWarning(null);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-amber-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              >
+                <Box className="w-4 h-4 text-amber-300" aria-hidden="true" />
+                Launch Reference 3D Model (ESTIMATED)
+              </button>
+            )}
+          </section>
+
           {activeStadium && (
             <div
               className={cn(
@@ -262,12 +338,45 @@ export default function VenueExplorer() {
         </div>
 
         <div className="lg:col-span-8 space-y-6">
-          {!activeStadium ? (
+          {isStandaloneReferenceOpen ? (
+            <div className="sx-surface rounded-2xl p-5 border border-amber-400/35 space-y-4">
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-950/25 px-3.5 py-2.5 text-xs text-amber-100">
+                <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Viewing standalone{' '}
+                  <strong className="font-mono">ESTIMATED</strong>{' '}
+                  approximate visual reference ({NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumCode}). Backend registered catalog remains completely independent.
+                </span>
+              </div>
+
+              <Suspense
+                fallback={
+                  <DigitalTwinLoadingState
+                    label={`Loading ${NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumName} Reference 3D Model...`}
+                  />
+                }
+              >
+                <LazyDigitalTwinViewer
+                  stadium={referenceNmsStadium}
+                  levels={[]}
+                  selectedLevelId={null}
+                  gates={[]}
+                  facilities={[]}
+                  sections={[]}
+                  readiness3D={null}
+                  coordinateReferenceState={null}
+                  initialReferencePreviewActive={true}
+                  onExitReferencePreview={() => setIsStandaloneReferenceOpen(false)}
+                  onSwitchTo2D={() => setIsStandaloneReferenceOpen(false)}
+                />
+              </Suspense>
+            </div>
+          ) : !activeStadium ? (
             <div className="glass-panel rounded-2xl p-6 border border-white/10">
               <NavigationStatusBanner
                 tone="info"
                 title="Select a Stadium to Begin"
-                message="Choose a registered stadium from the catalog to inspect verified levels, gates, seating sections, facilities, and spatial coordinate metadata."
+                message="Choose a registered stadium from the catalog to inspect verified levels, gates, seating sections, facilities, and spatial coordinate metadata. If the verified catalog is unavailable, launch the standalone Narendra Modi Stadium (NMS-AHM) Reference 3D Model (ESTIMATED) from the Reference panel."
               />
             </div>
           ) : (

@@ -1,6 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Box, Compass, Layers, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Box, Compass, Eye, Layers, ShieldCheck, X } from 'lucide-react';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
+import {
+  DEFAULT_DIGITAL_TWIN_LAYER_VISIBILITY,
+  NMS_ESTIMATED_REFERENCE_MANIFEST,
+  NMS_ESTIMATED_SECTORS,
+  findEstimatedSectorByMeshName,
+  type DigitalTwinLayerVisibility,
+} from '../models/nmsEstimatedReference';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useAppStore } from '@/shared/store/useAppStore';
@@ -70,6 +77,8 @@ export interface DigitalTwinViewerProps {
   onRetryManifest?: () => void;
   explicitAsset?: DigitalTwinAssetDescriptor | null;
   allowOperatorPreview?: boolean;
+  initialReferencePreviewActive?: boolean;
+  onExitReferencePreview?: () => void;
   onSwitchTo2D?: () => void;
   webglSupportedOverride?: boolean;
 }
@@ -92,6 +101,8 @@ export default function DigitalTwinViewer({
   onRetryManifest,
   explicitAsset = null,
   allowOperatorPreview = false,
+  initialReferencePreviewActive = false,
+  onExitReferencePreview,
   onSwitchTo2D,
   webglSupportedOverride,
 }: DigitalTwinViewerProps) {
@@ -102,11 +113,22 @@ export default function DigitalTwinViewer({
     useState<DigitalTwinOverlayVisibility>(DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY);
   const [selectedOverlayId, setSelectedOverlayId] = useState<string | null>(null);
   const [selectedSection, setSelectedSection] = useState<SeatingSectionDto | null>(null);
+  const [isReferencePreviewActive, setIsReferencePreviewActive] = useState(
+    initialReferencePreviewActive,
+  );
+  const [layerVisibility, setLayerVisibility] = useState<DigitalTwinLayerVisibility>(
+    DEFAULT_DIGITAL_TWIN_LAYER_VISIBILITY,
+  );
+  const [selectedBlockName, setSelectedBlockName] = useState<string | null>(null);
+  const [referenceTierTab, setReferenceTierTab] = useState<'LOWER' | 'UPPER'>('LOWER');
 
   useEffect(() => {
     setSelectedOverlayId(null);
     setSelectedSection(null);
-  }, [stadium.id]);
+    setIsReferencePreviewActive(initialReferencePreviewActive);
+    setSelectedBlockName(null);
+    setLayerVisibility(DEFAULT_DIGITAL_TWIN_LAYER_VISIBILITY);
+  }, [stadium.id, initialReferencePreviewActive]);
 
   const effectiveOverlayVisibility = overlayVisibility ?? internalOverlayVisibility;
   const handleToggleOverlayCategory = (category: DigitalTwinOverlayCategory) => {
@@ -210,6 +232,9 @@ export default function DigitalTwinViewer({
   );
 
   const resolvedCanvasAssetUrl = useMemo(() => {
+    if (isReferencePreviewActive && !validation.canRenderCanvas) {
+      return NMS_ESTIMATED_REFERENCE_MANIFEST.assetUrl;
+    }
     if (!validation.assetUrl) {
       return null;
     }
@@ -220,7 +245,23 @@ export default function DigitalTwinViewer({
         isOperatorPreview: validation.status === 'unverified_operator_preview',
       }) ?? validation.assetUrl
     );
-  }, [validation.assetUrl, validation.status, stadium.id, backendManifest?.id]);
+  }, [
+    isReferencePreviewActive,
+    validation.canRenderCanvas,
+    validation.assetUrl,
+    validation.status,
+    stadium.id,
+    backendManifest?.id,
+  ]);
+
+  const showInteractiveReferenceCanvas =
+    isReferencePreviewActive && !validation.canRenderCanvas && webglSupported;
+  const canRenderSceneCanvas =
+    (validation.canRenderCanvas && Boolean(resolvedCanvasAssetUrl)) ||
+    showInteractiveReferenceCanvas;
+  const selectedSectorInfo = findEstimatedSectorByMeshName(selectedBlockName);
+  const isEstimatedNms =
+    stadium.code?.toUpperCase() === NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumCode;
 
   const activeLevel = selectedLevelId
     ? levels.find((l) => l.id === selectedLevelId) ?? null
@@ -279,7 +320,14 @@ export default function DigitalTwinViewer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <VenueProvenanceBadge status={validation.provenanceStatus} compact />
+          <VenueProvenanceBadge
+            status={
+              showInteractiveReferenceCanvas
+                ? NMS_ESTIMATED_REFERENCE_MANIFEST.provenanceStatus
+                : validation.provenanceStatus
+            }
+            compact
+          />
           <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
             Three.js Y-Up Frame
           </span>
@@ -296,12 +344,15 @@ export default function DigitalTwinViewer({
       )}
 
       {/* Main Content: Provenance-gated before touching WebGL or Three.js chunk */}
-      {!validation.canRenderCanvas || !validation.assetUrl ? (
+      {!canRenderSceneCanvas || !resolvedCanvasAssetUrl ? (
         <DigitalTwinEmptyState
           stadium={stadium}
           validation={validation}
           spatialFrame={spatialFrame}
           webglSupported={webglSupported}
+          onEnableReferencePreview={
+            isEstimatedNms ? () => setIsReferencePreviewActive(true) : undefined
+          }
         />
       ) : !webglSupported ? (
         <DigitalTwinErrorState
@@ -314,6 +365,37 @@ export default function DigitalTwinViewer({
         />
       ) : (
         <div className="space-y-3">
+          {showInteractiveReferenceCanvas && (
+            <div
+              data-testid="nms-reference-active-banner"
+              className="rounded-2xl border border-amber-400/45 bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                    APPROXIMATE VISUAL REFERENCE MODEL (ESTIMATED)
+                  </span>
+                  <VenueProvenanceBadge status="ESTIMATED" compact />
+                </div>
+                <p className="text-xs text-amber-100/90 leading-relaxed">
+                  Reconstructed from public architectural &amp; photographic references. Not surveyed CAD/BIM geometry; never valid for exact seat inventory or indoor turn-by-turn navigation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReferencePreviewActive(false);
+                  setSelectedBlockName(null);
+                  onExitReferencePreview?.();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200 shrink-0 self-start sm:self-center"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                Exit Reference Preview
+              </button>
+            </div>
+          )}
+
           {!spatialFrame.crsVerified && (
             <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-200">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -349,6 +431,51 @@ export default function DigitalTwinViewer({
             </div>
           )}
 
+          {/* Interactive Structural Layer Controls */}
+          <div
+            role="group"
+            aria-label="3D Stadium Structural Layer Visibility"
+            className="rounded-xl border border-white/10 bg-black/45 p-3 flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+              Structural Layers:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { key: 'lowerTier', label: 'Lower Tier' },
+                  { key: 'upperTier', label: 'Upper Tier' },
+                  { key: 'groundAndPitch', label: 'Ground & Pitch' },
+                  { key: 'roofCanopy', label: 'Roof Canopy' },
+                  { key: 'facadeAndPodium', label: 'Facade & Podium' },
+                ] as const
+              ).map((layer) => {
+                const active = layerVisibility[layer.key];
+                return (
+                  <button
+                    key={layer.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setLayerVisibility((prev) => ({
+                        ...prev,
+                        [layer.key]: !prev[layer.key],
+                      }))
+                    }
+                    className={
+                      active
+                        ? 'inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/15 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-cyan-200'
+                        : 'inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-white'
+                    }
+                  >
+                    <Eye className="w-3 h-3" aria-hidden="true" />
+                    {layer.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <Suspense
             fallback={
               <DigitalTwinLoadingState
@@ -357,10 +484,14 @@ export default function DigitalTwinViewer({
             }
           >
             <LazyDigitalTwinCanvas
-              assetUrl={resolvedCanvasAssetUrl ?? validation.assetUrl}
+              assetUrl={resolvedCanvasAssetUrl}
               stadiumName={stadium.name}
               stadiumCode={stadium.code}
-              expectedChecksumSha256={validation.checksumSha256 ?? null}
+              expectedChecksumSha256={
+                showInteractiveReferenceCanvas
+                  ? NMS_ESTIMATED_REFERENCE_MANIFEST.checksumSha256
+                  : validation.checksumSha256 ?? null
+              }
               requiresAuth={validation.status === 'unverified_operator_preview'}
               overlayMarkers={visibleMarkers}
               selectedOverlayId={selectedOverlayId}
@@ -368,9 +499,93 @@ export default function DigitalTwinViewer({
                 setSelectedSection(null);
                 setSelectedOverlayId(id);
               }}
+              layerVisibility={layerVisibility}
+              selectedBlockName={selectedBlockName}
+              onSelectBlock={(meshName) => setSelectedBlockName(meshName)}
               onSwitchTo2D={onSwitchTo2D}
             />
           </Suspense>
+
+          {/* Approximate Sector Highlighting Panel (strictly for ESTIMATED visual reference inspection) */}
+          {showInteractiveReferenceCanvas && (
+            <div
+              data-testid="nms-estimated-sector-panel"
+              className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+                    Approximate Bowl Sector Highlighting (ESTIMATED)
+                  </h4>
+                  <p className="text-[11px] text-zinc-400">
+                    Click a stand wedge in 3D or select a sector chip below to highlight approximate bowl zones.
+                  </p>
+                </div>
+                <div className="flex rounded-xl border border-white/15 bg-black/60 p-0.5 font-mono text-[10px]">
+                  {(['LOWER', 'UPPER'] as const).map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      aria-pressed={referenceTierTab === tier}
+                      onClick={() => setReferenceTierTab(tier)}
+                      className={
+                        referenceTierTab === tier
+                          ? 'px-2.5 py-1 rounded-lg bg-cyan-400 text-black font-bold uppercase'
+                          : 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white uppercase'
+                      }
+                    >
+                      {tier} TIER
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {NMS_ESTIMATED_SECTORS.map((sec) => {
+                  const targetMesh =
+                    referenceTierTab === 'LOWER' ? sec.lowerMeshName : sec.upperMeshName;
+                  const active = selectedBlockName === targetMesh;
+                  return (
+                    <button
+                      key={targetMesh}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        setSelectedBlockName(active ? null : targetMesh)
+                      }
+                      className={
+                        active
+                          ? 'rounded-lg border border-cyan-300 bg-cyan-400/20 px-2.5 py-1 font-mono text-[11px] font-bold text-cyan-200'
+                          : 'rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[11px] text-zinc-300 hover:border-cyan-400/35'
+                      }
+                    >
+                      {sec.code} ({referenceTierTab === 'LOWER' ? 'L' : 'U'})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedSectorInfo && (
+                <div className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-mono font-bold text-cyan-200 block">
+                      {selectedSectorInfo.sector.label} • {selectedSectorInfo.tier} TIER
+                    </span>
+                    <span className="text-zinc-300 text-[11px]">
+                      {selectedSectorInfo.sector.estimatedStandNote} (Individual seats unmapped)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBlockName(null)}
+                    className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1 font-mono text-[10px] uppercase text-zinc-200 hover:bg-white/10"
+                  >
+                    Clear Highlight
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
             <span className="flex items-center gap-1.5">
@@ -409,7 +624,7 @@ export default function DigitalTwinViewer({
           setSelectedOverlayId(null);
           setSelectedSection(sec);
         }}
-        showModelControls={Boolean(validation.canRenderCanvas && resolvedCanvasAssetUrl)}
+        showModelControls={Boolean(canRenderSceneCanvas)}
       />
 
       <DigitalTwinSpatialInspector

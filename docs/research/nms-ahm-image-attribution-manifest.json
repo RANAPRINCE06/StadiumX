@@ -1,0 +1,119 @@
+{
+  "stadiumCode": "NMS-AHM",
+  "stadiumName": "Narendra Modi Stadium",
+  "location": "Motera, Ahmedabad, Gujarat, India",
+  "classification": "ESTIMATED",
+  "usageNotice": "References below were inspected solely as visual and architectural knowledge sources. No copyrighted third-party images are redistributed in StadiumX runtime assets.",
+  "generatedAt": "2026-12-11T00:00:00Z",
+  "sources": [
+    {
+      "id": "SRC-WMC-01",
+      "title": "Aerial view of Narendra Modi Stadium.jpg",
+      "provider": "Wikimedia Commons",
+      "url": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Narendra_Modi_Stadium.jpg",
+      "creator": "Brihaspati",
+      "license": "CC BY-SA 4.0",
+      "attributionRequirement": "Credit author 'Brihaspati' under CC BY-SA 4.0 if reused",
+      "usedAs": "visual_reference_only",
+      "perspective": "High oblique aerial overview",
+      "visibleFeatures": [
+        "Oval outer stadium silhouette",
+        "Continuous PTFE circular-oval roof canopy",
+        "North elevated pedestrian entry ramp and plaza",
+        "Oval playing surface with N-S pitch table",
+        "Absence of corner high-mast floodlight towers"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "id": "SRC-WMC-02",
+      "title": "Narendra Modi Stadium view from the gallery.jpg",
+      "provider": "Wikimedia Commons",
+      "url": "https://commons.wikimedia.org/wiki/File:Narendra_Modi_Stadium_view_from_the_gallery.jpg",
+      "creator": "A Cricket Premi",
+      "license": "CC BY-SA 4.0",
+      "attributionRequirement": "Credit author 'A Cricket Premi' under CC BY-SA 4.0 if reused",
+      "usedAs": "visual_reference_only",
+      "perspective": "Interior stand spectator gallery view",
+      "visibleFeatures": [
+        "Steeper upper-tier concrete bowl rake vs lower-tier rake",
+        "Radial vomitory stairs and sector dividers",
+        "Glazed multi-level West Pavilion opposite stands",
+        "PTFE canopy underside steel ribs and LED edge ring"
+      ],
+      "confidence": "MEDIUM_HIGH"
+    },
+    {
+      "id": "SRC-WMC-03",
+      "title": "Narendra modi stadium 2023 Final between India and Australia.jpg",
+      "provider": "Wikimedia Commons",
+      "url": "https://commons.wikimedia.org/wiki/File:Narendra_modi_stadium_2023_Final_between_India_and_Australia.jpg",
+      "creator": "Wikimedia Commons Contributor",
+      "license": "CC BY-SA 4.0",
+      "attributionRequirement": "Attribution under CC BY-SA 4.0 if reused",
+      "usedAs": "visual_reference_only",
+      "perspective": "Wide interior matchday illumination view",
+      "visibleFeatures": [
+        "Continuous mid-level LED fascia ribbon",
+        "Roof inner-lip integrated LED lighting halo",
+        "360-degree dual-tier continuous seating distribution"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "id": "SRC-WMC-04",
+      "title": "Narendra Modi Stadium Ahmedabad.jpg",
+      "provider": "Wikimedia Commons / Wikipedia",
+      "url": "https://commons.wikimedia.org/wiki/Category:Narendra_Modi_Stadium",
+      "creator": "Wikimedia Commons Contributors",
+      "license": "CC BY-SA 4.0",
+      "attributionRequirement": "Credit respective Wikimedia uploader under CC BY-SA 4.0",
+      "usedAs": "visual_reference_only",
+      "perspective": "Elevated interior bowl panorama",
+      "visibleFeatures": [
+        "Orange, blue, and yellow block seat color bands",
+        "42-bay radial superstructure alignment",
+        "Corporate box band separating lower and upper bowls"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "id": "SRC-ARCH-POPULOUS",
+      "title": "Populous Project Reference — Narendra Modi Stadium (Motera)",
+      "provider": "Populous Architects",
+      "url": "https://populous.com",
+      "creator": "Populous (Lead Architect)",
+      "license": "Editorial Architectural Specification Reference",
+      "attributionRequirement": "Architectural design credit: Populous / L&T",
+      "usedAs": "architectural_facts_reference",
+      "perspective": "Architect project brief & spatial program",
+      "visibleFeatures": [
+        "132,000 total seating capacity on 63-acre site",
+        "Two equal main seating tiers + 76 executive corporate boxes + 55-room GCA Clubhouse",
+        "Elevated 9-12m pedestrian podium separating pedestrian and vehicular circulation",
+        "12m North pedestrian arrival ramp",
+        "42 structural precast Y-column bays (~30m tall)"
+      ],
+      "confidence": "HIGH"
+    },
+    {
+      "id": "SRC-ENG-WPM",
+      "title": "Walter P Moore Roof & Seismic Engineering Reference — Motera Stadium",
+      "provider": "Walter P Moore",
+      "url": "https://walterpmoore.com",
+      "creator": "Walter P Moore (Structural Engineer)",
+      "license": "Editorial Structural Engineering Reference",
+      "attributionRequirement": "Structural roof design credit: Walter P Moore",
+      "usedAs": "engineering_facts_reference",
+      "perspective": "Structural roof geometry & seismic design narrative",
+      "visibleFeatures": [
+        "Circular-oval translucent PTFE fiberglass tensile canopy (~30m inward cantilever)",
+        "Outer perimeter truss (~10.5m depth, ~1,000m perimeter circumference)",
+        "Seismic Zone III decoupling between lightweight roof and concrete bowl",
+        "External diagonal steel V/Y pipe perimeter columns",
+        "160m x 140m playing field oval with central N-S pitch table"
+      ],
+      "confidence": "HIGH"
+    }
+  ]
+}

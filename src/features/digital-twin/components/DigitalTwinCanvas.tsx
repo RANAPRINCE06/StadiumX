@@ -26,6 +26,7 @@ import { DigitalTwinLoadingState } from './DigitalTwinLoadingState';
 import { DigitalTwinModel } from './DigitalTwinModel';
 import { DigitalTwinOverlayMarkers } from './DigitalTwinOverlayMarkers';
 import { DigitalTwinToolbar } from './DigitalTwinToolbar';
+import type { DigitalTwinLayerVisibility } from '../models/nmsEstimatedReference';
 
 interface CanvasErrorBoundaryProps {
   onReset?: () => void;
@@ -120,6 +121,9 @@ export interface DigitalTwinCanvasProps {
   overlayMarkers?: readonly DigitalTwinSpatialOverlayItem[];
   selectedOverlayId?: string | null;
   onSelectOverlay?: (overlayId: string) => void;
+  layerVisibility?: DigitalTwinLayerVisibility;
+  selectedBlockName?: string | null;
+  onSelectBlock?: (meshName: string | null) => void;
   onSwitchTo2D?: () => void;
 }
 
@@ -132,6 +136,9 @@ export default function DigitalTwinCanvas({
   overlayMarkers = [],
   selectedOverlayId = null,
   onSelectOverlay,
+  layerVisibility,
+  selectedBlockName = null,
+  onSelectBlock,
   onSwitchTo2D,
 }: DigitalTwinCanvasProps) {
   const [reloadToken, setReloadToken] = useState(0);
@@ -434,6 +441,9 @@ export default function DigitalTwinCanvas({
                 scene={scene}
                 visible={showModel}
                 wireframe={wireframe}
+                layerVisibility={layerVisibility}
+                selectedBlockName={selectedBlockName}
+                onSelectBlock={onSelectBlock}
               />
             )}
 

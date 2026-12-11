@@ -1,8 +1,9 @@
-import { Box, Globe2, Layers, ShieldAlert } from 'lucide-react';
+import { Box, Eye, Globe2, Layers, ShieldAlert } from 'lucide-react';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import type { StadiumDto } from '@/shared/types/venue';
+import { NMS_ESTIMATED_REFERENCE_MANIFEST } from '../models/nmsEstimatedReference';
 import type {
   DigitalTwinAssetValidationResult,
   DigitalTwinSpatialFrameSummary,
@@ -13,6 +14,7 @@ export interface DigitalTwinEmptyStateProps {
   validation: DigitalTwinAssetValidationResult;
   spatialFrame: DigitalTwinSpatialFrameSummary;
   webglSupported: boolean;
+  onEnableReferencePreview?: () => void;
 }
 
 export function DigitalTwinEmptyState({
@@ -20,7 +22,11 @@ export function DigitalTwinEmptyState({
   validation,
   spatialFrame,
   webglSupported,
+  onEnableReferencePreview,
 }: DigitalTwinEmptyStateProps) {
+  const supportsEstimatedReference =
+    stadium.code?.toUpperCase() === NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumCode &&
+    Boolean(onEnableReferencePreview);
   return (
     <div
       data-testid="digital-twin-empty-state"
@@ -100,6 +106,41 @@ export function DigitalTwinEmptyState({
           )}
         </div>
       </div>
+
+      {supportsEstimatedReference && (
+        <div
+          data-testid="nms-reference-preview-card"
+          className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4 space-y-3"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Box className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-amber-200">
+                Approximate Visual Reference Available (ESTIMATED)
+              </span>
+            </div>
+            <VenueProvenanceBadge status="ESTIMATED" compact />
+          </div>
+          <p className="text-xs text-amber-100/90 leading-relaxed">
+            An approximate 3D model reconstructed from Populous, Walter P Moore, and Wikimedia Commons visual references (<code className="font-mono">v{NMS_ESTIMATED_REFERENCE_MANIFEST.modelVersion}</code>, {(NMS_ESTIMATED_REFERENCE_MANIFEST.fileSizeBytes / 1024).toFixed(0)} KB GLB) is available strictly as an <strong>ESTIMATED reference visualization</strong>—not a surveyed operational digital twin.
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-[10px] text-zinc-300">
+              SHA-256: {NMS_ESTIMATED_REFERENCE_MANIFEST.checksumSha256.slice(0, 12)}… •{' '}
+              {NMS_ESTIMATED_REFERENCE_MANIFEST.triangleCount.toLocaleString()} tris
+            </span>
+            <button
+              type="button"
+              disabled={!webglSupported}
+              onClick={onEnableReferencePreview}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-amber-400/20 hover:bg-amber-400/30 disabled:opacity-40 disabled:cursor-not-allowed px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-amber-100 transition-colors"
+            >
+              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              Launch Reference 3D Model (ESTIMATED)
+            </button>
+          </div>
+        </div>
+      )}
 
       {!webglSupported && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 flex items-center gap-2 text-xs text-amber-200">

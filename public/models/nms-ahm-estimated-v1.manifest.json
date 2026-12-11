@@ -1,0 +1,157 @@
+{
+  "stadiumCode": "NMS-AHM",
+  "stadiumName": "Narendra Modi Stadium",
+  "modelName": "Narendra Modi Stadium — Approximate Visual Reference",
+  "modelVersion": "1.0.0-estimated",
+  "assetPath": "/models/nms-ahm-estimated-v1.glb",
+  "assetFormat": "GLB",
+  "provenanceStatus": "ESTIMATED",
+  "referenceOnly": true,
+  "verifiedOperationalDigitalTwin": false,
+  "coordinateFrame": "THREE_JS_Y_UP",
+  "localOriginFrame": "SRID_0_LOCAL",
+  "coordinateUnits": "METERS",
+  "checksumSha256": "4130a629c9ebb3e3dfc8216b28f0f9640aaabc9d618c847b5537ce10bb4c9dd0",
+  "fileSizeBytes": 615508,
+  "meshCount": 39,
+  "triangleCount": 20159,
+  "bounds": {
+    "min": {
+      "x": -148,
+      "y": -0.64,
+      "z": -211.65
+    },
+    "max": {
+      "x": 148,
+      "y": 40.8,
+      "z": 162
+    },
+    "size": {
+      "x": 296,
+      "y": 41.44,
+      "z": 373.65
+    }
+  },
+  "layerGroups": {
+    "groundAndPitch": "Ground_And_Pitch",
+    "lowerTier": "Lower_Tier_Bowl",
+    "upperTier": "Upper_Tier_Bowl",
+    "hospitalityAndFacade": "Hospitality_And_Facade",
+    "roofCanopy": "Roof_Canopy"
+  },
+  "sectors": [
+    {
+      "code": "N",
+      "label": "North End (Estimated Sector)",
+      "angleCenterDeg": -90,
+      "lowerMeshName": "BLOCK_LOWER_N",
+      "upperMeshName": "BLOCK_UPPER_N",
+      "estimatedStandNote": "North plaza arrival & reliance-side visual zone",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "NNE",
+      "label": "North-Northeast Sector (Estimated)",
+      "angleCenterDeg": -60,
+      "lowerMeshName": "BLOCK_LOWER_NNE",
+      "upperMeshName": "BLOCK_UPPER_NNE",
+      "estimatedStandNote": "Estimated northeast bowl curve",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "ENE",
+      "label": "East-Northeast Sector (Estimated)",
+      "angleCenterDeg": -30,
+      "lowerMeshName": "BLOCK_LOWER_ENE",
+      "upperMeshName": "BLOCK_UPPER_ENE",
+      "estimatedStandNote": "Estimated east curve transition",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "E",
+      "label": "East Stand (Estimated Sector)",
+      "angleCenterDeg": 0,
+      "lowerMeshName": "BLOCK_LOWER_E",
+      "upperMeshName": "BLOCK_UPPER_E",
+      "estimatedStandNote": "Square-of-wicket East viewing arc",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "ESE",
+      "label": "East-Southeast Sector (Estimated)",
+      "angleCenterDeg": 30,
+      "lowerMeshName": "BLOCK_LOWER_ESE",
+      "upperMeshName": "BLOCK_UPPER_ESE",
+      "estimatedStandNote": "Estimated southeast bowl curve",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "SSE",
+      "label": "South-Southeast Sector (Estimated)",
+      "angleCenterDeg": 60,
+      "lowerMeshName": "BLOCK_LOWER_SSE",
+      "upperMeshName": "BLOCK_UPPER_SSE",
+      "estimatedStandNote": "Estimated south curve transition",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "S",
+      "label": "South End (Estimated Sector)",
+      "angleCenterDeg": 90,
+      "lowerMeshName": "BLOCK_LOWER_S",
+      "upperMeshName": "BLOCK_UPPER_S",
+      "estimatedStandNote": "Straight South boundary visual zone",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "SSW",
+      "label": "South-Southwest Sector (Estimated)",
+      "angleCenterDeg": 120,
+      "lowerMeshName": "BLOCK_LOWER_SSW",
+      "upperMeshName": "BLOCK_UPPER_SSW",
+      "estimatedStandNote": "Estimated southwest bowl curve",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "WSW",
+      "label": "West-Southwest Sector (Estimated)",
+      "angleCenterDeg": 150,
+      "lowerMeshName": "BLOCK_LOWER_WSW",
+      "upperMeshName": "BLOCK_UPPER_WSW",
+      "estimatedStandNote": "Estimated west-south pavilion flank",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "W",
+      "label": "West Clubhouse Flank (Estimated)",
+      "angleCenterDeg": 180,
+      "lowerMeshName": "BLOCK_LOWER_W",
+      "upperMeshName": "BLOCK_UPPER_W",
+      "estimatedStandNote": "Clubhouse & corporate box pavilion alignment",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "WNW",
+      "label": "West-Northwest Sector (Estimated)",
+      "angleCenterDeg": 210,
+      "lowerMeshName": "BLOCK_LOWER_WNW",
+      "upperMeshName": "BLOCK_UPPER_WNW",
+      "estimatedStandNote": "Estimated west-north pavilion flank",
+      "provenanceStatus": "ESTIMATED"
+    },
+    {
+      "code": "NNW",
+      "label": "North-Northwest Sector (Estimated)",
+      "angleCenterDeg": 240,
+      "lowerMeshName": "BLOCK_LOWER_NNW",
+      "upperMeshName": "BLOCK_UPPER_NNW",
+      "estimatedStandNote": "Estimated northwest bowl curve",
+      "provenanceStatus": "ESTIMATED"
+    }
+  ],
+  "limitations": [
+    "Visually reconstructed from public architectural & photographic references; NOT surveyed CAD, BIM, or LiDAR.",
+    "Individual seat counts, exact row steps, turnstile gate coordinates, and interior vomitory geometry are not represented.",
+    "Must never be promoted automatically to VERIFIED or PUBLISHED without authoritative engineering verification."
+  ]
+}
