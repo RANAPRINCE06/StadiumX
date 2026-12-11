@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { StadiumDto } from '@/shared/types/venue';
+import type { SelectedSeatTarget } from '../types/seatExploration';
 
 export interface DigitalTwinLayerVisibility {
   groundAndPitch: boolean;
@@ -212,10 +213,12 @@ const originalEmissiveColors = new WeakMap<THREE.Material, THREE.Color>();
 const originalEmissiveIntensities = new WeakMap<THREE.Material, number>();
 const originalInstanceColors = new WeakMap<THREE.InstancedMesh, Float32Array>();
 const CYAN_SEAT_HIGHLIGHT = new THREE.Color(0x22d3ee);
+const GOLD_SEAT_HIGHLIGHT = new THREE.Color(0xfacc15);
 
 export function applySectorHighlightToScene(
   root: THREE.Object3D,
   selectedBlockName: string | null,
+  selectedSeatTarget: SelectedSeatTarget | null = null,
 ): void {
   root.traverse((obj) => {
     // Highlight matching instanced seat units in Lower_Seat_Instances / Upper_Seat_Instances
@@ -241,6 +244,16 @@ export function applySectorHighlightToScene(
           obj.setColorAt(i, CYAN_SEAT_HIGHLIGHT);
         }
       }
+
+      if (
+        selectedSeatTarget &&
+        selectedSeatTarget.meshName === obj.name &&
+        selectedSeatTarget.instanceId >= 0 &&
+        selectedSeatTarget.instanceId < obj.count
+      ) {
+        obj.setColorAt(selectedSeatTarget.instanceId, GOLD_SEAT_HIGHLIGHT);
+      }
+
       obj.instanceColor.needsUpdate = true;
       return;
     }

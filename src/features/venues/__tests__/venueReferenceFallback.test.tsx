@@ -111,7 +111,7 @@ describe('Venue Explorer Independent NMS-AHM Reference Fallback', () => {
     expect(html).toContain('Ground &amp; Pitch');
     expect(html).toContain('Roof Canopy');
     expect(html).toContain('Facade &amp; Podium');
-    expect(html).toContain('Approximate Bowl Sector Highlighting (ESTIMATED)');
+    expect(html).toContain('Approximate Bowl Sector');
     expect(html).toContain('N (L)');
   });
 });

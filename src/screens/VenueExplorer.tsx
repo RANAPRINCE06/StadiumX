@@ -95,6 +95,11 @@ export default function VenueExplorer() {
       setSelectedStadiumId(stadium.id);
       setSelectedLevelId(null);
       setSelectedFacilityType('');
+    } else if (
+      venueExplorerContext.stadiumCode === 'NMS-AHM' &&
+      venueExplorerContext.initialViewMode === '3d'
+    ) {
+      setIsStandaloneReferenceOpen(true);
     }
     if (venueExplorerContext.initialViewMode) {
       setViewMode(venueExplorerContext.initialViewMode);

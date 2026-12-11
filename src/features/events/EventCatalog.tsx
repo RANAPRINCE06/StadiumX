@@ -103,11 +103,15 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
     [searchTerm, selectedLocation, selectedStatus],
   );
 
-  const handleOpenVenueExplorer = (stadiumId: string, stadiumCode: string) => {
+  const handleOpenVenueExplorer = (
+    stadiumId: string,
+    stadiumCode: string,
+    initialViewMode: '2d' | '3d' = '2d',
+  ) => {
     setVenueExplorerContext({
       stadiumId,
       stadiumCode,
-      initialViewMode: '2d',
+      initialViewMode,
       sourceScreen: 'direct',
     });
     setNavigationContext({
@@ -330,6 +334,23 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
                     <div className="text-[11px] font-mono text-zinc-500 text-center py-1">
                       Sample venue not registered in Spring stadium catalog
                     </div>
+                  )}
+
+                  {event.venueId === 'NMS-AHM' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenVenueExplorer(
+                          matchedStadium?.id ?? 'reference-only:nms-ahm-estimated',
+                          'NMS-AHM',
+                          '3d',
+                        )
+                      }
+                      className="w-full py-2.5 rounded-xl border border-amber-400/45 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-mono font-bold uppercase tracking-wider text-amber-100 transition-colors flex items-center justify-center gap-2"
+                    >
+                      <Compass className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                      Explore 3D Reference Bowl (ESTIMATED)
+                    </button>
                   )}
 
                   <button

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { AlertTriangle, Box, Compass, Eye, Layers, ShieldCheck, X } from 'lucide-react';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
 import {
@@ -8,6 +9,14 @@ import {
   findEstimatedSectorByMeshName,
   type DigitalTwinLayerVisibility,
 } from '../models/nmsEstimatedReference';
+import type {
+  SeatCameraFocusMode,
+  VisualSeatSelection,
+} from '../types/seatExploration';
+import {
+  extractVisualSeatSelection,
+  findRepresentativeSeatInBlock,
+} from '../utils/seatExplorationUtils';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useAppStore } from '@/shared/store/useAppStore';
@@ -39,6 +48,7 @@ import { DigitalTwinErrorState } from './DigitalTwinErrorState';
 import { DigitalTwinLoadingState } from './DigitalTwinLoadingState';
 import { DigitalTwinModelInfoPanel } from './DigitalTwinModelInfoPanel';
 import { DigitalTwinOverlayControls } from './DigitalTwinOverlayControls';
+import { DigitalTwinSeatInfoPanel } from './DigitalTwinSeatInfoPanel';
 import { DigitalTwinSpatialInspector } from './DigitalTwinSpatialInspector';
 
 const LazyDigitalTwinCanvas = lazy(() => import('./DigitalTwinCanvas'));
@@ -120,6 +130,11 @@ export default function DigitalTwinViewer({
     DEFAULT_DIGITAL_TWIN_LAYER_VISIBILITY,
   );
   const [selectedBlockName, setSelectedBlockName] = useState<string | null>(null);
+  const [selectedSeat, setSelectedSeat] = useState<VisualSeatSelection | null>(null);
+  const [cameraFocusMode, setCameraFocusMode] = useState<SeatCameraFocusMode>('overview');
+  const [cameraFocusToken, setCameraFocusToken] = useState(0);
+  const [loadedSceneReady, setLoadedSceneReady] = useState(false);
+  const loadedSceneRef = useRef<THREE.Group | null>(null);
   const [referenceTierTab, setReferenceTierTab] = useState<'LOWER' | 'UPPER'>('LOWER');
 
   useEffect(() => {
@@ -127,8 +142,78 @@ export default function DigitalTwinViewer({
     setSelectedSection(null);
     setIsReferencePreviewActive(initialReferencePreviewActive);
     setSelectedBlockName(null);
+    setSelectedSeat(null);
+    setCameraFocusMode('overview');
+    setCameraFocusToken(0);
     setLayerVisibility(DEFAULT_DIGITAL_TWIN_LAYER_VISIBILITY);
   }, [stadium.id, initialReferencePreviewActive]);
+
+  const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
+
+  const handleSelectSectorBlock = (meshName: string | null) => {
+    setSelectedBlockName(meshName);
+    setSelectedSeat(null);
+    if (meshName) {
+      const matched = findEstimatedSectorByMeshName(meshName);
+      if (matched) {
+        setReferenceTierTab(matched.tier);
+      }
+      setCameraFocusMode('sector');
+      setCameraFocusToken((n) => n + 1);
+    } else {
+      setCameraFocusMode('overview');
+      setCameraFocusToken((n) => n + 1);
+    }
+  };
+
+  const handleSelectSeatFromScene = (seat: VisualSeatSelection) => {
+    setSelectedSeat(seat);
+    setSelectedBlockName(seat.blockName);
+    setReferenceTierTab(seat.tier);
+    setCameraFocusMode('seat');
+    setCameraFocusToken((n) => n + 1);
+  };
+
+  const handleInspectRepresentativeSeat = () => {
+    const scene = loadedSceneRef.current;
+    const blockToInspect =
+      selectedBlockName ??
+      (referenceTierTab === 'UPPER' ? 'BLOCK_UPPER_N' : 'BLOCK_LOWER_N');
+    if (!scene) return;
+    const repTarget = findRepresentativeSeatInBlock(scene, blockToInspect);
+    if (!repTarget) return;
+    const extracted = extractVisualSeatSelection({
+      stadiumCode: stadium.code,
+      stadiumName: stadium.name,
+      scene,
+      target: repTarget,
+    });
+    if (extracted) {
+      handleSelectSeatFromScene(extracted);
+    }
+  };
+
+  const handleReturnToSeatMap = () => {
+    if (selectedBlockName) {
+      setCameraFocusMode('sector');
+      setCameraFocusToken((n) => n + 1);
+    } else {
+      setCameraFocusMode('overview');
+      setCameraFocusToken((n) => n + 1);
+    }
+  };
+
+  const handleReturnToOverview = () => {
+    setCameraFocusMode('overview');
+    setCameraFocusToken((n) => n + 1);
+  };
+
+  const handleClearSeatAndSector = () => {
+    setSelectedSeat(null);
+    setSelectedBlockName(null);
+    setCameraFocusMode('overview');
+    setCameraFocusToken((n) => n + 1);
+  };
 
   const effectiveOverlayVisibility = overlayVisibility ?? internalOverlayVisibility;
   const handleToggleOverlayCategory = (category: DigitalTwinOverlayCategory) => {
@@ -501,89 +586,105 @@ export default function DigitalTwinViewer({
               }}
               layerVisibility={layerVisibility}
               selectedBlockName={selectedBlockName}
-              onSelectBlock={(meshName) => setSelectedBlockName(meshName)}
+              onSelectBlock={(meshName) => handleSelectSectorBlock(meshName)}
+              selectedSeatTarget={
+                selectedSeat
+                  ? { meshName: selectedSeat.meshName, instanceId: selectedSeat.instanceId }
+                  : null
+              }
+              selectedSeat={selectedSeat}
+              cameraFocusMode={cameraFocusMode}
+              cameraFocusToken={cameraFocusToken}
+              onSelectSeatFromScene={handleSelectSeatFromScene}
+              onSceneLoaded={(sc) => {
+                loadedSceneRef.current = sc;
+                setLoadedSceneReady(Boolean(sc));
+              }}
+              onClearCameraFocus={() => setCameraFocusMode('overview')}
+              onExitSeatPerspective={handleReturnToSeatMap}
+              onReturnToOverview={handleReturnToOverview}
               onSwitchTo2D={onSwitchTo2D}
             />
           </Suspense>
 
-          {/* Approximate Sector Highlighting Panel (strictly for ESTIMATED visual reference inspection) */}
+          {/* Approximate Sector Highlighting & Visual Seat Exploration Panel */}
           {showInteractiveReferenceCanvas && (
-            <div
-              data-testid="nms-estimated-sector-panel"
-              className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
-                    Approximate Bowl Sector Highlighting (ESTIMATED)
-                  </h4>
-                  <p className="text-[11px] text-zinc-400">
-                    Click a stand wedge in 3D or select a sector chip below to highlight approximate bowl zones.
-                  </p>
-                </div>
-                <div className="flex rounded-xl border border-white/15 bg-black/60 p-0.5 font-mono text-[10px]">
-                  {(['LOWER', 'UPPER'] as const).map((tier) => (
-                    <button
-                      key={tier}
-                      type="button"
-                      aria-pressed={referenceTierTab === tier}
-                      onClick={() => setReferenceTierTab(tier)}
-                      className={
-                        referenceTierTab === tier
-                          ? 'px-2.5 py-1 rounded-lg bg-cyan-400 text-black font-bold uppercase'
-                          : 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white uppercase'
-                      }
-                    >
-                      {tier} TIER
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {NMS_ESTIMATED_SECTORS.map((sec) => {
-                  const targetMesh =
-                    referenceTierTab === 'LOWER' ? sec.lowerMeshName : sec.upperMeshName;
-                  const active = selectedBlockName === targetMesh;
-                  return (
-                    <button
-                      key={targetMesh}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() =>
-                        setSelectedBlockName(active ? null : targetMesh)
-                      }
-                      className={
-                        active
-                          ? 'rounded-lg border border-cyan-300 bg-cyan-400/20 px-2.5 py-1 font-mono text-[11px] font-bold text-cyan-200'
-                          : 'rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[11px] text-zinc-300 hover:border-cyan-400/35'
-                      }
-                    >
-                      {sec.code} ({referenceTierTab === 'LOWER' ? 'L' : 'U'})
-                    </button>
-                  );
-                })}
-              </div>
-
-              {selectedSectorInfo && (
-                <div className="rounded-xl border border-cyan-400/35 bg-cyan-500/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="space-y-3">
+              <div
+                data-testid="nms-estimated-sector-panel"
+                className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="font-mono font-bold text-cyan-200 block">
-                      {selectedSectorInfo.sector.label} • {selectedSectorInfo.tier} TIER
-                    </span>
-                    <span className="text-zinc-300 text-[11px]">
-                      {selectedSectorInfo.sector.estimatedStandNote} (Individual seats unmapped)
-                    </span>
+                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+                      Approximate Bowl Sector &amp; Seat Exploration (ESTIMATED)
+                    </h4>
+                    <p className="text-[11px] text-zinc-400">
+                      Click any sector chip or 3D seat row to inspect approximate spectator sightlines toward the cricket pitch.
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBlockName(null)}
-                    className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1 font-mono text-[10px] uppercase text-zinc-200 hover:bg-white/10"
-                  >
-                    Clear Highlight
-                  </button>
+                  <div className="flex rounded-xl border border-white/15 bg-black/60 p-0.5 font-mono text-[10px]">
+                    {(['LOWER', 'UPPER'] as const).map((tier) => (
+                      <button
+                        key={tier}
+                        type="button"
+                        aria-pressed={referenceTierTab === tier}
+                        onClick={() => setReferenceTierTab(tier)}
+                        className={
+                          referenceTierTab === tier
+                            ? 'px-2.5 py-1 rounded-lg bg-cyan-400 text-black font-bold uppercase'
+                            : 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white uppercase'
+                        }
+                      >
+                        {tier} TIER
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
+
+                <div className="flex flex-wrap gap-1.5">
+                  {NMS_ESTIMATED_SECTORS.map((sec) => {
+                    const targetMesh =
+                      referenceTierTab === 'LOWER' ? sec.lowerMeshName : sec.upperMeshName;
+                    const active = selectedBlockName === targetMesh;
+                    return (
+                      <button
+                        key={targetMesh}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          handleSelectSectorBlock(active ? null : targetMesh)
+                        }
+                        className={
+                          active
+                            ? 'rounded-lg border border-cyan-300 bg-cyan-400/20 px-2.5 py-1 font-mono text-[11px] font-bold text-cyan-200'
+                            : 'rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[11px] text-zinc-300 hover:border-cyan-400/35'
+                        }
+                      >
+                        {sec.code} ({referenceTierTab === 'LOWER' ? 'L' : 'U'})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <DigitalTwinSeatInfoPanel
+                stadiumName={stadium.name}
+                stadiumCode={stadium.code}
+                selectedSectorInfo={selectedSectorInfo}
+                selectedSeat={selectedSeat}
+                cameraFocusMode={cameraFocusMode}
+                canInspectRepresentativeSeat={loadedSceneReady}
+                onInspectRepresentativeSeat={handleInspectRepresentativeSeat}
+                onEnterSeatPerspective={() => {
+                  setCameraFocusMode('seat');
+                  setCameraFocusToken((n) => n + 1);
+                }}
+                onReturnToSeatMap={handleReturnToSeatMap}
+                onReturnToOverview={handleReturnToOverview}
+                onClearSelection={handleClearSeatAndSector}
+                onBrowseSampleEvents={() => setCurrentScreen('events')}
+              />
             </div>
           )}
 

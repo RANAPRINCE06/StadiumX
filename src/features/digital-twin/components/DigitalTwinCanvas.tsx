@@ -14,6 +14,11 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { computeDirectionalCameraPreset } from '../utils/digitalTwinCoordinates';
+import {
+  computeSeatPerspectiveCameraPreset,
+  computeSectorFocusCameraPreset,
+  extractVisualSeatSelection,
+} from '../utils/seatExplorationUtils';
 import { useDigitalTwinModel } from '../hooks/useDigitalTwinModel';
 import type {
   DigitalTwinCameraPreset,
@@ -21,6 +26,11 @@ import type {
   DigitalTwinLoadError,
   DigitalTwinSpatialOverlayItem,
 } from '../types/digitalTwin';
+import type {
+  SeatCameraFocusMode,
+  SelectedSeatTarget,
+  VisualSeatSelection,
+} from '../types/seatExploration';
 import { DigitalTwinErrorState } from './DigitalTwinErrorState';
 import { DigitalTwinLoadingState } from './DigitalTwinLoadingState';
 import { DigitalTwinModel } from './DigitalTwinModel';
@@ -124,6 +134,15 @@ export interface DigitalTwinCanvasProps {
   layerVisibility?: DigitalTwinLayerVisibility;
   selectedBlockName?: string | null;
   onSelectBlock?: (meshName: string | null) => void;
+  selectedSeatTarget?: SelectedSeatTarget | null;
+  selectedSeat?: VisualSeatSelection | null;
+  cameraFocusMode?: SeatCameraFocusMode;
+  cameraFocusToken?: number;
+  onSelectSeatFromScene?: (seat: VisualSeatSelection) => void;
+  onSceneLoaded?: (scene: THREE.Group | null) => void;
+  onClearCameraFocus?: () => void;
+  onExitSeatPerspective?: () => void;
+  onReturnToOverview?: () => void;
   onSwitchTo2D?: () => void;
 }
 
@@ -139,6 +158,15 @@ export default function DigitalTwinCanvas({
   layerVisibility,
   selectedBlockName = null,
   onSelectBlock,
+  selectedSeatTarget = null,
+  selectedSeat = null,
+  cameraFocusMode = 'overview',
+  cameraFocusToken = 0,
+  onSelectSeatFromScene,
+  onSceneLoaded,
+  onClearCameraFocus,
+  onExitSeatPerspective,
+  onReturnToOverview,
   onSwitchTo2D,
 }: DigitalTwinCanvasProps) {
   const [reloadToken, setReloadToken] = useState(0);
@@ -169,10 +197,15 @@ export default function DigitalTwinCanvas({
     reloadToken,
   });
 
-  const cameraPreset = useMemo(
-    () => computeDirectionalCameraPreset(activePreset, bounds),
-    [activePreset, bounds],
-  );
+  const cameraPreset = useMemo(() => {
+    if (cameraFocusMode === 'seat' && selectedSeat) {
+      return computeSeatPerspectiveCameraPreset(selectedSeat, bounds);
+    }
+    if (cameraFocusMode === 'sector' && selectedBlockName) {
+      return computeSectorFocusCameraPreset(selectedBlockName, bounds);
+    }
+    return computeDirectionalCameraPreset(activePreset, bounds);
+  }, [activePreset, bounds, cameraFocusMode, selectedBlockName, selectedSeat]);
 
   const startTransition = useCallback(
     (preset: DigitalTwinCameraPreset, immediate = false) => {
@@ -184,6 +217,8 @@ export default function DigitalTwinCanvas({
       cam.near = preset.near;
       cam.far = preset.far;
       cam.updateProjectionMatrix();
+      ctrl.minDistance = preset.minDistance;
+      ctrl.maxDistance = preset.maxDistance;
 
       if (immediate) {
         transitionRef.current.active = false;
@@ -208,6 +243,36 @@ export default function DigitalTwinCanvas({
   }, [phase, bounds, startTransition]);
 
   useEffect(() => {
+    if (phase === 'ready') {
+      onSceneLoaded?.(scene ?? null);
+    } else {
+      onSceneLoaded?.(null);
+    }
+  }, [phase, scene, onSceneLoaded]);
+
+  useEffect(() => {
+    if (phase !== 'ready' || cameraFocusToken <= 0) {
+      return;
+    }
+    if (cameraFocusMode === 'seat' && selectedSeat) {
+      startTransition(computeSeatPerspectiveCameraPreset(selectedSeat, bounds), false);
+    } else if (cameraFocusMode === 'sector' && selectedBlockName) {
+      startTransition(computeSectorFocusCameraPreset(selectedBlockName, bounds), false);
+    } else if (cameraFocusMode === 'overview') {
+      setActivePreset('isometric');
+      startTransition(computeDirectionalCameraPreset('isometric', bounds), false);
+    }
+  }, [
+    phase,
+    cameraFocusToken,
+    cameraFocusMode,
+    selectedSeat,
+    selectedBlockName,
+    bounds,
+    startTransition,
+  ]);
+
+  useEffect(() => {
     if (typeof document === 'undefined') {
       return;
     }
@@ -222,18 +287,20 @@ export default function DigitalTwinCanvas({
 
   const handleSelectPreset = useCallback(
     (presetId: DigitalTwinCameraPresetId) => {
+      onClearCameraFocus?.();
       setActivePreset(presetId);
       const next = computeDirectionalCameraPreset(presetId, bounds);
       startTransition(next, false);
     },
-    [bounds, startTransition],
+    [bounds, onClearCameraFocus, startTransition],
   );
 
   const handleResetOrFit = useCallback(() => {
     setActivePreset('isometric');
+    onReturnToOverview?.();
     const fit = computeDirectionalCameraPreset('isometric', bounds);
     startTransition(fit, false);
-  }, [bounds, startTransition]);
+  }, [bounds, onReturnToOverview, startTransition]);
 
   const handleZoom = useCallback(
     (factor: number) => {
@@ -332,6 +399,11 @@ export default function DigitalTwinCanvas({
       case 'm':
       case 'M':
         setShowModel((v) => !v);
+        break;
+      case 'Escape':
+        if (cameraFocusMode === 'seat') {
+          onExitSeatPerspective?.();
+        }
         break;
       default:
         break;
@@ -506,7 +578,38 @@ export default function DigitalTwinCanvas({
                 layerVisibility={layerVisibility}
                 selectedBlockName={selectedBlockName}
                 onSelectBlock={onSelectBlock}
+                selectedSeatTarget={selectedSeatTarget}
+                onSelectSeat={
+                  onSelectSeatFromScene
+                    ? (target) => {
+                        const extracted = extractVisualSeatSelection({
+                          stadiumCode,
+                          stadiumName,
+                          scene,
+                          target,
+                        });
+                        if (extracted) {
+                          onSelectSeatFromScene(extracted);
+                        }
+                      }
+                    : undefined
+                }
               />
+            )}
+
+            {selectedSeat && cameraFocusMode !== 'seat' && (
+              <group
+                position={[
+                  selectedSeat.position3D.x,
+                  selectedSeat.position3D.y + 1.05,
+                  selectedSeat.position3D.z,
+                ]}
+              >
+                <mesh rotation={[-Math.PI / 2, 0, 0]}>
+                  <ringGeometry args={[0.75, 1.25, 24]} />
+                  <meshBasicMaterial color="#facc15" side={THREE.DoubleSide} />
+                </mesh>
+              </group>
             )}
 
             <DigitalTwinOverlayMarkers
