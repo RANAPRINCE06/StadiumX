@@ -267,7 +267,9 @@ export type DigitalTwinCameraPresetId =
   | 'back'
   | 'left'
   | 'right'
-  | 'top';
+  | 'top'
+  | 'interior'
+  | 'underside';
 
 export type DigitalTwinOverlayCategory = 'gates' | 'facilities' | 'sections';
 

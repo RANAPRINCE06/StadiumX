@@ -145,6 +145,7 @@ export default function DigitalTwinCanvas({
   const [showReferenceAxes, setShowReferenceAxes] = useState(true);
   const [showModel, setShowModel] = useState(true);
   const [wireframe, setWireframe] = useState(false);
+  const [lightingMode, setLightingMode] = useState<'daylight' | 'evening'>('daylight');
   const [activePreset, setActivePreset] =
     useState<DigitalTwinCameraPresetId>('isometric');
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -318,6 +319,12 @@ export default function DigitalTwinCanvas({
       case '6':
         handleSelectPreset('top');
         break;
+      case '7':
+        handleSelectPreset('interior');
+        break;
+      case '8':
+        handleSelectPreset('underside');
+        break;
       case 'w':
       case 'W':
         setWireframe((v) => !v);
@@ -379,6 +386,10 @@ export default function DigitalTwinCanvas({
           onToggleModelVisibility={() => setShowModel((v) => !v)}
           wireframe={wireframe}
           onToggleWireframe={() => setWireframe((v) => !v)}
+          lightingMode={lightingMode}
+          onToggleLightingMode={() =>
+            setLightingMode((m) => (m === 'daylight' ? 'evening' : 'daylight'))
+          }
           isFullscreen={isFullscreen}
           onToggleFullscreen={() => {
             void handleToggleFullscreen();
@@ -402,7 +413,13 @@ export default function DigitalTwinCanvas({
           aria-label={`Interactive 3D Digital Twin viewport for ${stadiumName}`}
         >
           <Canvas
+            shadows
             dpr={[1, 2]}
+            gl={{
+              antialias: true,
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: lightingMode === 'daylight' ? 1.06 : 0.96,
+            }}
             camera={{
               fov: 45,
               position: cameraPreset.position,
@@ -424,10 +441,55 @@ export default function DigitalTwinCanvas({
               });
             }}
           >
-            <color attach="background" args={['#05080d']} />
-            <ambientLight intensity={0.65} />
-            <directionalLight position={[120, 200, 140]} intensity={1.15} />
-            <directionalLight position={[-120, 80, -100]} intensity={0.45} />
+            {lightingMode === 'daylight' ? (
+              <>
+                <color attach="background" args={['#0b1420']} />
+                <fog attach="fog" args={['#0b1420', 520, 1450]} />
+                <hemisphereLight args={['#f8fafc', '#1e293b', 0.85]} />
+                <directionalLight
+                  position={[155, 225, 130]}
+                  intensity={1.75}
+                  color="#fff7ed"
+                  castShadow
+                  shadow-mapSize-width={2048}
+                  shadow-mapSize-height={2048}
+                  shadow-camera-near={20}
+                  shadow-camera-far={650}
+                  shadow-camera-left={-220}
+                  shadow-camera-right={220}
+                  shadow-camera-top={220}
+                  shadow-camera-bottom={-220}
+                  shadow-bias={-0.0004}
+                />
+                <directionalLight position={[-140, 110, -140]} intensity={0.65} color="#cbd5e1" />
+                <directionalLight position={[0, -90, 0]} intensity={0.4} color="#94a3b8" />
+              </>
+            ) : (
+              <>
+                <color attach="background" args={['#04070d']} />
+                <fog attach="fog" args={['#04070d', 440, 1250]} />
+                <hemisphereLight args={['#38bdf8', '#090d16', 0.45]} />
+                <directionalLight
+                  position={[95, 195, 105]}
+                  intensity={1.15}
+                  color="#e0f2fe"
+                  castShadow
+                  shadow-mapSize-width={2048}
+                  shadow-mapSize-height={2048}
+                  shadow-camera-near={20}
+                  shadow-camera-far={650}
+                  shadow-camera-left={-220}
+                  shadow-camera-right={220}
+                  shadow-camera-top={220}
+                  shadow-camera-bottom={-220}
+                  shadow-bias={-0.0004}
+                />
+                <pointLight position={[0, 38, -110]} intensity={1.25} distance={260} decay={1.4} color="#e0f2fe" />
+                <pointLight position={[0, 38, 110]} intensity={1.25} distance={260} decay={1.4} color="#e0f2fe" />
+                <pointLight position={[-98, 38, 0]} intensity={1.15} distance={260} decay={1.4} color="#e0f2fe" />
+                <pointLight position={[98, 38, 0]} intensity={1.15} distance={260} decay={1.4} color="#e0f2fe" />
+              </>
+            )}
 
             {showReferenceAxes && (
               <>
@@ -468,7 +530,7 @@ export default function DigitalTwinCanvas({
               enableZoom
               minDistance={cameraPreset.minDistance}
               maxDistance={cameraPreset.maxDistance}
-              maxPolarAngle={Math.PI * 0.495}
+              maxPolarAngle={Math.PI * 0.6}
               onStart={() => {
                 transitionRef.current.active = false;
               }}

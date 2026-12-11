@@ -71,8 +71,8 @@ describe('Narendra Modi Stadium (NMS-AHM) Approximate 3D Reconstruction & Valida
     expect(manifestJson.provenanceStatus).toBe('ESTIMATED');
     expect(manifestJson.referenceOnly).toBe(true);
     expect(manifestJson.verifiedOperationalDigitalTwin).toBe(false);
-    expect(manifestJson.meshCount).toBe(39);
-    expect(manifestJson.triangleCount).toBeLessThan(30000);
+    expect(manifestJson.meshCount).toBe(53);
+    expect(manifestJson.triangleCount).toBeLessThan(45000);
   });
 
   it('parses the binary GLB with Three.js GLTFLoader and verifies architectural groups, layer visibility, and section highlighting', async () => {
@@ -100,15 +100,28 @@ describe('Narendra Modi Stadium (NMS-AHM) Approximate 3D Reconstruction & Valida
       if (obj instanceof THREE.Mesh) meshCount += 1;
     });
 
-    expect(meshCount).toBe(39);
+    expect(meshCount).toBe(53);
     expect(names.has('Ground_And_Pitch')).toBe(true);
     expect(names.has('Lower_Tier_Bowl')).toBe(true);
     expect(names.has('Upper_Tier_Bowl')).toBe(true);
     expect(names.has('Hospitality_And_Facade')).toBe(true);
     expect(names.has('Roof_Canopy')).toBe(true);
     expect(names.has('PTFE_Tensile_Membrane_Canopy')).toBe(true);
+    expect(names.has('Roof_Inner_Tension_Ring')).toBe(true);
+    expect(names.has('Corporate_Box_Mullions_76')).toBe(true);
+    expect(names.has('Lower_Bowl_Vomitories')).toBe(true);
+    expect(names.has('Upper_Bowl_Vomitories')).toBe(true);
     expect(names.has('Exterior_YColumns_42Bays')).toBe(true);
+    expect(names.has('Exterior_Roof_PipePiers_42Bays')).toBe(true);
+    expect(names.has('North_South_Sightscreens')).toBe(true);
     expect(names.has('West_Pavilion_Clubhouse')).toBe(true);
+
+    const lowerSeats = gltf.scene.getObjectByName('Lower_Seat_Instances');
+    const upperSeats = gltf.scene.getObjectByName('Upper_Seat_Instances');
+    expect(lowerSeats).toBeInstanceOf(THREE.InstancedMesh);
+    expect(upperSeats).toBeInstanceOf(THREE.InstancedMesh);
+    expect((lowerSeats as THREE.InstancedMesh).count).toBe(4752);
+    expect((upperSeats as THREE.InstancedMesh).count).toBe(8064);
 
     for (const sector of NMS_ESTIMATED_SECTORS) {
       expect(names.has(sector.lowerMeshName)).toBe(true);
@@ -133,7 +146,12 @@ describe('Narendra Modi Stadium (NMS-AHM) Approximate 3D Reconstruction & Valida
     expect(gltf.scene.getObjectByName('Lower_Tier_Bowl')?.visible).toBe(true);
     expect(gltf.scene.getObjectByName('Ground_And_Pitch')?.visible).toBe(true);
 
-    // Approximate sector highlight & clear (isolated per block even with deduplicated GLB materials)
+    // Approximate sector highlight & clear (isolated per block + instanced seat ranges)
+    const lowerInstMesh = lowerSeats as THREE.InstancedMesh;
+    const origColor = new THREE.Color();
+    lowerInstMesh.getColorAt(0, origColor);
+    const origHexBeforeHighlight = origColor.getHex();
+
     applySectorHighlightToScene(gltf.scene, 'BLOCK_LOWER_N');
     const northBlock = gltf.scene.getObjectByName('BLOCK_LOWER_N') as THREE.Mesh;
     const southBlock = gltf.scene.getObjectByName('BLOCK_LOWER_S') as THREE.Mesh;
@@ -146,8 +164,14 @@ describe('Narendra Modi Stadium (NMS-AHM) Approximate 3D Reconstruction & Valida
     );
     expect((southBlock.material as THREE.MeshStandardMaterial).emissive.getHex()).toBe(0x000000);
 
+    const highlightedColor = new THREE.Color();
+    lowerInstMesh.getColorAt(0, highlightedColor);
+    expect(highlightedColor.getHex()).toBe(0x22d3ee);
+
     applySectorHighlightToScene(gltf.scene, null);
     expect((northBlock.material as THREE.MeshStandardMaterial).emissive.getHex()).toBe(0x000000);
+    lowerInstMesh.getColorAt(0, highlightedColor);
+    expect(highlightedColor.getHex()).toBe(origHexBeforeHighlight);
     expect(findEstimatedSectorByMeshName('BLOCK_UPPER_E')?.tier).toBe('UPPER');
   });
 

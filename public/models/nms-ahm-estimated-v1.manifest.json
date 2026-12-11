@@ -2,7 +2,7 @@
   "stadiumCode": "NMS-AHM",
   "stadiumName": "Narendra Modi Stadium",
   "modelName": "Narendra Modi Stadium — Approximate Visual Reference",
-  "modelVersion": "1.0.0-estimated",
+  "modelVersion": "2.0.0-estimated",
   "assetPath": "/models/nms-ahm-estimated-v1.glb",
   "assetFormat": "GLB",
   "provenanceStatus": "ESTIMATED",
@@ -11,25 +11,30 @@
   "coordinateFrame": "THREE_JS_Y_UP",
   "localOriginFrame": "SRID_0_LOCAL",
   "coordinateUnits": "METERS",
-  "checksumSha256": "4130a629c9ebb3e3dfc8216b28f0f9640aaabc9d618c847b5537ce10bb4c9dd0",
-  "fileSizeBytes": 615508,
-  "meshCount": 39,
-  "triangleCount": 20159,
+  "checksumSha256": "0f7dc4e4519619bee65c2505b6fbc0125709174f2ed9d9991d8878abd6e7db36",
+  "fileSizeBytes": 4427992,
+  "meshCount": 53,
+  "triangleCount": 40308,
+  "instancedSeatUnits": {
+    "lower": 4752,
+    "upper": 8064,
+    "total": 12816
+  },
   "bounds": {
     "min": {
-      "x": -148,
-      "y": -0.64,
-      "z": -211.65
+      "x": -196,
+      "y": -0.78,
+      "z": -245
     },
     "max": {
-      "x": 148,
-      "y": 40.8,
-      "z": 162
+      "x": 196,
+      "y": 43.2,
+      "z": 245
     },
     "size": {
-      "x": 296,
-      "y": 41.44,
-      "z": 373.65
+      "x": 392,
+      "y": 43.98,
+      "z": 490
     }
   },
   "layerGroups": {
@@ -46,7 +51,7 @@
       "angleCenterDeg": -90,
       "lowerMeshName": "BLOCK_LOWER_N",
       "upperMeshName": "BLOCK_UPPER_N",
-      "estimatedStandNote": "North plaza arrival & reliance-side visual zone",
+      "estimatedStandNote": "North plaza arrival & Jio End alignment (visual estimate)",
       "provenanceStatus": "ESTIMATED"
     },
     {
@@ -73,7 +78,7 @@
       "angleCenterDeg": 0,
       "lowerMeshName": "BLOCK_LOWER_E",
       "upperMeshName": "BLOCK_UPPER_E",
-      "estimatedStandNote": "Square-of-wicket East viewing arc",
+      "estimatedStandNote": "East Stand square-of-wicket viewing arc (visual estimate)",
       "provenanceStatus": "ESTIMATED"
     },
     {
@@ -96,11 +101,11 @@
     },
     {
       "code": "S",
-      "label": "South End (Estimated Sector)",
+      "label": "South End / Adani Pavilion Zone (Estimated)",
       "angleCenterDeg": 90,
       "lowerMeshName": "BLOCK_LOWER_S",
       "upperMeshName": "BLOCK_UPPER_S",
-      "estimatedStandNote": "Straight South boundary visual zone",
+      "estimatedStandNote": "South Adani Pavilion End boundary zone (visual estimate)",
       "provenanceStatus": "ESTIMATED"
     },
     {
@@ -123,11 +128,11 @@
     },
     {
       "code": "W",
-      "label": "West Clubhouse Flank (Estimated)",
+      "label": "West / Club Pavilion Flank (Estimated)",
       "angleCenterDeg": 180,
       "lowerMeshName": "BLOCK_LOWER_W",
       "upperMeshName": "BLOCK_UPPER_W",
-      "estimatedStandNote": "Clubhouse & corporate box pavilion alignment",
+      "estimatedStandNote": "West Club Pavilion & corporate hospitality alignment (visual estimate)",
       "provenanceStatus": "ESTIMATED"
     },
     {
@@ -150,8 +155,8 @@
     }
   ],
   "limitations": [
-    "Visually reconstructed from public architectural & photographic references; NOT surveyed CAD, BIM, or LiDAR.",
-    "Individual seat counts, exact row steps, turnstile gate coordinates, and interior vomitory geometry are not represented.",
+    "Visually reconstructed from Populous, Walter P Moore, and Wikimedia Commons public references; NOT surveyed CAD, BIM, or LiDAR.",
+    "Instanced seat rows and vomitory tunnels represent visual density patterns and must never be treated as actual seat counts, bookable inventory, or turnstile coordinates.",
     "Must never be promoted automatically to VERIFIED or PUBLISHED without authoritative engineering verification."
   ]
 }

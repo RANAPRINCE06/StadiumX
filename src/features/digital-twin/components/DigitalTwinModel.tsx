@@ -51,6 +51,15 @@ export function DigitalTwinModel({
   }, [scene, visible]);
 
   useEffect(() => {
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.receiveShadow = obj.name !== 'PTFE_Tensile_Membrane_Canopy';
+        obj.castShadow = !(obj instanceof THREE.InstancedMesh) && obj.name !== 'Turf_Outfield_Oval' && obj.name !== 'Exterior_Site_Plaza_Base';
+      }
+    });
+  }, [scene]);
+
+  useEffect(() => {
     applyWireframeToScene(scene, wireframe);
     return () => {
       applyWireframeToScene(scene, false);

@@ -6,7 +6,9 @@ import {
   Maximize,
   Maximize2,
   Minimize,
+  Moon,
   RotateCcw,
+  Sun,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -24,6 +26,8 @@ export const CAMERA_PRESET_OPTIONS: ReadonlyArray<{
   { id: 'left', label: 'Left', shortcut: '4' },
   { id: 'right', label: 'Right', shortcut: '5' },
   { id: 'top', label: 'Top', shortcut: '6' },
+  { id: 'interior', label: 'Bowl', shortcut: '7' },
+  { id: 'underside', label: 'Roof', shortcut: '8' },
 ];
 
 export interface DigitalTwinToolbarProps {
@@ -39,6 +43,8 @@ export interface DigitalTwinToolbarProps {
   onToggleModelVisibility?: () => void;
   wireframe?: boolean;
   onToggleWireframe?: () => void;
+  lightingMode?: 'daylight' | 'evening';
+  onToggleLightingMode?: () => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   disabled?: boolean;
@@ -57,6 +63,8 @@ export function DigitalTwinToolbar({
   onToggleModelVisibility,
   wireframe = false,
   onToggleWireframe,
+  lightingMode = 'daylight',
+  onToggleLightingMode,
   isFullscreen = false,
   onToggleFullscreen,
   disabled = false,
@@ -153,6 +161,31 @@ export function DigitalTwinToolbar({
             >
               <Grid className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Wireframe</span>
+            </button>
+          )}
+
+          {onToggleLightingMode && (
+            <button
+              type="button"
+              onClick={onToggleLightingMode}
+              disabled={disabled}
+              aria-pressed={lightingMode === 'evening'}
+              aria-label={
+                lightingMode === 'daylight'
+                  ? 'Switch to stadium evening floodlight mode'
+                  : 'Switch to stadium daylight mode'
+              }
+              className={cn(
+                btnClass,
+                lightingMode === 'evening' && 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+              )}
+            >
+              {lightingMode === 'daylight' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true" />
+              )}
+              <span>{lightingMode === 'daylight' ? 'Daylight' : 'Evening'}</span>
             </button>
           )}
 

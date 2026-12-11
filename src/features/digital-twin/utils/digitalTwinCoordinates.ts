@@ -150,10 +150,17 @@ export function computeDirectionalCameraPreset(
       left: [-distance, 35, 0],
       right: [distance, 35, 0],
       top: [0, distance, 0.5],
+      interior: [0, 26, -112],
+      underside: [0, 12, -55],
+    };
+    const fallbackTargets: Partial<Record<DigitalTwinCameraPresetId, [number, number, number]>> = {
+      interior: [0, 2, 24],
+      underside: [0, 39, -125],
     };
     return {
       ...base,
       position: offsets[presetId],
+      target: fallbackTargets[presetId] ?? base.target,
     };
   }
 
@@ -169,6 +176,13 @@ export function computeDirectionalCameraPreset(
     right: [distance, distance * 0.16, 0],
     // Small +Z epsilon keeps Three.js up-vector stable directly overhead
     top: [0, distance * 1.15, Math.max(radius * 0.02, 0.1)],
+    interior: [0, Math.max(radius * 0.075, 4), -radius * 0.44],
+    underside: [0, -Math.max(radius * 0.03, 1.5), -radius * 0.2],
+  };
+
+  const targetOverrides: Partial<Record<DigitalTwinCameraPresetId, [number, number, number]>> = {
+    interior: [center.x, Math.max(center.y - radius * 0.08, 1), center.z + radius * 0.1],
+    underside: [center.x, center.y + radius * 0.09, center.z - radius * 0.52],
   };
 
   const [dx, dy, dz] = offsets[presetId];
@@ -179,7 +193,7 @@ export function computeDirectionalCameraPreset(
       roundMillimeter(center.y + dy),
       roundMillimeter(center.z + dz),
     ],
-    target: [center.x, center.y, center.z],
+    target: targetOverrides[presetId] ?? [center.x, center.y, center.z],
     near: Math.max(radius / 500, 0.1),
     far: Math.max(distance * 20, 2000),
     minDistance: Math.max(radius * 0.15, 1),

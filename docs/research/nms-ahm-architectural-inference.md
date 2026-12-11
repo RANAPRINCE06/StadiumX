@@ -53,52 +53,47 @@
 
 ## 2. GLB Scene Graph & Node Naming Contract
 
-To integrate cleanly with StadiumX's existing `DigitalTwinCanvas` / `DigitalTwinModel` layer toggles and approximate section highlighting, the generated binary GLB (`public/models/nms-ahm-estimated-v1.glb`) strictly uses descriptive structural node groups inside Three.js `THREE_JS_Y_UP` meters:
+To integrate cleanly with StadiumX's existing `DigitalTwinCanvas` / `DigitalTwinModel` layer toggles and approximate section highlighting, the generated binary GLB (`public/models/nms-ahm-estimated-v1.glb`, version `2.0.0-estimated`) strictly uses descriptive structural node groups inside Three.js `THREE_JS_Y_UP` meters:
 
 ```
 NMS_AHM_ESTIMATED_ROOT
 ├── Ground_And_Pitch
-│   ├── Turf_Outfield_Oval
+│   ├── Turf_Outfield_Oval (8-ring vertex-shaded mowed grass bands)
 │   ├── Boundary_Skirt_Apron
+│   ├── Boundary_Cushion_Ring
 │   ├── Inner_30Yard_Circle
-│   ├── Central_Pitch_Square
-│   └── Active_Wicket_Strip
+│   ├── Central_Pitch_Square (9-strip clay table)
+│   ├── Active_Wicket_Strip
+│   ├── Pitch_Crease_Markings
+│   └── North_South_Sightscreens
 ├── Lower_Tier_Bowl
-│   ├── BLOCK_LOWER_N (North / Reliance End)
-│   ├── BLOCK_LOWER_NNE
-│   ├── BLOCK_LOWER_ENE
-│   ├── BLOCK_LOWER_E (East Stand)
-│   ├── BLOCK_LOWER_ESE
-│   ├── BLOCK_LOWER_SSE
-│   ├── BLOCK_LOWER_S (South / Adani End)
-│   ├── BLOCK_LOWER_SSW
-│   ├── BLOCK_LOWER_WSW
-│   ├── BLOCK_LOWER_W (West Lower Stand)
-│   ├── BLOCK_LOWER_WNW
-│   └── BLOCK_LOWER_NNW
+│   ├── BLOCK_LOWER_N (Jio End / Historical GMDC corridor — Estimated)
+│   ├── BLOCK_LOWER_NNE .. BLOCK_LOWER_SSE
+│   ├── BLOCK_LOWER_S (Adani Pavilion End — Estimated)
+│   ├── BLOCK_LOWER_SSW .. BLOCK_LOWER_NNW
+│   ├── Lower_Bowl_Concrete_Aisles
+│   ├── Lower_Bowl_Vomitories
+│   └── Lower_Seat_Instances (4,752 GPU-instanced seat shells)
 ├── Hospitality_And_Facade
 │   ├── MidTier_Club_Fascia
+│   ├── Corporate_Box_Mullions_76
 │   ├── MidTier_LED_Ribbon
-│   ├── West_Pavilion_Clubhouse
+│   ├── West_Pavilion_Clubhouse (multi-tier curved glazed hospitality decks)
 │   ├── Elevated_Podium_Deck
+│   ├── Exterior_Concourse_Facade_Drum
+│   ├── Exterior_Site_Plaza_Base
 │   ├── North_Approach_Ramp
-│   └── Exterior_YColumns_42Bays
+│   ├── Exterior_YColumns_42Bays
+│   └── Exterior_Roof_PipePiers_42Bays
 ├── Upper_Tier_Bowl
-│   ├── BLOCK_UPPER_N
-│   ├── BLOCK_UPPER_NNE
-│   ├── BLOCK_UPPER_ENE
-│   ├── BLOCK_UPPER_E
-│   ├── BLOCK_UPPER_ESE
-│   ├── BLOCK_UPPER_SSE
-│   ├── BLOCK_UPPER_S
-│   ├── BLOCK_UPPER_SSW
-│   ├── BLOCK_UPPER_WSW
-│   ├── BLOCK_UPPER_W
-│   ├── BLOCK_UPPER_WNW
-│   └── BLOCK_UPPER_NNW
+│   ├── BLOCK_UPPER_N .. BLOCK_UPPER_NNW (12 steeper parabolic sectors)
+│   ├── Upper_Bowl_Concrete_Aisles
+│   ├── Upper_Bowl_Vomitories
+│   └── Upper_Seat_Instances (8,064 GPU-instanced seat shells)
 └── Roof_Canopy
-    ├── PTFE_Tensile_Membrane_Canopy
-    ├── Roof_Outer_Truss_Ring
-    ├── Roof_Radial_Ribs_42
-    └── Roof_Inner_LED_Lighting_Ring
+    ├── PTFE_Tensile_Membrane_Canopy (168-seg scalloped hypar membrane)
+    ├── Roof_Outer_Truss_Ring (bi-chord planar perimeter ring + 84 diagonal struts)
+    ├── Roof_Inner_Tension_Ring
+    ├── Roof_Radial_Ribs_42 (42 ridge arms + underside cables + mid cable loop)
+    └── Roof_Inner_LED_Lighting_Ring (continuous bar + 42 luminaire pods)
 ```

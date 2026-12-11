@@ -31,7 +31,7 @@ export const NMS_ESTIMATED_REFERENCE_MANIFEST = {
   stadiumCode: 'NMS-AHM',
   stadiumName: 'Narendra Modi Stadium',
   modelName: 'Narendra Modi Stadium — Approximate Visual Reference',
-  modelVersion: '1.0.0-estimated',
+  modelVersion: '2.0.0-estimated',
   assetUrl: '/models/nms-ahm-estimated-v1.glb',
   manifestPath: '/models/nms-ahm-estimated-v1.manifest.json',
   format: 'glb' as const,
@@ -41,11 +41,12 @@ export const NMS_ESTIMATED_REFERENCE_MANIFEST = {
   coordinateFrame: 'THREE_JS_Y_UP' as const,
   coordinateUnits: 'METERS' as const,
   checksumSha256:
-    '4130a629c9ebb3e3dfc8216b28f0f9640aaabc9d618c847b5537ce10bb4c9dd0',
-  fileSizeBytes: 615508,
-  meshCount: 39,
-  triangleCount: 20159,
-  boundsMeters: { x: 296, y: 41.44, z: 373.65 },
+    '0f7dc4e4519619bee65c2505b6fbc0125709174f2ed9d9991d8878abd6e7db36',
+  fileSizeBytes: 4427992,
+  meshCount: 53,
+  triangleCount: 40308,
+  instancedSeatUnits: { lower: 4752, upper: 8064, total: 12816 },
+  boundsMeters: { x: 392, y: 43.98, z: 490 },
 } as const;
 
 export const NMS_ESTIMATED_SECTORS: readonly EstimatedStandSectorInfo[] = [
@@ -209,12 +210,41 @@ export function applyLayerVisibilityToScene(
 const isolatedBlockMeshes = new WeakSet<THREE.Mesh>();
 const originalEmissiveColors = new WeakMap<THREE.Material, THREE.Color>();
 const originalEmissiveIntensities = new WeakMap<THREE.Material, number>();
+const originalInstanceColors = new WeakMap<THREE.InstancedMesh, Float32Array>();
+const CYAN_SEAT_HIGHLIGHT = new THREE.Color(0x22d3ee);
 
 export function applySectorHighlightToScene(
   root: THREE.Object3D,
   selectedBlockName: string | null,
 ): void {
   root.traverse((obj) => {
+    // Highlight matching instanced seat units in Lower_Seat_Instances / Upper_Seat_Instances
+    if (obj instanceof THREE.InstancedMesh && obj.instanceColor) {
+      const ranges = obj.userData?.sectorBlockRanges as
+        | Record<string, [number, number]>
+        | undefined;
+      if (!ranges) return;
+
+      if (!originalInstanceColors.has(obj)) {
+        originalInstanceColors.set(
+          obj,
+          new Float32Array(obj.instanceColor.array as Float32Array),
+        );
+      }
+      const baseline = originalInstanceColors.get(obj)!;
+      (obj.instanceColor.array as Float32Array).set(baseline);
+
+      const matchRange = selectedBlockName ? ranges[selectedBlockName] : undefined;
+      if (matchRange) {
+        const [start, count] = matchRange;
+        for (let i = start; i < start + count; i++) {
+          obj.setColorAt(i, CYAN_SEAT_HIGHLIGHT);
+        }
+      }
+      obj.instanceColor.needsUpdate = true;
+      return;
+    }
+
     if (!(obj instanceof THREE.Mesh) || !obj.material) return;
     if (!isSelectableStandBlockName(obj.name)) return;
 
