@@ -21,6 +21,7 @@ import {
 import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCard';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
+import { usePublicBookingReadiness } from '@/features/onboarding/hooks/useOnboardingData';
 import {
   DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY,
   type DigitalTwinOverlayVisibility,
@@ -132,6 +133,7 @@ export default function VenueExplorer() {
   });
 
   const publishedModelQuery = usePublishedDigitalTwinManifest(effectiveStadiumId);
+  const bookingReadinessQuery = usePublicBookingReadiness(effectiveStadiumId);
 
   const activeStadium =
     explorerData.stadium ??
@@ -373,6 +375,7 @@ export default function VenueExplorer() {
                   initialReferencePreviewActive={true}
                   onExitReferencePreview={() => setIsStandaloneReferenceOpen(false)}
                   onSwitchTo2D={() => setIsStandaloneReferenceOpen(false)}
+                  bookingReadiness={bookingReadinessQuery.data ?? null}
                 />
               </Suspense>
             </div>
@@ -427,6 +430,7 @@ export default function VenueExplorer() {
                 onChangeViewMode={setViewMode}
                 overlayVisibility={overlayVisibility}
                 onChangeOverlayVisibility={setOverlayVisibility}
+                bookingReadiness={bookingReadinessQuery.data ?? null}
                 isLoading={explorerData.isLoading}
                 error={explorerData.error}
               />

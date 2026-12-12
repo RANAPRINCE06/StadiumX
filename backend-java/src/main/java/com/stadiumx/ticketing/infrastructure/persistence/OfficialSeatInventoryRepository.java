@@ -1,0 +1,52 @@
+package com.stadiumx.ticketing.infrastructure.persistence;
+
+import com.stadiumx.ticketing.infrastructure.persistence.entity.OfficialSeatInventoryEntity;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public interface OfficialSeatInventoryRepository extends JpaRepository<OfficialSeatInventoryEntity, UUID> {
+
+    @Query("""
+            SELECT s FROM OfficialSeatInventoryEntity s
+            WHERE s.stadiumId = :stadiumId
+              AND UPPER(s.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+              AND (:eventId IS NULL OR s.eventId = :eventId)
+            ORDER BY s.sectionCode ASC, s.rowCode ASC, s.seatNumber ASC
+            """)
+    List<OfficialSeatInventoryEntity> findPublishedByStadiumId(
+            @Param("stadiumId") UUID stadiumId,
+            @Param("eventId") String eventId
+    );
+
+    @Query("""
+            SELECT s FROM OfficialSeatInventoryEntity s
+            WHERE s.stadiumId = :stadiumId
+              AND (:eventId IS NULL OR s.eventId = :eventId)
+            ORDER BY s.sectionCode ASC, s.rowCode ASC, s.seatNumber ASC
+            """)
+    List<OfficialSeatInventoryEntity> findAllByStadiumIdForOperator(
+            @Param("stadiumId") UUID stadiumId,
+            @Param("eventId") String eventId
+    );
+
+    boolean existsByStadiumIdAndOfficialSeatCodeIgnoreCase(UUID stadiumId, String officialSeatCode);
+
+    @Query("""
+            SELECT COUNT(s) FROM OfficialSeatInventoryEntity s
+            WHERE s.stadiumId = :stadiumId
+              AND UPPER(s.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+            """)
+    long countPublishedByStadiumId(@Param("stadiumId") UUID stadiumId);
+
+    @Query("""
+            SELECT COUNT(s) FROM OfficialSeatInventoryEntity s
+            WHERE s.stadiumId = :stadiumId
+              AND UPPER(s.provenanceStatus) NOT IN ('VERIFIED', 'PUBLISHED')
+            """)
+    long countUnpublishedByStadiumId(@Param("stadiumId") UUID stadiumId);
+}

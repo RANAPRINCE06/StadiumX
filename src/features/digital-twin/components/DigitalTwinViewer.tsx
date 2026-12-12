@@ -17,6 +17,8 @@ import {
   extractVisualSeatSelection,
   findRepresentativeSeatInBlock,
 } from '../utils/seatExplorationUtils';
+import { assessTicketingReadinessForViewer } from '@/features/onboarding/utils/readinessUtils';
+import type { StadiumBookingReadinessDto } from '@/features/onboarding/types/onboarding';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useAppStore } from '@/shared/store/useAppStore';
@@ -91,6 +93,7 @@ export interface DigitalTwinViewerProps {
   onExitReferencePreview?: () => void;
   onSwitchTo2D?: () => void;
   webglSupportedOverride?: boolean;
+  bookingReadiness?: StadiumBookingReadinessDto | null;
 }
 
 export default function DigitalTwinViewer({
@@ -115,6 +118,7 @@ export default function DigitalTwinViewer({
   onExitReferencePreview,
   onSwitchTo2D,
   webglSupportedOverride,
+  bookingReadiness = null,
 }: DigitalTwinViewerProps) {
   const backendRole = useAppStore((state) => state.backendRole);
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
@@ -684,6 +688,11 @@ export default function DigitalTwinViewer({
                 onReturnToOverview={handleReturnToOverview}
                 onClearSelection={handleClearSeatAndSector}
                 onBrowseSampleEvents={() => setCurrentScreen('events')}
+                ticketingAssessmentOverride={assessTicketingReadinessForViewer({
+                  stadiumCode: stadium.code,
+                  modelProvenanceStatus: validation.provenanceStatus,
+                  readiness: bookingReadiness,
+                })}
               />
             </div>
           )}

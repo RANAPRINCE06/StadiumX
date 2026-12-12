@@ -1,6 +1,7 @@
 import {
   Box,
   Building2,
+  Database,
   LayoutDashboard,
   QrCode,
   Radio,
@@ -14,6 +15,7 @@ export type OperationsScreenId =
   | 'zenith'
   | 'scan'
   | 'model-governance'
+  | 'onboarding'
   | 'live'
   | 'venues'
   | 'profile';
@@ -32,6 +34,7 @@ const OPERATIONS_LINKS: ReadonlyArray<{
   { id: 'zenith', label: 'Command Center', icon: LayoutDashboard },
   { id: 'scan', label: 'Gate Scanner', icon: QrCode },
   { id: 'model-governance', label: '3D Model Governance', icon: Box },
+  { id: 'onboarding', label: 'Data Onboarding', icon: Database },
   { id: 'live', label: 'Live Alerts', icon: Radio },
   { id: 'venues', label: 'Venue Explorer', icon: Building2 },
   { id: 'profile', label: 'Profile & Session', icon: UserCircle2 },

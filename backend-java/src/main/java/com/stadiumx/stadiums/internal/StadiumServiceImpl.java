@@ -192,6 +192,7 @@ public class StadiumServiceImpl implements StadiumPublicService {
         verifyStadiumExists(stadiumId);
         return stadiumLevelRepository.findByStadiumIdOrderByLevelIndexAsc(stadiumId)
                 .stream()
+                .filter(level -> level.getStatus() == null || "ACTIVE".equalsIgnoreCase(level.getStatus()))
                 .map(this::toLevelDto)
                 .toList();
     }

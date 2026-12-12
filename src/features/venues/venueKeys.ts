@@ -93,4 +93,14 @@ export const venueKeys = {
     [...venueKeys.stadium(stadiumId), '3d-model', 'history'] as const,
   model3DDetail: (stadiumId: string, modelId: string) =>
     [...venueKeys.stadium(stadiumId), '3d-model', 'detail', modelId.trim()] as const,
+  onboardingPackages: (stadiumId: string) =>
+    [...venueKeys.stadium(stadiumId), 'onboarding', 'packages'] as const,
+  onboardingPackage: (packageId: string) =>
+    ['venues', 'onboarding', 'package', packageId] as const,
+  bookingReadiness: (stadiumId: string, scope: 'public' | 'operator' = 'public', eventId?: string | null) =>
+    [...venueKeys.stadium(stadiumId), 'ticketing', 'readiness', scope, eventId ?? 'all'] as const,
+  officialSeats: (stadiumId: string, scope: 'public' | 'operator' = 'public', eventId?: string | null) =>
+    [...venueKeys.stadium(stadiumId), 'ticketing', 'seats', scope, eventId ?? 'all'] as const,
+  ticketingProviders: () =>
+    ['venues', 'ticketing', 'providers'] as const,
 };

@@ -65,11 +65,18 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/stadiums/*/3d-models/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         // Public Stadium Catalog Endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/**").permitAll()
+                        // Public Ticketing Readiness & Published Official Seats
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/stadiums/*/readiness").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/stadiums/*/seats").permitAll()
                         // Public General API Endpoints
                         .requestMatchers("/api/v1/public/**").permitAll()
                         // Role-guarded paths
                         .requestMatchers("/api/v1/admin/**").hasRole("COMMAND_ADMIN")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers("/api/v1/onboarding/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers("/api/v1/ticketing/providers/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers("/api/v1/ticketing/stadiums/*/seats/all").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers("/api/v1/ticketing/stadiums/*/readiness/operator").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         // All other APIs require authentication
                         .anyRequest().authenticated()
                 )

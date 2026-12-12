@@ -12,6 +12,7 @@ import {
   NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
 import { cn } from '@/shared/lib/utils';
+import type { StadiumBookingReadinessDto } from '@/features/onboarding/types/onboarding';
 import type {
   FacilityType,
   SeatingSectionDto,
@@ -72,6 +73,7 @@ export interface VenueStructurePanelProps {
   overlayVisibility?: DigitalTwinOverlayVisibility;
   onChangeOverlayVisibility?: (next: DigitalTwinOverlayVisibility) => void;
   webglSupportedOverride?: boolean;
+  bookingReadiness?: StadiumBookingReadinessDto | null;
   isLoading: boolean;
   error: unknown;
 }
@@ -99,6 +101,7 @@ export function VenueStructurePanel({
   overlayVisibility,
   onChangeOverlayVisibility,
   webglSupportedOverride,
+  bookingReadiness = null,
   isLoading,
   error,
 }: VenueStructurePanelProps) {
@@ -302,6 +305,7 @@ export function VenueStructurePanel({
             onRetryManifest={onRetryManifest}
             onSwitchTo2D={() => handleChangeViewMode('2d')}
             webglSupportedOverride={webglSupportedOverride}
+            bookingReadiness={bookingReadiness}
           />
         </Suspense>
       )}

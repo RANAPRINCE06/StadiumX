@@ -16,6 +16,7 @@ import Home from '@/screens/Home';
 const GlobalMap = lazy(() => import('@/screens/GlobalMap'));
 const VenueExplorer = lazy(() => import('@/screens/VenueExplorer'));
 const ModelGovernance = lazy(() => import('@/screens/ModelGovernance'));
+const DataOnboarding = lazy(() => import('@/screens/DataOnboarding'));
 const ZenithCommand = lazy(() => import('@/screens/ZenithCommand'));
 const LiveDashboard = lazy(() => import('@/screens/LiveDashboard'));
 const NavigationRoute = lazy(() => import('@/screens/NavigationRoute'));
@@ -186,6 +187,7 @@ export default function App() {
           {currentScreen === 'map' && <GlobalMap />}
           {currentScreen === 'venues' && <VenueExplorer />}
           {currentScreen === 'model-governance' && <ModelGovernance />}
+          {currentScreen === 'onboarding' && <DataOnboarding />}
           {currentScreen === 'zenith' && <ZenithCommand user={user} />}
           {currentScreen === 'live' && <LiveDashboard />}
           {currentScreen === 'nav' && <NavigationRoute />}
