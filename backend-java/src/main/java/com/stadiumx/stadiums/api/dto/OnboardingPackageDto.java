@@ -23,6 +23,8 @@ public record OnboardingPackageDto(
         String submittedBy,
         String reviewedBy,
         Instant reviewedAt,
+        String reviewDecision,
+        String reviewNotes,
         String verifiedBy,
         Instant verifiedAt,
         String publishedBy,

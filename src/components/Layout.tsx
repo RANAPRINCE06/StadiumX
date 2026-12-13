@@ -148,6 +148,14 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
     group: 'operations',
     roles: ['staff', 'admin'],
   },
+  {
+    id: 'spatial-review',
+    label: 'Spatial Review',
+    icon: Compass,
+    activeScreens: ['spatial-review'],
+    group: 'operations',
+    roles: ['staff', 'admin'],
+  },
 ];
 
 export function getVisibleSidebarItems(activeRole: UserRole): NavItemConfig[] {

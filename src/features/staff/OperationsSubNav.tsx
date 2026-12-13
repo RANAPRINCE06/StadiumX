@@ -1,6 +1,7 @@
 import {
   Box,
   Building2,
+  Compass,
   Database,
   LayoutDashboard,
   QrCode,
@@ -16,6 +17,7 @@ export type OperationsScreenId =
   | 'scan'
   | 'model-governance'
   | 'onboarding'
+  | 'spatial-review'
   | 'live'
   | 'venues'
   | 'profile';
@@ -35,6 +37,7 @@ const OPERATIONS_LINKS: ReadonlyArray<{
   { id: 'scan', label: 'Gate Scanner', icon: QrCode },
   { id: 'model-governance', label: '3D Model Governance', icon: Box },
   { id: 'onboarding', label: 'Data Onboarding', icon: Database },
+  { id: 'spatial-review', label: 'Spatial Review', icon: Compass },
   { id: 'live', label: 'Live Alerts', icon: Radio },
   { id: 'venues', label: 'Venue Explorer', icon: Building2 },
   { id: 'profile', label: 'Profile & Session', icon: UserCircle2 },

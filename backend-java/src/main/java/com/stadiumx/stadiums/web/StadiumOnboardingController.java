@@ -5,7 +5,9 @@ import com.stadiumx.stadiums.api.StadiumOnboardingService;
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand;
 import com.stadiumx.stadiums.api.dto.OnboardingDecisionCommand;
 import com.stadiumx.stadiums.api.dto.OnboardingPackageDto;
+import com.stadiumx.stadiums.api.dto.OnboardingPackageReviewDetailDto;
 import com.stadiumx.stadiums.api.dto.OnboardingValidationReportDto;
+import com.stadiumx.stadiums.api.dto.RecordOnboardingReviewCommand;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +18,8 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -76,6 +80,34 @@ public class StadiumOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(onboardingService.getPackage(packageId)));
     }
 
+    @GetMapping("/packages/{packageId}/review")
+    @PreAuthorize("hasAnyRole('STAFF', 'COMMAND_ADMIN')")
+    @Operation(summary = "Retrieve complete spatial quality assessment, comparison diff, 2D review geometry, and audit history")
+    public ResponseEntity<ApiResponse<OnboardingPackageReviewDetailDto>> getPackageReviewDetail(
+            @PathVariable UUID packageId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(onboardingService.getPackageReviewDetail(packageId)));
+    }
+
+    @PostMapping("/packages/{packageId}/review")
+    @PreAuthorize("hasAnyRole('STAFF', 'COMMAND_ADMIN')")
+    @Operation(summary = "Record an auditable staff or admin review decision without bypassing verification/publication gates")
+    public ResponseEntity<ApiResponse<OnboardingPackageDto>> recordPackageReview(
+            @PathVariable UUID packageId,
+            @Valid @RequestBody RecordOnboardingReviewCommand command,
+            Principal principal,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                onboardingService.recordReview(
+                        packageId,
+                        command,
+                        resolveActor(principal),
+                        resolveRole(authentication)
+                )
+        ));
+    }
+
     @PostMapping("/packages/{packageId}/verify")
     @PreAuthorize("hasRole('COMMAND_ADMIN')")
     @Operation(summary = "Approve technical + real-world verification for a committed onboarding package")
@@ -132,5 +164,17 @@ public class StadiumOnboardingController {
         return principal != null && principal.getName() != null && !principal.getName().isBlank()
                 ? principal.getName()
                 : "unknown-operator";
+    }
+
+    private static String resolveRole(Authentication authentication) {
+        if (authentication == null || authentication.getAuthorities() == null) {
+            return null;
+        }
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .filter(a -> a != null && a.startsWith("ROLE_"))
+                .map(a -> a.substring("ROLE_".length()))
+                .findFirst()
+                .orElse(null);
     }
 }

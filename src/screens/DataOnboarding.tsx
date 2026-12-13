@@ -81,6 +81,7 @@ export interface DataOnboardingProps {
 export default function DataOnboarding({ authOverride }: DataOnboardingProps = {}) {
   const storeBackendRole = useAppStore((s) => s.backendRole);
   const storeBackendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const setCurrentScreen = useAppStore((s) => s.setCurrentScreen);
   const authState: GovernanceAuthState = authOverride ?? {
     backendRole: storeBackendRole,
     backendSyncStatus: storeBackendSyncStatus,
@@ -663,6 +664,17 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                       )}
                     </div>
 
+                    {!pkg.dryRun && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setCurrentScreen('spatial-review')}
+                          className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-cyan-200 hover:bg-cyan-500/20"
+                        >
+                          Open Spatial Review
+                        </button>
+                      </div>
+                    )}
                     {isAdmin && !pkg.dryRun && (
                       <div className="flex flex-wrap gap-1.5">
                         {pkg.status === 'PENDING_VERIFICATION' && (

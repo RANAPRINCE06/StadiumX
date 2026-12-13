@@ -110,6 +110,8 @@ export interface OnboardingPackageDto {
   submittedBy: string;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  reviewDecision?: string | null;
+  reviewNotes?: string | null;
   verifiedBy: string | null;
   verifiedAt: string | null;
   publishedBy: string | null;
@@ -199,4 +201,79 @@ export interface CreateOnboardingPackageCommand {
     externalSeatRef?: string;
     sourceAttribution?: string;
   }>;
+}
+
+export type OnboardingReviewDecision =
+  | 'APPROVED_FOR_VERIFICATION'
+  | 'NEEDS_CHANGES'
+  | 'ESCALATED'
+  | 'REJECTED';
+
+export interface RecordOnboardingReviewCommand {
+  decision: OnboardingReviewDecision;
+  notes?: string | null;
+}
+
+export interface OnboardingReviewHistoryDto {
+  id: string;
+  packageId: string;
+  actionType: string;
+  decision: string | null;
+  previousStatus: string;
+  newStatus: string;
+  actor: string;
+  actorRole: string | null;
+  notes: string | null;
+  qualityErrorCount: number;
+  qualityWarningCount: number;
+  createdAt: string;
+}
+
+export interface OnboardingComparisonItemDto {
+  entityScope: string;
+  identifier: string;
+  displayName: string;
+  changeType: 'ADDED' | 'MODIFIED' | 'CONFLICT' | 'POTENTIAL_REMOVAL' | 'UNCHANGED';
+  submittedSummary: string | null;
+  existingSummary: string | null;
+  existingProvenanceStatus: string | null;
+  changedFields: string[];
+}
+
+export interface SpatialReviewFeatureDto {
+  featureId: string;
+  entityScope: 'STADIUM_BOUNDARY' | 'VENUE_GATE' | 'STADIUM_FACILITY' | 'SEATING_SECTION' | 'COORDINATE_REFERENCE';
+  sourceOrigin: 'SUBMITTED_PACKAGE' | 'EXISTING_APPROVED' | 'STADIUM_BOUNDARY';
+  identifier: string;
+  displayName: string;
+  levelIndex: number | null;
+  levelId: string | null;
+  levelName: string | null;
+  provenanceStatus: string;
+  changeType: string;
+  longitude: number | null;
+  latitude: number | null;
+  localX: number | null;
+  localY: number | null;
+  localPolygon: number[][] | null;
+  geographicPolygon: number[][] | null;
+  coordinateFrame: string;
+  hasError: boolean;
+  hasWarning: boolean;
+  issueCodes: string[];
+  metadata: Record<string, unknown>;
+}
+
+export interface OnboardingPackageReviewDetailDto {
+  packageSummary: OnboardingPackageDto;
+  stadiumCode: string;
+  stadiumName: string;
+  authoritativeBoundaryEvaluated: boolean;
+  boundaryNotice: string;
+  submittedPackage: CreateOnboardingPackageCommand | null;
+  qualityIssues: OnboardingValidationIssueDto[];
+  comparisonItems: OnboardingComparisonItemDto[];
+  comparisonCounts: Record<string, number>;
+  spatialFeatures: SpatialReviewFeatureDto[];
+  reviewHistory: OnboardingReviewHistoryDto[];
 }

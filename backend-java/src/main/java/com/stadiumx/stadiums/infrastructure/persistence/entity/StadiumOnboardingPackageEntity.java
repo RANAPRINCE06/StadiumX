@@ -98,6 +98,12 @@ public class StadiumOnboardingPackageEntity extends BaseEntity {
     @Column(name = "withdrawal_reason", columnDefinition = "TEXT")
     private String withdrawalReason;
 
+    @Column(name = "review_decision", length = 32)
+    private String reviewDecision;
+
+    @Column(name = "review_notes", columnDefinition = "TEXT")
+    private String reviewNotes;
+
     public StadiumOnboardingPackageEntity() {
     }
 
@@ -331,5 +337,21 @@ public class StadiumOnboardingPackageEntity extends BaseEntity {
 
     public void setWithdrawalReason(String withdrawalReason) {
         this.withdrawalReason = withdrawalReason;
+    }
+
+    public String getReviewDecision() {
+        return reviewDecision;
+    }
+
+    public void setReviewDecision(String reviewDecision) {
+        this.reviewDecision = reviewDecision;
+    }
+
+    public String getReviewNotes() {
+        return reviewNotes;
+    }
+
+    public void setReviewNotes(String reviewNotes) {
+        this.reviewNotes = reviewNotes;
     }
 }

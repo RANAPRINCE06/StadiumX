@@ -97,6 +97,8 @@ export const venueKeys = {
     [...venueKeys.stadium(stadiumId), 'onboarding', 'packages'] as const,
   onboardingPackage: (packageId: string) =>
     ['venues', 'onboarding', 'package', packageId] as const,
+  onboardingPackageReview: (packageId: string) =>
+    ['venues', 'onboarding', 'package', packageId, 'review'] as const,
   bookingReadiness: (stadiumId: string, scope: 'public' | 'operator' = 'public', eventId?: string | null) =>
     [...venueKeys.stadium(stadiumId), 'ticketing', 'readiness', scope, eventId ?? 'all'] as const,
   officialSeats: (stadiumId: string, scope: 'public' | 'operator' = 'public', eventId?: string | null) =>

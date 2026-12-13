@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { venueKeys } from '@/features/venues/venueKeys';
 import {
   checkTicketingProviderHealth,
+  fetchOnboardingPackageReview,
   fetchOperatorBookingReadiness,
   fetchOperatorOfficialSeats,
   fetchPublicBookingReadiness,
@@ -10,12 +11,16 @@ import {
   listStadiumOnboardingPackages,
   previewOnboardingPackage,
   publishOnboardingPackage,
+  recordOnboardingPackageReview,
   rejectOnboardingPackage,
   submitOnboardingPackage,
   verifyOnboardingPackage,
   withdrawOnboardingPackage,
 } from '../api/onboardingApi';
-import type { CreateOnboardingPackageCommand } from '../types/onboarding';
+import type {
+  CreateOnboardingPackageCommand,
+  RecordOnboardingReviewCommand,
+} from '../types/onboarding';
 
 export function usePublicBookingReadiness(
   stadiumId: string | null | undefined,
@@ -96,6 +101,46 @@ export function useOnboardingPackages(
   });
 }
 
+export function useOnboardingPackageReview(
+  packageId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  const cleanId = packageId?.trim() ?? '';
+  return useQuery({
+    queryKey: venueKeys.onboardingPackageReview(cleanId),
+    queryFn: () => fetchOnboardingPackageReview(cleanId),
+    enabled: Boolean(cleanId) && (options?.enabled ?? true),
+    retry: false,
+  });
+}
+
+export function useRecordOnboardingReviewMutation(
+  stadiumId: string | null | undefined,
+  packageId: string | null | undefined,
+) {
+  const queryClient = useQueryClient();
+  const cleanStadiumId = stadiumId?.trim() ?? '';
+  const cleanPkgId = packageId?.trim() ?? '';
+  return useMutation({
+    mutationFn: (command: RecordOnboardingReviewCommand) => {
+      if (!cleanPkgId) {
+        return Promise.reject(new Error('packageId is required'));
+      }
+      return recordOnboardingPackageReview(cleanPkgId, command);
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        cleanPkgId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackageReview(cleanPkgId) })
+          : Promise.resolve(),
+        cleanStadiumId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackages(cleanStadiumId) })
+          : Promise.resolve(),
+      ]);
+    },
+  });
+}
+
 export function usePreviewOnboardingMutation() {
   return useMutation({
     mutationFn: (command: CreateOnboardingPackageCommand) => previewOnboardingPackage(command),
@@ -107,13 +152,16 @@ export function useSubmitOnboardingMutation(stadiumId: string | null | undefined
   const cleanId = stadiumId?.trim() ?? '';
   return useMutation({
     mutationFn: (command: CreateOnboardingPackageCommand) => submitOnboardingPackage(command),
-    onSuccess: async () => {
-      if (cleanId) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackages(cleanId) }),
-          queryClient.invalidateQueries({ queryKey: venueKeys.stadium(cleanId) }),
-        ]);
-      }
+    onSuccess: async (created) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackageReview(created.id) }),
+        cleanId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackages(cleanId) })
+          : Promise.resolve(),
+        cleanId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.stadium(cleanId) })
+          : Promise.resolve(),
+      ]);
     },
   });
 }
@@ -138,13 +186,16 @@ export function useOnboardingDecisionMutation(stadiumId: string | null | undefin
           return withdrawOnboardingPackage(params.packageId, params.reason ?? 'Withdrawn by admin');
       }
     },
-    onSuccess: async () => {
-      if (cleanId) {
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackages(cleanId) }),
-          queryClient.invalidateQueries({ queryKey: venueKeys.stadium(cleanId) }),
-        ]);
-      }
+    onSuccess: async (_data, vars) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackageReview(vars.packageId) }),
+        cleanId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackages(cleanId) })
+          : Promise.resolve(),
+        cleanId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.stadium(cleanId) })
+          : Promise.resolve(),
+      ]);
     },
   });
 }

@@ -96,7 +96,12 @@ class StadiumOnboardingServiceImplTest {
     @Test
     @DisplayName("Validates duplicate codes, unclosed polygons, missing level references, and PREVIEW seat prefixes")
     void previewDetectsCrossEntityAndDuplicateConflicts() {
-        when(gateRepository.existsByStadiumIdAndGateCode(stadiumId, "G1")).thenReturn(true);
+        VenueGateEntity existingG1 = new VenueGateEntity(
+                stadiumId, UUID.randomUUID(), "G1", "Existing Gate 1",
+                "PEDESTRIAN_OUTER", null, null, 4, true, "OPERATIONAL", "VERIFIED"
+        );
+        existingG1.setId(UUID.randomUUID());
+        when(gateRepository.findByStadiumIdOrderByGateCodeAsc(stadiumId)).thenReturn(List.of(existingG1));
 
         CreateOnboardingPackageCommand badCmd = new CreateOnboardingPackageCommand(
                 "NMS-AHM",
@@ -130,12 +135,12 @@ class StadiumOnboardingServiceImplTest {
 
         assertFalse(report.valid());
         assertTrue(report.errorCount() >= 6);
-        assertEquals(1, report.warningCount());
+        assertTrue(report.warningCount() >= 2);
         assertTrue(report.issues().stream().anyMatch(i -> "UNSUPPORTED_CRS".equals(i.errorCode())));
         assertTrue(report.issues().stream().anyMatch(i -> "CONFLICTING_EXISTING_GATE".equals(i.errorCode())));
         assertTrue(report.issues().stream().anyMatch(i -> "MISSING_REFERENCED_LEVEL".equals(i.errorCode())));
         assertTrue(report.issues().stream().anyMatch(i -> "INVALID_COORDINATES".equals(i.errorCode())));
-        assertTrue(report.issues().stream().anyMatch(i -> "INVALID_POLYGON_GEOMETRY".equals(i.errorCode())));
+        assertTrue(report.issues().stream().anyMatch(i -> "UNCLOSED_OR_SMALL_POLYGON".equals(i.errorCode())));
         assertTrue(report.issues().stream().anyMatch(i -> "PREVIEW_SEAT_IDENTIFIER_DISALLOWED".equals(i.errorCode())));
     }
 

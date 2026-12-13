@@ -3,7 +3,9 @@ import type {
   CreateOnboardingPackageCommand,
   OfficialSeatInventoryDto,
   OnboardingPackageDto,
+  OnboardingPackageReviewDetailDto,
   OnboardingValidationReportDto,
+  RecordOnboardingReviewCommand,
   StadiumBookingReadinessDto,
   TicketingProviderStatusDto,
 } from '../types/onboarding';
@@ -150,6 +152,27 @@ export async function withdrawOnboardingPackage(
     {
       method: 'POST',
       body: JSON.stringify({ reason }),
+    },
+  );
+}
+
+export async function fetchOnboardingPackageReview(
+  packageId: string,
+): Promise<OnboardingPackageReviewDetailDto> {
+  return springFetch<OnboardingPackageReviewDetailDto>(
+    `/onboarding/packages/${encodeURIComponent(packageId)}/review`,
+  );
+}
+
+export async function recordOnboardingPackageReview(
+  packageId: string,
+  command: RecordOnboardingReviewCommand,
+): Promise<OnboardingPackageDto> {
+  return springFetch<OnboardingPackageDto>(
+    `/onboarding/packages/${encodeURIComponent(packageId)}/review`,
+    {
+      method: 'POST',
+      body: JSON.stringify(command),
     },
   );
 }

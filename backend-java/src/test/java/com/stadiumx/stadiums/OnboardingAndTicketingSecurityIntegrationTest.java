@@ -255,7 +255,34 @@ class OnboardingAndTicketingSecurityIntegrationTest {
                 .andExpect(jsonPath("$.data.unpublishedSeatCount").value(1))
                 .andExpect(jsonPath("$.data.checkoutEnabled").value(false));
 
-        // 5. STAFF cannot verify or publish; COMMAND_ADMIN cannot publish before verify
+        // 5. Review & Comparison Workflow (Milestone 2.11): FAN forbidden; STAFF inspects & records review without promoting provenance
+        mockMvc.perform(get("/api/v1/onboarding/packages/{pkgId}/review", packageId)
+                        .header("Authorization", "Bearer mock-token:" + fanUid))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/onboarding/packages/{pkgId}/review", packageId)
+                        .header("Authorization", "Bearer mock-token:" + fanUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"APPROVED_FOR_VERIFICATION\",\"notes\":\"Forbidden bypass attempt\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/onboarding/packages/{pkgId}/review", packageId)
+                        .header("Authorization", "Bearer mock-token:" + staffUid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stadiumCode").value(stadiumCode))
+                .andExpect(jsonPath("$.data.comparisonCounts.ADDED").value(4))
+                .andExpect(jsonPath("$.data.reviewHistory", hasSize(1)))
+                .andExpect(jsonPath("$.data.reviewHistory[0].actionType").value("SUBMITTED"));
+
+        mockMvc.perform(post("/api/v1/onboarding/packages/{pkgId}/review", packageId)
+                        .header("Authorization", "Bearer mock-token:" + staffUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"APPROVED_FOR_VERIFICATION\",\"notes\":\"Coordinates and sections inspected on 2D canvas\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewDecision").value("APPROVED_FOR_VERIFICATION"))
+                .andExpect(jsonPath("$.data.provenanceStatus").value("PENDING_VERIFICATION"));
+
+        // 5b. STAFF cannot verify or publish; COMMAND_ADMIN cannot publish before verify
         mockMvc.perform(post("/api/v1/onboarding/packages/{pkgId}/verify", packageId)
                         .header("Authorization", "Bearer mock-token:" + staffUid))
                 .andExpect(status().isForbidden());
@@ -307,6 +334,18 @@ class OnboardingAndTicketingSecurityIntegrationTest {
         mockMvc.perform(get("/api/v1/ticketing/stadiums/{id}/seats", stadiumId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(0)));
+
+        // 8. Audit & Review History retains all historical transitions in chronological order
+        mockMvc.perform(get("/api/v1/onboarding/packages/{pkgId}/review", packageId)
+                        .header("Authorization", "Bearer mock-token:" + staffUid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewHistory", hasSize(5)))
+                .andExpect(jsonPath("$.data.reviewHistory[0].actionType").value("SUBMITTED"))
+                .andExpect(jsonPath("$.data.reviewHistory[1].actionType").value("REVIEW_RECORDED"))
+                .andExpect(jsonPath("$.data.reviewHistory[2].actionType").value("VERIFIED"))
+                .andExpect(jsonPath("$.data.reviewHistory[3].actionType").value("PUBLISHED"))
+                .andExpect(jsonPath("$.data.reviewHistory[4].actionType").value("WITHDRAWN"))
+                .andExpect(jsonPath("$.data.reviewHistory[4].notes").value("Superseded by resurvey"));
     }
 
     private void ensureUser(String uid, UserRole role) {

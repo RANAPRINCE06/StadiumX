@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stadiumx.common.exception.BusinessValidationException;
 import com.stadiumx.common.exception.ResourceNotFoundException;
+import com.stadiumx.stadiums.api.CoordinateTransformationService;
 import com.stadiumx.stadiums.api.StadiumOnboardingService;
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand;
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand.CoordinateReferenceImportItem;
@@ -12,16 +13,23 @@ import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand.GateImportIt
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand.LevelImportItem;
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand.SeatImportItem;
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand.SectionImportItem;
-import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand.StadiumMetadataImportItem;
+import com.stadiumx.stadiums.api.dto.OnboardingComparisonItemDto;
 import com.stadiumx.stadiums.api.dto.OnboardingDecisionCommand;
 import com.stadiumx.stadiums.api.dto.OnboardingPackageDto;
+import com.stadiumx.stadiums.api.dto.OnboardingPackageReviewDetailDto;
+import com.stadiumx.stadiums.api.dto.OnboardingReviewHistoryDto;
 import com.stadiumx.stadiums.api.dto.OnboardingValidationIssueDto;
 import com.stadiumx.stadiums.api.dto.OnboardingValidationReportDto;
+import com.stadiumx.stadiums.api.dto.RecordOnboardingReviewCommand;
+import com.stadiumx.stadiums.api.dto.SpatialCoordinateReferenceDto;
+import com.stadiumx.stadiums.api.dto.SpatialPointDto;
+import com.stadiumx.stadiums.api.dto.SpatialReviewFeatureDto;
 import com.stadiumx.stadiums.infrastructure.persistence.SeatingSectionRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.SpatialCoordinateReferenceRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumFacilityRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumLevelRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumOnboardingPackageRepository;
+import com.stadiumx.stadiums.infrastructure.persistence.StadiumOnboardingReviewRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumOnboardingValidationIssueRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.VenueGateRepository;
@@ -31,9 +39,12 @@ import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumEntity;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumFacilityEntity;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumLevelEntity;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumOnboardingPackageEntity;
+import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumOnboardingReviewEntity;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.StadiumOnboardingValidationIssueEntity;
 import com.stadiumx.stadiums.infrastructure.persistence.entity.VenueGateEntity;
+import com.stadiumx.stadiums.internal.SpatialQualityAssessmentService.QualityAssessmentResult;
 import com.stadiumx.ticketing.api.OfficialSeatInventoryService;
+import com.stadiumx.ticketing.api.dto.OfficialSeatInventoryDto;
 import com.stadiumx.ticketing.api.dto.RegisterOfficialSeatCommand;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,7 +55,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.locationtech.jts.geom.Coordinate;
@@ -53,20 +64,15 @@ import org.locationtech.jts.geom.LinearRing;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.PrecisionModel;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
 
-    private static final Set<String> SUPPORTED_CRS = Set.of(
-            "EPSG:4326", "EPSG:32643", "LOCAL_METERS", "LOCAL_THREE_Y_UP"
-    );
-    private static final Set<String> ALLOWED_SPATIAL_TYPES = Set.of(
-            "SEATING_SECTION", "NAVIGATION_NODE", "VENUE_3D_ANCHOR"
-    );
-    private static final List<String> DISALLOWED_PREVIEW_PREFIXES = List.of(
-            "PREVIEW-", "ESTIMATED-", "VISUAL-"
+    private static final Set<String> ALLOWED_REVIEW_DECISIONS = Set.of(
+            "NEEDS_CHANGES", "APPROVED_FOR_VERIFICATION", "REJECTED", "ESCALATED"
     );
 
     private final StadiumRepository stadiumRepository;
@@ -77,7 +83,10 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
     private final StadiumFacilityRepository facilityRepository;
     private final StadiumOnboardingPackageRepository packageRepository;
     private final StadiumOnboardingValidationIssueRepository issueRepository;
+    private final StadiumOnboardingReviewRepository reviewRepository;
     private final OfficialSeatInventoryService officialSeatInventoryService;
+    private final SpatialQualityAssessmentService qualityAssessmentService;
+    private final CoordinateTransformationService coordinateTransformationService;
     private final ObjectMapper objectMapper;
 
     private final GeometryFactory geoFactory4326 = new GeometryFactory(new PrecisionModel(), 4326);
@@ -95,6 +104,47 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
             OfficialSeatInventoryService officialSeatInventoryService,
             ObjectMapper objectMapper
     ) {
+        this(
+                stadiumRepository,
+                levelRepository,
+                coordinateReferenceRepository,
+                gateRepository,
+                sectionRepository,
+                facilityRepository,
+                packageRepository,
+                issueRepository,
+                null,
+                officialSeatInventoryService,
+                new SpatialQualityAssessmentService(
+                        stadiumRepository,
+                        levelRepository,
+                        coordinateReferenceRepository,
+                        gateRepository,
+                        sectionRepository,
+                        facilityRepository,
+                        officialSeatInventoryService
+                ),
+                null,
+                objectMapper
+        );
+    }
+
+    @Autowired
+    public StadiumOnboardingServiceImpl(
+            StadiumRepository stadiumRepository,
+            StadiumLevelRepository levelRepository,
+            SpatialCoordinateReferenceRepository coordinateReferenceRepository,
+            VenueGateRepository gateRepository,
+            SeatingSectionRepository sectionRepository,
+            StadiumFacilityRepository facilityRepository,
+            StadiumOnboardingPackageRepository packageRepository,
+            StadiumOnboardingValidationIssueRepository issueRepository,
+            StadiumOnboardingReviewRepository reviewRepository,
+            OfficialSeatInventoryService officialSeatInventoryService,
+            SpatialQualityAssessmentService qualityAssessmentService,
+            CoordinateTransformationService coordinateTransformationService,
+            ObjectMapper objectMapper
+    ) {
         this.stadiumRepository = stadiumRepository;
         this.levelRepository = levelRepository;
         this.coordinateReferenceRepository = coordinateReferenceRepository;
@@ -103,77 +153,93 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         this.facilityRepository = facilityRepository;
         this.packageRepository = packageRepository;
         this.issueRepository = issueRepository;
+        this.reviewRepository = reviewRepository;
         this.officialSeatInventoryService = officialSeatInventoryService;
+        this.qualityAssessmentService = qualityAssessmentService;
+        this.coordinateTransformationService = coordinateTransformationService;
         this.objectMapper = objectMapper;
     }
 
     @Override
     @Transactional(readOnly = true)
     public OnboardingValidationReportDto previewPackage(CreateOnboardingPackageCommand command, String actor) {
-        ValidationOutcome outcome = validatePackage(command);
+        QualityAssessmentResult outcome = qualityAssessmentService.assess(command, Set.of());
         return new OnboardingValidationReportDto(
                 null,
-                outcome.stadium != null ? outcome.stadium.getId() : null,
+                outcome.stadium() != null ? outcome.stadium().getId() : null,
                 command.stadiumCode(),
                 command.packageName(),
                 command.packageVersion(),
                 true,
-                outcome.errorCount == 0,
-                outcome.errorCount == 0 ? "VALIDATED" : "FAILED_VALIDATION",
+                outcome.errorCount() == 0,
+                outcome.errorCount() == 0 ? "VALIDATED" : "FAILED_VALIDATION",
                 "UNVERIFIED",
-                outcome.totalRecords,
-                Math.max(0, outcome.totalRecords - outcome.errorCount),
-                outcome.errorCount,
-                outcome.warningCount,
-                outcome.issues,
-                outcome.entityCounts
+                outcome.totalRecords(),
+                Math.max(0, outcome.totalRecords() - outcome.errorCount()),
+                outcome.errorCount(),
+                outcome.warningCount(),
+                outcome.issues(),
+                outcome.entityCounts()
         );
     }
 
     @Override
     @Transactional
     public OnboardingPackageDto submitPackage(CreateOnboardingPackageCommand command, String actor) {
-        ValidationOutcome outcome = validatePackage(command);
+        QualityAssessmentResult outcome = qualityAssessmentService.assess(command, Set.of());
 
-        if (outcome.stadium == null) {
+        if (outcome.stadium() == null) {
             throw new ResourceNotFoundException("Stadium", command.stadiumCode());
         }
 
         String submittedBy = normalizeActor(actor);
-        String normalizedCrs = normalizeCrs(command.coordinateReferenceSystem());
+        String normalizedCrs = SpatialQualityAssessmentService.normalizeCrs(command.coordinateReferenceSystem());
 
         if (command.dryRun()) {
+            String dryRunStatus = outcome.errorCount() == 0 ? "VALIDATED" : "FAILED_VALIDATION";
             StadiumOnboardingPackageEntity dryRunPkg = buildPackageEntity(
-                    outcome.stadium.getId(),
+                    outcome.stadium().getId(),
                     command,
                     normalizedCrs,
                     true,
-                    outcome.errorCount == 0 ? "VALIDATED" : "FAILED_VALIDATION",
+                    dryRunStatus,
                     "UNVERIFIED",
                     outcome,
                     Map.of(),
                     submittedBy
             );
             StadiumOnboardingPackageEntity savedDryRun = packageRepository.save(dryRunPkg);
-            saveIssues(savedDryRun.getId(), outcome.issues);
-            return toDto(savedDryRun, outcome.issues);
+            saveIssues(savedDryRun.getId(), outcome.issues());
+            appendAuditHistory(
+                    savedDryRun.getId(),
+                    "DRY_RUN_VALIDATED",
+                    null,
+                    "UNSUBMITTED",
+                    dryRunStatus,
+                    submittedBy,
+                    "STAFF",
+                    "Dry-run validation executed",
+                    outcome.errorCount(),
+                    outcome.warningCount()
+            );
+            return toDto(savedDryRun, outcome.issues());
         }
 
-        if (outcome.errorCount > 0) {
-            String firstError = outcome.issues.stream()
+        if (outcome.errorCount() > 0) {
+            String firstError = outcome.issues().stream()
                     .filter(i -> "ERROR".equals(i.severity()))
                     .map(i -> "[" + i.errorCode() + "] " + i.message())
                     .findFirst()
                     .orElse("Onboarding package failed structural validation");
             throw new BusinessValidationException(
-                    "Onboarding package validation failed (" + outcome.errorCount + " errors): " + firstError);
+                    "Onboarding package validation failed (" + outcome.errorCount() + " errors): " + firstError);
         }
 
-        UUID stadiumId = outcome.stadium.getId();
+        UUID stadiumId = outcome.stadium().getId();
         Map<String, List<UUID>> committedRefs = new LinkedHashMap<>();
 
         // 1. Levels (initially PENDING_VERIFICATION — hidden from public until verified/published)
-        Map<Integer, UUID> resolvedLevelIds = new HashMap<>(outcome.existingLevelIds);
+        Map<Integer, UUID> resolvedLevelIds = new HashMap<>(outcome.existingLevelIds());
         List<UUID> createdLevelIds = new ArrayList<>();
         if (command.levels() != null) {
             for (LevelImportItem item : command.levels()) {
@@ -220,8 +286,6 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         if (command.gates() != null) {
             for (GateImportItem item : command.gates()) {
                 UUID levelId = item.levelIndex() != null ? resolvedLevelIds.get(item.levelIndex()) : null;
-                Point geoPoint = toGeoPoint(item.longitude(), item.latitude());
-                Point localPoint = toLocalPoint(item.localX(), item.localY());
                 VenueGateEntity gate = new VenueGateEntity(
                         stadiumId,
                         levelId,
@@ -230,8 +294,8 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
                         item.gateType() != null && !item.gateType().isBlank()
                                 ? item.gateType().trim().toUpperCase(Locale.ROOT)
                                 : "PEDESTRIAN_OUTER",
-                        geoPoint,
-                        localPoint,
+                        toGeoPoint(item.longitude(), item.latitude()),
+                        toLocalPoint(item.localX(), item.localY()),
                         item.turnstileCount() != null ? item.turnstileCount() : 1,
                         item.accessible() == null || item.accessible(),
                         "OPERATIONAL",
@@ -266,7 +330,7 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         committedRefs.put("facilityIds", createdFacilityIds);
 
         // 5. Sections
-        Map<String, UUID> resolvedSectionIds = new HashMap<>(outcome.existingSectionIds);
+        Map<String, UUID> resolvedSectionIds = new HashMap<>(outcome.existingSectionIds());
         List<UUID> createdSectionIds = new ArrayList<>();
         if (command.sections() != null) {
             for (SectionImportItem item : command.sections()) {
@@ -332,9 +396,21 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
                 submittedBy
         );
         StadiumOnboardingPackageEntity savedPkg = packageRepository.save(pkg);
-        saveIssues(savedPkg.getId(), outcome.issues);
+        saveIssues(savedPkg.getId(), outcome.issues());
+        appendAuditHistory(
+                savedPkg.getId(),
+                "SUBMITTED",
+                null,
+                "UNSUBMITTED",
+                "PENDING_VERIFICATION",
+                submittedBy,
+                "STAFF",
+                "Package staged into PENDING_VERIFICATION awaiting spatial review and COMMAND_ADMIN approval.",
+                outcome.errorCount(),
+                outcome.warningCount()
+        );
 
-        return toDto(savedPkg, outcome.issues);
+        return toDto(savedPkg, outcome.issues());
     }
 
     @Override
@@ -358,6 +434,142 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public OnboardingPackageReviewDetailDto getPackageReviewDetail(UUID packageId) {
+        StadiumOnboardingPackageEntity pkg = packageRepository.findById(packageId)
+                .orElseThrow(() -> new ResourceNotFoundException("StadiumOnboardingPackage", packageId));
+        StadiumEntity stadium = stadiumRepository.findById(pkg.getStadiumId())
+                .orElseThrow(() -> new ResourceNotFoundException("Stadium", pkg.getStadiumId()));
+
+        CreateOnboardingPackageCommand submittedPackage = parseSubmittedPackage(pkg.getPayloadSnapshot());
+        Map<String, List<UUID>> committedRefs = parseCommittedRefs(pkg.getCommittedEntityRefs());
+        Set<UUID> excludedIds = flattenCommittedIds(committedRefs);
+
+        List<OnboardingValidationIssueDto> storedIssues = loadIssues(pkg.getId());
+        QualityAssessmentResult freshAssessment = submittedPackage != null
+                ? qualityAssessmentService.assess(submittedPackage, excludedIds)
+                : null;
+        List<OnboardingValidationIssueDto> effectiveIssues = storedIssues.isEmpty() && freshAssessment != null
+                ? freshAssessment.issues()
+                : storedIssues;
+
+        boolean authoritativeBoundary = freshAssessment != null && freshAssessment.authoritativeBoundaryEvaluated();
+        String boundaryNotice = freshAssessment != null
+                ? freshAssessment.boundaryNotice()
+                : "Boundary evaluation unavailable.";
+
+        List<StadiumLevelEntity> dbLevels = levelRepository.findByStadiumIdOrderByLevelIndexAsc(stadium.getId());
+        List<SpatialCoordinateReferenceEntity> dbCoords = coordinateReferenceRepository.findByStadiumId(stadium.getId());
+        List<VenueGateEntity> dbGates = gateRepository.findByStadiumIdOrderByGateCodeAsc(stadium.getId());
+        List<StadiumFacilityEntity> dbFacilities = facilityRepository.findByStadiumIdOrderByNameAsc(stadium.getId());
+        List<SeatingSectionEntity> dbSections = sectionRepository.findByStadiumIdOrderBySectionCodeAsc(stadium.getId());
+        List<OfficialSeatInventoryDto> dbSeats = officialSeatInventoryService.getAllSeatsForOperator(stadium.getId(), null);
+
+        List<OnboardingComparisonItemDto> comparisonItems = buildComparisonItems(
+                submittedPackage,
+                excludedIds,
+                dbLevels,
+                dbCoords,
+                dbGates,
+                dbFacilities,
+                dbSections,
+                dbSeats
+        );
+
+        Map<String, Integer> comparisonCounts = new LinkedHashMap<>();
+        comparisonCounts.put("ADDED", 0);
+        comparisonCounts.put("MODIFIED", 0);
+        comparisonCounts.put("CONFLICT", 0);
+        comparisonCounts.put("POTENTIAL_REMOVAL", 0);
+        comparisonCounts.put("UNCHANGED", 0);
+        for (OnboardingComparisonItemDto item : comparisonItems) {
+            comparisonCounts.merge(item.changeType(), 1, Integer::sum);
+        }
+
+        List<SpatialReviewFeatureDto> spatialFeatures = buildSpatialReviewFeatures(
+                pkg,
+                stadium,
+                submittedPackage,
+                excludedIds,
+                effectiveIssues,
+                authoritativeBoundary,
+                dbLevels,
+                dbCoords,
+                dbGates,
+                dbFacilities,
+                dbSections
+        );
+
+        List<OnboardingReviewHistoryDto> history = loadReviewHistory(pkg.getId());
+
+        return new OnboardingPackageReviewDetailDto(
+                toDto(pkg, effectiveIssues),
+                stadium.getCode(),
+                stadium.getName(),
+                authoritativeBoundary,
+                boundaryNotice,
+                submittedPackage,
+                effectiveIssues,
+                comparisonItems,
+                comparisonCounts,
+                spatialFeatures,
+                history
+        );
+    }
+
+    @Override
+    @Transactional
+    public OnboardingPackageDto recordReview(
+            UUID packageId,
+            RecordOnboardingReviewCommand command,
+            String actor,
+            String actorRole
+    ) {
+        StadiumOnboardingPackageEntity pkg = requireCommittedPackage(packageId);
+        if (command == null || command.decision() == null || command.decision().isBlank()) {
+            throw new BusinessValidationException("Review decision is required");
+        }
+        String normalizedDecision = command.decision().trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_REVIEW_DECISIONS.contains(normalizedDecision)) {
+            throw new BusinessValidationException(
+                    "Unsupported review decision '" + command.decision() + "'. Allowed: " + ALLOWED_REVIEW_DECISIONS);
+        }
+
+        String normalizedNotes = command.notes() != null ? command.notes().trim() : null;
+        if (("NEEDS_CHANGES".equals(normalizedDecision) || "REJECTED".equals(normalizedDecision))
+                && (normalizedNotes == null || normalizedNotes.isBlank())) {
+            throw new BusinessValidationException(
+                    "Review notes explaining findings are required for decision " + normalizedDecision);
+        }
+
+        String reviewer = normalizeActor(actor);
+        String role = normalizeOptional(actorRole);
+        String currentStatus = pkg.getStatus();
+
+        // Security invariant: review never promotes provenanceStatus to VERIFIED/PUBLISHED
+        pkg.setReviewedBy(reviewer);
+        pkg.setReviewedAt(Instant.now());
+        pkg.setReviewDecision(normalizedDecision);
+        pkg.setReviewNotes(normalizedNotes);
+        StadiumOnboardingPackageEntity saved = packageRepository.save(pkg);
+
+        appendAuditHistory(
+                saved.getId(),
+                "REVIEW_RECORDED",
+                normalizedDecision,
+                currentStatus,
+                currentStatus,
+                reviewer,
+                role,
+                normalizedNotes,
+                saved.getErrorCount(),
+                saved.getWarningCount()
+        );
+
+        return toDto(saved, loadIssues(saved.getId()));
+    }
+
+    @Override
     @Transactional
     public OnboardingPackageDto verifyPackage(UUID packageId, OnboardingDecisionCommand command, String actor) {
         StadiumOnboardingPackageEntity pkg = requireCommittedPackage(packageId);
@@ -368,6 +580,7 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
 
         Instant now = Instant.now();
         String admin = normalizeActor(actor);
+        String previousStatus = pkg.getStatus();
         pkg.setStatus("VERIFIED");
         pkg.setProvenanceStatus("VERIFIED");
         pkg.setReviewedBy(admin);
@@ -377,6 +590,18 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         applyCommittedEntityLifecycle(pkg, "VERIFIED", "ACTIVE", admin);
 
         StadiumOnboardingPackageEntity saved = packageRepository.save(pkg);
+        appendAuditHistory(
+                saved.getId(),
+                "VERIFIED",
+                null,
+                previousStatus,
+                "VERIFIED",
+                admin,
+                "COMMAND_ADMIN",
+                command != null ? command.reason() : null,
+                saved.getErrorCount(),
+                saved.getWarningCount()
+        );
         return toDto(saved, loadIssues(saved.getId()));
     }
 
@@ -391,6 +616,7 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
 
         Instant now = Instant.now();
         String admin = normalizeActor(actor);
+        String previousStatus = pkg.getStatus();
         pkg.setStatus("PUBLISHED");
         pkg.setProvenanceStatus("PUBLISHED");
         pkg.setPublishedBy(admin);
@@ -398,6 +624,18 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         applyCommittedEntityLifecycle(pkg, "PUBLISHED", "ACTIVE", admin);
 
         StadiumOnboardingPackageEntity saved = packageRepository.save(pkg);
+        appendAuditHistory(
+                saved.getId(),
+                "PUBLISHED",
+                null,
+                previousStatus,
+                "PUBLISHED",
+                admin,
+                "COMMAND_ADMIN",
+                command != null ? command.reason() : null,
+                saved.getErrorCount(),
+                saved.getWarningCount()
+        );
         return toDto(saved, loadIssues(saved.getId()));
     }
 
@@ -416,16 +654,31 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
 
         Instant now = Instant.now();
         String admin = normalizeActor(actor);
+        String previousStatus = pkg.getStatus();
         pkg.setStatus("REJECTED");
         pkg.setProvenanceStatus("REJECTED");
         pkg.setReviewedBy(admin);
         pkg.setReviewedAt(now);
+        pkg.setReviewDecision("REJECTED");
+        pkg.setReviewNotes(reason);
         pkg.setRejectedBy(admin);
         pkg.setRejectedAt(now);
         pkg.setRejectionReason(reason);
         applyCommittedEntityLifecycle(pkg, "REJECTED", "REJECTED", admin);
 
         StadiumOnboardingPackageEntity saved = packageRepository.save(pkg);
+        appendAuditHistory(
+                saved.getId(),
+                "REJECTED",
+                "REJECTED",
+                previousStatus,
+                "REJECTED",
+                admin,
+                "COMMAND_ADMIN",
+                reason,
+                saved.getErrorCount(),
+                saved.getWarningCount()
+        );
         return toDto(saved, loadIssues(saved.getId()));
     }
 
@@ -444,6 +697,7 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
 
         Instant now = Instant.now();
         String admin = normalizeActor(actor);
+        String previousStatus = pkg.getStatus();
         pkg.setStatus("WITHDRAWN");
         pkg.setProvenanceStatus("WITHDRAWN");
         pkg.setWithdrawnBy(admin);
@@ -452,6 +706,18 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         applyCommittedEntityLifecycle(pkg, "WITHDRAWN", "WITHDRAWN", admin);
 
         StadiumOnboardingPackageEntity saved = packageRepository.save(pkg);
+        appendAuditHistory(
+                saved.getId(),
+                "WITHDRAWN",
+                null,
+                previousStatus,
+                "WITHDRAWN",
+                admin,
+                "COMMAND_ADMIN",
+                reason,
+                saved.getErrorCount(),
+                saved.getWarningCount()
+        );
         return toDto(saved, loadIssues(saved.getId()));
     }
 
@@ -513,385 +779,652 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         }
     }
 
-    private ValidationOutcome validatePackage(CreateOnboardingPackageCommand command) {
-        List<OnboardingValidationIssueDto> issues = new ArrayList<>();
-        int errorCount = 0;
-        int warningCount = 0;
-
-        Optional<StadiumEntity> stadiumOpt = command.stadiumCode() != null && !command.stadiumCode().isBlank()
-                ? stadiumRepository.findByCode(command.stadiumCode().trim())
-                : Optional.empty();
-        StadiumEntity stadium = stadiumOpt.orElse(null);
-        if (stadium == null) {
-            errorCount++;
-            issues.add(new OnboardingValidationIssueDto(
-                    issues.size(),
-                    "STADIUM",
-                    command.stadiumCode(),
-                    "STADIUM_NOT_FOUND",
-                    "stadiumCode",
-                    "No registered stadium matches stadiumCode '" + command.stadiumCode() + "'",
-                    "ERROR"
-            ));
+    private List<OnboardingComparisonItemDto> buildComparisonItems(
+            CreateOnboardingPackageCommand submittedPackage,
+            Set<UUID> pkgOwnedIds,
+            List<StadiumLevelEntity> dbLevels,
+            List<SpatialCoordinateReferenceEntity> dbCoords,
+            List<VenueGateEntity> dbGates,
+            List<StadiumFacilityEntity> dbFacilities,
+            List<SeatingSectionEntity> dbSections,
+            List<OfficialSeatInventoryDto> dbSeats
+    ) {
+        List<OnboardingComparisonItemDto> items = new ArrayList<>();
+        if (submittedPackage == null) {
+            return items;
         }
 
-        String crs = normalizeCrs(command.coordinateReferenceSystem());
-        if (!SUPPORTED_CRS.contains(crs)) {
-            errorCount++;
-            issues.add(new OnboardingValidationIssueDto(
-                    issues.size(),
-                    "COORDINATE_REFERENCE",
-                    crs,
-                    "UNSUPPORTED_CRS",
-                    "coordinateReferenceSystem",
-                    "Unsupported coordinateReferenceSystem '" + crs + "'. Allowed: " + SUPPORTED_CRS,
-                    "ERROR"
-            ));
+        // Levels comparison
+        Map<Integer, StadiumLevelEntity> baselineLevels = new LinkedHashMap<>();
+        for (StadiumLevelEntity lvl : dbLevels) {
+            if (!pkgOwnedIds.contains(lvl.getId()) && "ACTIVE".equalsIgnoreCase(lvl.getStatus())) {
+                baselineLevels.put(lvl.getLevelIndex(), lvl);
+            }
+        }
+        Set<Integer> submittedLevelIndices = new HashSet<>();
+        if (submittedPackage.levels() != null) {
+            for (LevelImportItem lvl : submittedPackage.levels()) {
+                if (lvl == null || lvl.levelIndex() == null) continue;
+                submittedLevelIndices.add(lvl.levelIndex());
+                StadiumLevelEntity existing = baselineLevels.get(lvl.levelIndex());
+                String subSummary = "L" + lvl.levelIndex() + " " + lvl.name()
+                        + (lvl.elevationMeters() != null ? " (" + lvl.elevationMeters() + "m)" : "");
+                if (existing == null) {
+                    items.add(new OnboardingComparisonItemDto(
+                            "STADIUM_LEVEL", String.valueOf(lvl.levelIndex()), lvl.name(),
+                            "ADDED", subSummary, null, null, List.of("levelIndex", "name")
+                    ));
+                } else {
+                    List<String> diffs = new ArrayList<>();
+                    if (!Objects.equals(existing.getName(), lvl.name())) diffs.add("name");
+                    if (lvl.elevationMeters() != null && existing.getElevationMeters().compareTo(lvl.elevationMeters()) != 0) {
+                        diffs.add("elevationMeters");
+                    }
+                    items.add(new OnboardingComparisonItemDto(
+                            "STADIUM_LEVEL", String.valueOf(lvl.levelIndex()), lvl.name(),
+                            diffs.isEmpty() ? "CONFLICT" : "MODIFIED",
+                            subSummary,
+                            "L" + existing.getLevelIndex() + " " + existing.getName() + " (" + existing.getElevationMeters() + "m)",
+                            existing.getStatus(),
+                            diffs
+                    ));
+                }
+            }
+        }
+        for (StadiumLevelEntity existing : baselineLevels.values()) {
+            if (!submittedLevelIndices.contains(existing.getLevelIndex())) {
+                items.add(new OnboardingComparisonItemDto(
+                        "STADIUM_LEVEL",
+                        String.valueOf(existing.getLevelIndex()),
+                        existing.getName(),
+                        "POTENTIAL_REMOVAL",
+                        null,
+                        "Existing ACTIVE level preserved in catalog",
+                        existing.getStatus(),
+                        List.of()
+                ));
+            }
         }
 
-        Map<Integer, UUID> existingLevelIds = new HashMap<>();
-        Map<String, UUID> existingSectionIds = new HashMap<>();
-        if (stadium != null) {
-            levelRepository.findByStadiumIdOrderByLevelIndexAsc(stadium.getId())
-                    .forEach(l -> existingLevelIds.put(l.getLevelIndex(), l.getId()));
-            sectionRepository.findByStadiumIdOrderBySectionCodeAsc(stadium.getId())
-                    .forEach(s -> existingSectionIds.put(s.getSectionCode().toUpperCase(Locale.ROOT), s.getId()));
+        // CRS comparison
+        if (submittedPackage.coordinateReference() != null) {
+            CoordinateReferenceImportItem cr = submittedPackage.coordinateReference();
+            SpatialCoordinateReferenceEntity existingCr = dbCoords.stream()
+                    .filter(c -> !pkgOwnedIds.contains(c.getId())
+                            && SpatialValidationService.isPublicVerifiedProvenance(c.getProvenanceStatus()))
+                    .findFirst()
+                    .orElse(null);
+            String subDesc = cr.coordinateVersion() + " origin=("
+                    + cr.localOriginLongitude() + ", " + cr.localOriginLatitude() + ")";
+            if (existingCr == null) {
+                items.add(new OnboardingComparisonItemDto(
+                        "COORDINATE_REFERENCE", cr.coordinateVersion(), "Coordinate Reference " + cr.coordinateVersion(),
+                        "ADDED", subDesc, null, null, List.of("localOrigin", "coordinateVersion")
+                ));
+            } else {
+                items.add(new OnboardingComparisonItemDto(
+                        "COORDINATE_REFERENCE", cr.coordinateVersion(), "Coordinate Reference " + cr.coordinateVersion(),
+                        "MODIFIED", subDesc,
+                        existingCr.getCoordinateVersion() + " origin=(" + existingCr.getLocalOriginLongitude() + ", " + existingCr.getLocalOriginLatitude() + ")",
+                        existingCr.getProvenanceStatus(),
+                        List.of("coordinateVersion", "localOrigin")
+                ));
+            }
         }
 
-        int levelsCount = command.levels() != null ? command.levels().size() : 0;
-        int gatesCount = command.gates() != null ? command.gates().size() : 0;
-        int facilitiesCount = command.facilities() != null ? command.facilities().size() : 0;
-        int sectionsCount = command.sections() != null ? command.sections().size() : 0;
-        int seatsCount = command.seats() != null ? command.seats().size() : 0;
-        int coordRefCount = command.coordinateReference() != null ? 1 : 0;
-        int metadataCount = command.stadiumMetadata() != null ? 1 : 0;
-        int totalRecords = levelsCount + gatesCount + facilitiesCount + sectionsCount + seatsCount + coordRefCount + metadataCount;
+        // Gates comparison
+        Map<String, VenueGateEntity> baselineGates = new LinkedHashMap<>();
+        for (VenueGateEntity g : dbGates) {
+            if (!pkgOwnedIds.contains(g.getId()) && SpatialValidationService.isPublicVerifiedProvenance(g.getProvenanceStatus())) {
+                baselineGates.put(g.getGateCode().toUpperCase(Locale.ROOT), g);
+            }
+        }
+        Set<String> submittedGateCodes = new HashSet<>();
+        if (submittedPackage.gates() != null) {
+            for (GateImportItem gate : submittedPackage.gates()) {
+                if (gate == null || gate.gateCode() == null) continue;
+                String codeKey = gate.gateCode().trim().toUpperCase(Locale.ROOT);
+                submittedGateCodes.add(codeKey);
+                VenueGateEntity existing = baselineGates.get(codeKey);
+                String subSummary = formatPointSummary(gate.longitude(), gate.latitude(), gate.localX(), gate.localY());
+                if (existing == null) {
+                    items.add(new OnboardingComparisonItemDto(
+                            "VENUE_GATE", gate.gateCode(), gate.name(),
+                            "ADDED", subSummary, null, null, List.of("gateCode", "coordinates")
+                    ));
+                } else {
+                    items.add(new OnboardingComparisonItemDto(
+                            "VENUE_GATE", gate.gateCode(), gate.name(),
+                            "MODIFIED", subSummary,
+                            existing.getName(), existing.getProvenanceStatus(),
+                            List.of("name", "coordinates")
+                    ));
+                }
+            }
+        }
+        for (VenueGateEntity existing : baselineGates.values()) {
+            if (!submittedGateCodes.contains(existing.getGateCode().toUpperCase(Locale.ROOT))) {
+                items.add(new OnboardingComparisonItemDto(
+                        "VENUE_GATE", existing.getGateCode(), existing.getName(),
+                        "POTENTIAL_REMOVAL", null,
+                        "Existing " + existing.getProvenanceStatus() + " gate in venue catalog",
+                        existing.getProvenanceStatus(), List.of()
+                ));
+            }
+        }
 
-        if (totalRecords == 0) {
-            errorCount++;
-            issues.add(new OnboardingValidationIssueDto(
-                    issues.size(),
-                    "PACKAGE",
-                    command.packageName(),
-                    "EMPTY_PACKAGE",
+        // Sections comparison
+        Map<String, SeatingSectionEntity> baselineSections = new LinkedHashMap<>();
+        for (SeatingSectionEntity s : dbSections) {
+            if (!pkgOwnedIds.contains(s.getId()) && SpatialValidationService.isPublicVerifiedProvenance(s.getProvenanceStatus())) {
+                baselineSections.put(s.getSectionCode().toUpperCase(Locale.ROOT), s);
+            }
+        }
+        Set<String> submittedSectionCodes = new HashSet<>();
+        if (submittedPackage.sections() != null) {
+            for (SectionImportItem sec : submittedPackage.sections()) {
+                if (sec == null || sec.sectionCode() == null) continue;
+                String codeKey = sec.sectionCode().trim().toUpperCase(Locale.ROOT);
+                submittedSectionCodes.add(codeKey);
+                SeatingSectionEntity existing = baselineSections.get(codeKey);
+                String subSummary = sec.name() + " (cap=" + (sec.capacity() != null ? sec.capacity() : 0) + ")";
+                if (existing == null) {
+                    items.add(new OnboardingComparisonItemDto(
+                            "SEATING_SECTION", sec.sectionCode(), sec.name(),
+                            "ADDED", subSummary, null, null, List.of("sectionCode", "polygon")
+                    ));
+                } else {
+                    List<String> diffs = new ArrayList<>();
+                    if (!Objects.equals(existing.getName(), sec.name())) diffs.add("name");
+                    if (sec.capacity() != null && existing.getCapacity() != sec.capacity()) diffs.add("capacity");
+                    items.add(new OnboardingComparisonItemDto(
+                            "SEATING_SECTION", sec.sectionCode(), sec.name(),
+                            diffs.isEmpty() ? "UNCHANGED" : "MODIFIED",
+                            subSummary,
+                            existing.getName() + " (cap=" + existing.getCapacity() + ")",
+                            existing.getProvenanceStatus(),
+                            diffs
+                    ));
+                }
+            }
+        }
+        for (SeatingSectionEntity existing : baselineSections.values()) {
+            if (!submittedSectionCodes.contains(existing.getSectionCode().toUpperCase(Locale.ROOT))) {
+                items.add(new OnboardingComparisonItemDto(
+                        "SEATING_SECTION", existing.getSectionCode(), existing.getName(),
+                        "POTENTIAL_REMOVAL", null,
+                        "Existing " + existing.getProvenanceStatus() + " section",
+                        existing.getProvenanceStatus(), List.of()
+                ));
+            }
+        }
+
+        // Facilities comparison
+        if (submittedPackage.facilities() != null) {
+            for (FacilityImportItem fac : submittedPackage.facilities()) {
+                if (fac == null || fac.name() == null) continue;
+                String identifier = fac.facilityType() + ":" + fac.name();
+                boolean matchesApproved = dbFacilities.stream().anyMatch(f ->
+                        !pkgOwnedIds.contains(f.getId())
+                                && SpatialValidationService.isPublicVerifiedProvenance(f.getProvenanceStatus())
+                                && f.getName().equalsIgnoreCase(fac.name()));
+                items.add(new OnboardingComparisonItemDto(
+                        "STADIUM_FACILITY",
+                        identifier,
+                        fac.name(),
+                        matchesApproved ? "MODIFIED" : "ADDED",
+                        formatPointSummary(fac.longitude(), fac.latitude(), fac.localX(), fac.localY()),
+                        matchesApproved ? "Matching approved facility exists" : null,
+                        matchesApproved ? "VERIFIED" : null,
+                        matchesApproved ? List.of("coordinates") : List.of("facilityType", "coordinates")
+                ));
+            }
+        }
+
+        // Seats comparison
+        if (submittedPackage.seats() != null) {
+            Set<String> approvedSeatCodes = new HashSet<>();
+            for (OfficialSeatInventoryDto s : dbSeats) {
+                if (SpatialValidationService.isPublicVerifiedProvenance(s.provenanceStatus())) {
+                    approvedSeatCodes.add(s.officialSeatCode().toUpperCase(Locale.ROOT));
+                }
+            }
+            for (SeatImportItem seat : submittedPackage.seats()) {
+                if (seat == null || seat.officialSeatCode() == null) continue;
+                boolean existsApproved = approvedSeatCodes.contains(seat.officialSeatCode().trim().toUpperCase(Locale.ROOT));
+                items.add(new OnboardingComparisonItemDto(
+                        "OFFICIAL_SEAT",
+                        seat.officialSeatCode(),
+                        seat.sectionCode() + " / " + seat.rowCode() + " #" + seat.seatNumber(),
+                        existsApproved ? "CONFLICT" : "ADDED",
+                        "Sec " + seat.sectionCode() + " Row " + seat.rowCode() + " Seat " + seat.seatNumber(),
+                        existsApproved ? "Official seat code already verified in inventory" : null,
+                        existsApproved ? "PUBLISHED" : null,
+                        List.of("officialSeatCode")
+                ));
+            }
+        }
+
+        return items;
+    }
+
+    private List<SpatialReviewFeatureDto> buildSpatialReviewFeatures(
+            StadiumOnboardingPackageEntity pkg,
+            StadiumEntity stadium,
+            CreateOnboardingPackageCommand submitted,
+            Set<UUID> pkgOwnedIds,
+            List<OnboardingValidationIssueDto> issues,
+            boolean authoritativeBoundary,
+            List<StadiumLevelEntity> dbLevels,
+            List<SpatialCoordinateReferenceEntity> dbCoords,
+            List<VenueGateEntity> dbGates,
+            List<StadiumFacilityEntity> dbFacilities,
+            List<SeatingSectionEntity> dbSections
+    ) {
+        List<SpatialReviewFeatureDto> features = new ArrayList<>();
+        SpatialCoordinateReferenceDto activeRef = resolveProjectionReference(stadium, submitted, dbCoords);
+
+        Map<Integer, String> levelNames = new HashMap<>();
+        for (StadiumLevelEntity l : dbLevels) {
+            levelNames.put(l.getLevelIndex(), l.getName());
+        }
+        if (submitted != null && submitted.levels() != null) {
+            for (LevelImportItem l : submitted.levels()) {
+                if (l != null && l.levelIndex() != null && l.name() != null) {
+                    levelNames.putIfAbsent(l.levelIndex(), l.name());
+                }
+            }
+        }
+
+        Map<UUID, StadiumLevelEntity> levelById = new HashMap<>();
+        for (StadiumLevelEntity l : dbLevels) {
+            levelById.put(l.getId(), l);
+        }
+
+        // Stadium boundary reference feature (explicitly labeled authoritative vs estimated)
+        if (stadium.getBoundary() != null) {
+            List<List<Double>> geoRing = polygonToRing(stadium.getBoundary());
+            List<List<Double>> localRing = projectGeoRingToLocal(geoRing, activeRef);
+            features.add(new SpatialReviewFeatureDto(
+                    "boundary-" + stadium.getId(),
+                    "STADIUM_BOUNDARY",
+                    "STADIUM_BOUNDARY",
+                    stadium.getCode(),
+                    stadium.getName() + (authoritativeBoundary ? " (Authoritative Boundary)" : " (Reference Boundary — Non-Authoritative)"),
                     null,
-                    "Onboarding package contains zero records across levels, coordinate references, gates, facilities, sections, or seats.",
-                    "ERROR"
+                    null,
+                    "All Levels",
+                    authoritativeBoundary ? "VERIFIED" : "ESTIMATED",
+                    "REFERENCE_BOUNDARY",
+                    null,
+                    null,
+                    null,
+                    null,
+                    localRing,
+                    geoRing,
+                    localRing != null ? "SRID_4326_PROJECTED" : "WGS84_ONLY",
+                    false,
+                    false,
+                    List.of(),
+                    Map.of("authoritative", authoritativeBoundary)
             ));
         }
 
-        if (command.stadiumMetadata() != null) {
-            StadiumMetadataImportItem meta = command.stadiumMetadata();
-            if (meta.totalCapacity() != null && meta.totalCapacity() <= 0) {
-                errorCount++;
-                issues.add(issue(issues.size(), "STADIUM", command.stadiumCode(),
-                        "INVALID_CAPACITY", "stadiumMetadata.totalCapacity",
-                        "Stadium totalCapacity must be positive when provided.", "ERROR"));
+        // Existing non-package approved / historical records
+        for (VenueGateEntity g : dbGates) {
+            if (pkgOwnedIds.contains(g.getId())) continue;
+            StadiumLevelEntity lvl = g.getLevelId() != null ? levelById.get(g.getLevelId()) : null;
+            Double lon = g.getGeographicLocation() != null ? g.getGeographicLocation().getX() : null;
+            Double lat = g.getGeographicLocation() != null ? g.getGeographicLocation().getY() : null;
+            Double lx = g.getLocalLocation() != null ? g.getLocalLocation().getX() : null;
+            Double ly = g.getLocalLocation() != null ? g.getLocalLocation().getY() : null;
+            String frame = lx != null && ly != null ? "SRID_0_LOCAL" : "WGS84_ONLY";
+            if (lx == null && ly == null && lon != null && lat != null && activeRef != null) {
+                SpatialPointDto projected = safeGlobalToLocal(activeRef, lon, lat);
+                if (projected != null) {
+                    lx = projected.x();
+                    ly = projected.y();
+                    frame = "SRID_4326_PROJECTED";
+                }
             }
-            if ((meta.longitude() != null) != (meta.latitude() != null)) {
-                errorCount++;
-                issues.add(issue(issues.size(), "STADIUM", command.stadiumCode(),
-                        "INCOMPLETE_COORDINATES", "stadiumMetadata",
-                        "Both longitude and latitude must be provided together.", "ERROR"));
-            } else if (meta.longitude() != null && !validLonLat(meta.longitude(), meta.latitude())) {
-                errorCount++;
-                issues.add(issue(issues.size(), "STADIUM", command.stadiumCode(),
-                        "INVALID_COORDINATES", "stadiumMetadata",
-                        "Stadium metadata longitude/latitude out of WGS84 bounds.", "ERROR"));
-            }
+            features.add(new SpatialReviewFeatureDto(
+                    "existing-gate-" + g.getId(),
+                    "VENUE_GATE",
+                    "EXISTING_APPROVED",
+                    g.getGateCode(),
+                    g.getName(),
+                    lvl != null ? lvl.getLevelIndex() : null,
+                    g.getLevelId(),
+                    lvl != null ? lvl.getName() : null,
+                    g.getProvenanceStatus(),
+                    "EXISTING_APPROVED",
+                    lon, lat, lx, ly,
+                    null, null,
+                    frame,
+                    false, false, List.of(),
+                    Map.of("gateType", g.getGateType(), "turnstileCount", g.getTurnstileCount())
+            ));
         }
 
-        if (command.coordinateReference() != null) {
-            CoordinateReferenceImportItem cr = command.coordinateReference();
-            if (cr.localOriginLongitude() == null || cr.localOriginLatitude() == null) {
-                errorCount++;
-                issues.add(issue(issues.size(), "COORDINATE_REFERENCE", cr.coordinateVersion(),
-                        "MISSING_ORIGIN", "coordinateReference",
-                        "localOriginLongitude and localOriginLatitude are required.", "ERROR"));
-            } else if (!validLonLat(cr.localOriginLongitude().doubleValue(), cr.localOriginLatitude().doubleValue())) {
-                errorCount++;
-                issues.add(issue(issues.size(), "COORDINATE_REFERENCE", cr.coordinateVersion(),
-                        "INVALID_COORDINATES", "coordinateReference",
-                        "Coordinate reference origin out of WGS84 bounds.", "ERROR"));
+        for (StadiumFacilityEntity f : dbFacilities) {
+            if (pkgOwnedIds.contains(f.getId())) continue;
+            StadiumLevelEntity lvl = levelById.get(f.getLevelId());
+            Double lon = f.getGeographicLocation() != null ? f.getGeographicLocation().getX() : null;
+            Double lat = f.getGeographicLocation() != null ? f.getGeographicLocation().getY() : null;
+            Double lx = f.getLocalLocation() != null ? f.getLocalLocation().getX() : null;
+            Double ly = f.getLocalLocation() != null ? f.getLocalLocation().getY() : null;
+            String frame = lx != null && ly != null ? "SRID_0_LOCAL" : "WGS84_ONLY";
+            if (lx == null && ly == null && lon != null && lat != null && activeRef != null) {
+                SpatialPointDto projected = safeGlobalToLocal(activeRef, lon, lat);
+                if (projected != null) {
+                    lx = projected.x();
+                    ly = projected.y();
+                    frame = "SRID_4326_PROJECTED";
+                }
             }
-            if (cr.coordinateVersion() == null || cr.coordinateVersion().isBlank()) {
-                errorCount++;
-                issues.add(issue(issues.size(), "COORDINATE_REFERENCE", null,
-                        "MISSING_VERSION", "coordinateReference.coordinateVersion",
-                        "coordinateVersion is required.", "ERROR"));
-            } else if (stadium != null && coordinateReferenceRepository
-                    .findByStadiumIdAndCoordinateVersion(stadium.getId(), cr.coordinateVersion().trim()).isPresent()) {
-                errorCount++;
-                issues.add(issue(issues.size(), "COORDINATE_REFERENCE", cr.coordinateVersion(),
-                        "DUPLICATE_COORDINATE_VERSION", "coordinateReference.coordinateVersion",
-                        "Coordinate version already exists for this stadium: " + cr.coordinateVersion(), "ERROR"));
-            }
+            features.add(new SpatialReviewFeatureDto(
+                    "existing-fac-" + f.getId(),
+                    "STADIUM_FACILITY",
+                    "EXISTING_APPROVED",
+                    f.getFacilityType() + ":" + f.getName(),
+                    f.getName(),
+                    lvl != null ? lvl.getLevelIndex() : null,
+                    f.getLevelId(),
+                    lvl != null ? lvl.getName() : null,
+                    f.getProvenanceStatus(),
+                    "EXISTING_APPROVED",
+                    lon, lat, lx, ly,
+                    null, null,
+                    frame,
+                    false, false, List.of(),
+                    Map.of("facilityType", f.getFacilityType())
+            ));
         }
 
-        Set<Integer> packageLevels = new HashSet<>();
-        if (command.levels() != null) {
-            for (LevelImportItem lvl : command.levels()) {
-                if (lvl == null || lvl.levelIndex() == null) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_LEVEL", null,
-                            "MISSING_LEVEL_INDEX", "levels[].levelIndex",
-                            "levelIndex is required for every level.", "ERROR"));
-                    continue;
-                }
-                String levelIdLabel = String.valueOf(lvl.levelIndex());
-                if (lvl.name() == null || lvl.name().isBlank()) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_LEVEL", levelIdLabel,
-                            "MISSING_LEVEL_NAME", "levels[].name",
-                            "Level name is required.", "ERROR"));
-                }
-                if (!packageLevels.add(lvl.levelIndex())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_LEVEL", levelIdLabel,
-                            "DUPLICATE_LEVEL_IN_PACKAGE", "levels[].levelIndex",
-                            "Duplicate levelIndex within package: " + lvl.levelIndex(), "ERROR"));
-                }
-                if (existingLevelIds.containsKey(lvl.levelIndex())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_LEVEL", levelIdLabel,
-                            "CONFLICTING_EXISTING_LEVEL", "levels[].levelIndex",
-                            "Stadium already has a level with levelIndex " + lvl.levelIndex(), "ERROR"));
+        for (SeatingSectionEntity s : dbSections) {
+            if (pkgOwnedIds.contains(s.getId())) continue;
+            StadiumLevelEntity lvl = levelById.get(s.getLevelId());
+            List<List<Double>> geoRing = polygonToRing(s.getGeographicBoundary());
+            List<List<Double>> localRing = polygonToRing(s.getLocalBoundary());
+            String frame = localRing != null ? "SRID_0_LOCAL" : "WGS84_ONLY";
+            if (localRing == null && geoRing != null && activeRef != null) {
+                localRing = projectGeoRingToLocal(geoRing, activeRef);
+                if (localRing != null) {
+                    frame = "SRID_4326_PROJECTED";
                 }
             }
+            features.add(new SpatialReviewFeatureDto(
+                    "existing-sec-" + s.getId(),
+                    "SEATING_SECTION",
+                    "EXISTING_APPROVED",
+                    s.getSectionCode(),
+                    s.getName(),
+                    lvl != null ? lvl.getLevelIndex() : null,
+                    s.getLevelId(),
+                    lvl != null ? lvl.getName() : null,
+                    s.getProvenanceStatus(),
+                    "EXISTING_APPROVED",
+                    null, null, null, null,
+                    localRing, geoRing,
+                    frame,
+                    false, false, List.of(),
+                    Map.of("tier", s.getTier(), "capacity", s.getCapacity())
+            ));
         }
 
-        Set<Integer> knownLevels = new HashSet<>(existingLevelIds.keySet());
-        knownLevels.addAll(packageLevels);
-
-        Set<String> seenGateCodes = new HashSet<>();
-        if (command.gates() != null) {
-            for (GateImportItem gate : command.gates()) {
-                String code = gate != null && gate.gateCode() != null ? gate.gateCode().trim() : null;
-                if (code == null || code.isBlank()) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", null,
-                            "MISSING_GATE_CODE", "gates[].gateCode",
-                            "gateCode is required for every gate.", "ERROR"));
-                    continue;
-                }
-                if (gate.name() == null || gate.name().isBlank()) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", code,
-                            "MISSING_GATE_NAME", "gates[].name",
-                            "Gate name is required.", "ERROR"));
-                }
-                if (!seenGateCodes.add(code.toUpperCase(Locale.ROOT))) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", code,
-                            "DUPLICATE_GATE_IN_PACKAGE", "gates[].gateCode",
-                            "Duplicate gateCode in package: " + code, "ERROR"));
-                }
-                if (stadium != null && gateRepository.existsByStadiumIdAndGateCode(stadium.getId(), code)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", code,
-                            "CONFLICTING_EXISTING_GATE", "gates[].gateCode",
-                            "Gate code already exists in stadium: " + code, "ERROR"));
-                }
-                if (gate.levelIndex() != null && !knownLevels.contains(gate.levelIndex())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", code,
-                            "MISSING_REFERENCED_LEVEL", "gates[].levelIndex",
-                            "Gate references unknown levelIndex " + gate.levelIndex(), "ERROR"));
-                }
-                boolean hasGeo = gate.longitude() != null && gate.latitude() != null;
-                boolean hasLocal = gate.localX() != null && gate.localY() != null;
-                if (!hasGeo && !hasLocal) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", code,
-                            "MISSING_GATE_COORDINATES", "gates[]",
-                            "Gate must provide either geographic (longitude/latitude) or local (localX/localY) coordinates.",
-                            "ERROR"));
-                } else if (hasGeo && !validLonLat(gate.longitude(), gate.latitude())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "VENUE_GATE", code,
-                            "INVALID_COORDINATES", "gates[]",
-                            "Gate geographic coordinates out of bounds.", "ERROR"));
+        // Submitted package features (preserving verbatim coordinates and attaching issue tags)
+        if (submitted != null) {
+            if (submitted.gates() != null) {
+                for (int i = 0; i < submitted.gates().size(); i++) {
+                    GateImportItem gate = submitted.gates().get(i);
+                    if (gate == null) continue;
+                    String id = gate.gateCode() != null ? gate.gateCode().trim() : ("GATE-" + i);
+                    Double lx = gate.localX();
+                    Double ly = gate.localY();
+                    String frame = (lx != null && ly != null) ? "SRID_0_LOCAL" : "WGS84_ONLY";
+                    if (lx == null && ly == null && gate.longitude() != null && gate.latitude() != null && activeRef != null) {
+                        SpatialPointDto projected = safeGlobalToLocal(activeRef, gate.longitude(), gate.latitude());
+                        if (projected != null) {
+                            lx = projected.x();
+                            ly = projected.y();
+                            frame = "SRID_4326_PROJECTED";
+                        }
+                    }
+                    List<OnboardingValidationIssueDto> matchingIssues = filterIssues(issues, "VENUE_GATE", id);
+                    features.add(new SpatialReviewFeatureDto(
+                            "sub-gate-" + i + "-" + id,
+                            "VENUE_GATE",
+                            "SUBMITTED_PACKAGE",
+                            id,
+                            gate.name() != null ? gate.name() : id,
+                            gate.levelIndex(),
+                            null,
+                            gate.levelIndex() != null ? levelNames.get(gate.levelIndex()) : null,
+                            pkg.getProvenanceStatus(),
+                            "ADDED",
+                            gate.longitude(),
+                            gate.latitude(),
+                            lx,
+                            ly,
+                            null,
+                            null,
+                            frame,
+                            matchingIssues.stream().anyMatch(iss -> "ERROR".equals(iss.severity())),
+                            matchingIssues.stream().anyMatch(iss -> "WARNING".equals(iss.severity())),
+                            matchingIssues.stream().map(OnboardingValidationIssueDto::errorCode).toList(),
+                            Map.of(
+                                    "gateType", gate.gateType() != null ? gate.gateType() : "PEDESTRIAN_OUTER",
+                                    "turnstileCount", gate.turnstileCount() != null ? gate.turnstileCount() : 1
+                            )
+                    ));
                 }
             }
-        }
 
-        Set<String> seenFacilities = new HashSet<>();
-        if (command.facilities() != null) {
-            for (FacilityImportItem fac : command.facilities()) {
-                String label = fac != null ? (fac.facilityType() + ":" + fac.name()) : null;
-                if (fac == null || fac.facilityType() == null || fac.facilityType().isBlank()
-                        || fac.name() == null || fac.name().isBlank()) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_FACILITY", label,
-                            "MISSING_FACILITY_FIELDS", "facilities[]",
-                            "facilityType and name are required for every facility.", "ERROR"));
-                    continue;
-                }
-                if (fac.levelIndex() == null || !knownLevels.contains(fac.levelIndex())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_FACILITY", label,
-                            "MISSING_REFERENCED_LEVEL", "facilities[].levelIndex",
-                            "Facility requires a valid existing or in-package levelIndex.", "ERROR"));
-                }
-                String key = (fac.levelIndex() + "|" + fac.facilityType() + "|" + fac.name()).toUpperCase(Locale.ROOT);
-                if (!seenFacilities.add(key)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_FACILITY", label,
-                            "DUPLICATE_FACILITY_IN_PACKAGE", "facilities[]",
-                            "Duplicate facility within package on level " + fac.levelIndex(), "ERROR"));
-                }
-                boolean hasGeo = fac.longitude() != null && fac.latitude() != null;
-                boolean hasLocal = fac.localX() != null && fac.localY() != null;
-                if (!hasGeo && !hasLocal) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_FACILITY", label,
-                            "MISSING_FACILITY_COORDINATES", "facilities[]",
-                            "Facility must provide geographic or local coordinates.", "ERROR"));
-                } else if (hasGeo && !validLonLat(fac.longitude(), fac.latitude())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "STADIUM_FACILITY", label,
-                            "INVALID_COORDINATES", "facilities[]",
-                            "Facility geographic coordinates out of bounds.", "ERROR"));
+            if (submitted.facilities() != null) {
+                for (int i = 0; i < submitted.facilities().size(); i++) {
+                    FacilityImportItem fac = submitted.facilities().get(i);
+                    if (fac == null) continue;
+                    String id = (fac.facilityType() != null ? fac.facilityType() : "FACILITY") + ":"
+                            + (fac.name() != null ? fac.name() : i);
+                    Double lx = fac.localX();
+                    Double ly = fac.localY();
+                    String frame = (lx != null && ly != null) ? "SRID_0_LOCAL" : "WGS84_ONLY";
+                    if (lx == null && ly == null && fac.longitude() != null && fac.latitude() != null && activeRef != null) {
+                        SpatialPointDto projected = safeGlobalToLocal(activeRef, fac.longitude(), fac.latitude());
+                        if (projected != null) {
+                            lx = projected.x();
+                            ly = projected.y();
+                            frame = "SRID_4326_PROJECTED";
+                        }
+                    }
+                    List<OnboardingValidationIssueDto> matchingIssues = filterIssues(issues, "STADIUM_FACILITY", id);
+                    features.add(new SpatialReviewFeatureDto(
+                            "sub-fac-" + i + "-" + id,
+                            "STADIUM_FACILITY",
+                            "SUBMITTED_PACKAGE",
+                            id,
+                            fac.name() != null ? fac.name() : id,
+                            fac.levelIndex(),
+                            null,
+                            fac.levelIndex() != null ? levelNames.get(fac.levelIndex()) : null,
+                            pkg.getProvenanceStatus(),
+                            "ADDED",
+                            fac.longitude(),
+                            fac.latitude(),
+                            lx,
+                            ly,
+                            null,
+                            null,
+                            frame,
+                            matchingIssues.stream().anyMatch(iss -> "ERROR".equals(iss.severity())),
+                            matchingIssues.stream().anyMatch(iss -> "WARNING".equals(iss.severity())),
+                            matchingIssues.stream().map(OnboardingValidationIssueDto::errorCode).toList(),
+                            Map.of("facilityType", fac.facilityType() != null ? fac.facilityType() : "UNKNOWN")
+                    ));
                 }
             }
-        }
 
-        Set<String> packageSections = new HashSet<>();
-        if (command.sections() != null) {
-            for (SectionImportItem sec : command.sections()) {
-                String code = sec != null && sec.sectionCode() != null ? sec.sectionCode().trim() : null;
-                if (code == null || code.isBlank() || sec.name() == null || sec.name().isBlank()) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "MISSING_SECTION_FIELDS", "sections[]",
-                            "sectionCode and name are required for every section.", "ERROR"));
-                    continue;
-                }
-                String normCode = code.toUpperCase(Locale.ROOT);
-                if (!packageSections.add(normCode)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "DUPLICATE_SECTION_IN_PACKAGE", "sections[].sectionCode",
-                            "Duplicate sectionCode in package: " + code, "ERROR"));
-                }
-                if (existingSectionIds.containsKey(normCode)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "CONFLICTING_EXISTING_SECTION", "sections[].sectionCode",
-                            "Section code already exists in stadium: " + code, "ERROR"));
-                }
-                if (sec.levelIndex() == null || !knownLevels.contains(sec.levelIndex())) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "MISSING_REFERENCED_LEVEL", "sections[].levelIndex",
-                            "Section references missing or unknown levelIndex: " + sec.levelIndex(), "ERROR"));
-                }
-                if (sec.capacity() != null && sec.capacity() < 0) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "INVALID_SECTION_CAPACITY", "sections[].capacity",
-                            "Section capacity cannot be negative.", "ERROR"));
-                }
-                if (sec.geographicPolygon() != null && !sec.geographicPolygon().isEmpty()
-                        && !isValidClosedRing(sec.geographicPolygon(), true)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "INVALID_POLYGON_GEOMETRY", "sections[].geographicPolygon",
-                            "Geographic polygon must be a closed ring of at least 4 valid [lon, lat] points.",
-                            "ERROR"));
-                }
-                if (sec.localPolygon() != null && !sec.localPolygon().isEmpty()
-                        && !isValidClosedRing(sec.localPolygon(), false)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "SEATING_SECTION", code,
-                            "INVALID_POLYGON_GEOMETRY", "sections[].localPolygon",
-                            "Local polygon must be a closed ring of at least 4 [x, y] points.",
-                            "ERROR"));
-                }
-            }
-        }
-
-        Set<String> knownSections = new HashSet<>(existingSectionIds.keySet());
-        knownSections.addAll(packageSections);
-
-        Set<String> seenSeatCodes = new HashSet<>();
-        if (command.seats() != null) {
-            for (SeatImportItem seat : command.seats()) {
-                String seatCode = seat != null && seat.officialSeatCode() != null
-                        ? seat.officialSeatCode().trim()
-                        : null;
-                if (seat == null || seatCode == null || seatCode.isBlank()
-                        || seat.sectionCode() == null || seat.sectionCode().isBlank()
-                        || seat.rowCode() == null || seat.rowCode().isBlank()
-                        || seat.seatNumber() == null || seat.seatNumber().isBlank()) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "OFFICIAL_SEAT", seatCode,
-                            "MISSING_SEAT_FIELDS", "seats[]",
-                            "sectionCode, rowCode, seatNumber, and officialSeatCode are required.", "ERROR"));
-                    continue;
-                }
-                String upperCode = seatCode.toUpperCase(Locale.ROOT);
-                if (DISALLOWED_PREVIEW_PREFIXES.stream().anyMatch(upperCode::startsWith)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "OFFICIAL_SEAT", seatCode,
-                            "PREVIEW_SEAT_IDENTIFIER_DISALLOWED", "seats[].officialSeatCode",
-                            "Visual preview identifier '" + seatCode + "' cannot be imported as official seat inventory.",
-                            "ERROR"));
-                }
-                if (!seenSeatCodes.add(upperCode)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "OFFICIAL_SEAT", seatCode,
-                            "DUPLICATE_SEAT_IN_PACKAGE", "seats[].officialSeatCode",
-                            "Duplicate officialSeatCode within package: " + seatCode, "ERROR"));
-                }
-                if (stadium != null && officialSeatInventoryService.existsByStadiumAndSeatCode(stadium.getId(), seatCode)) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "OFFICIAL_SEAT", seatCode,
-                            "CONFLICTING_EXISTING_SEAT", "seats[].officialSeatCode",
-                            "Official seat code already exists in stadium inventory: " + seatCode, "ERROR"));
-                }
-                if (!knownSections.contains(seat.sectionCode().trim().toUpperCase(Locale.ROOT))) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "OFFICIAL_SEAT", seatCode,
-                            "MISSING_REFERENCED_SECTION", "seats[].sectionCode",
-                            "Seat references unknown sectionCode '" + seat.sectionCode() + "'", "ERROR"));
-                }
-                if (seat.spatialObjectType() != null && !seat.spatialObjectType().isBlank()
-                        && !ALLOWED_SPATIAL_TYPES.contains(seat.spatialObjectType().trim().toUpperCase(Locale.ROOT))) {
-                    errorCount++;
-                    issues.add(issue(issues.size(), "OFFICIAL_SEAT", seatCode,
-                            "INVALID_SPATIAL_OBJECT_TYPE", "seats[].spatialObjectType",
-                            "Unsupported spatialObjectType: " + seat.spatialObjectType(), "ERROR"));
+            if (submitted.sections() != null) {
+                for (int i = 0; i < submitted.sections().size(); i++) {
+                    SectionImportItem sec = submitted.sections().get(i);
+                    if (sec == null) continue;
+                    String id = sec.sectionCode() != null ? sec.sectionCode().trim() : ("SEC-" + i);
+                    List<List<Double>> geoRing = sec.geographicPolygon();
+                    List<List<Double>> localRing = sec.localPolygon();
+                    String frame = localRing != null && !localRing.isEmpty() ? "SRID_0_LOCAL" : "WGS84_ONLY";
+                    if ((localRing == null || localRing.isEmpty()) && geoRing != null && !geoRing.isEmpty() && activeRef != null) {
+                        localRing = projectGeoRingToLocal(geoRing, activeRef);
+                        if (localRing != null) {
+                            frame = "SRID_4326_PROJECTED";
+                        }
+                    }
+                    List<OnboardingValidationIssueDto> matchingIssues = filterIssues(issues, "SEATING_SECTION", id);
+                    features.add(new SpatialReviewFeatureDto(
+                            "sub-sec-" + i + "-" + id,
+                            "SEATING_SECTION",
+                            "SUBMITTED_PACKAGE",
+                            id,
+                            sec.name() != null ? sec.name() : id,
+                            sec.levelIndex(),
+                            null,
+                            sec.levelIndex() != null ? levelNames.get(sec.levelIndex()) : null,
+                            pkg.getProvenanceStatus(),
+                            "ADDED",
+                            null,
+                            null,
+                            null,
+                            null,
+                            localRing,
+                            geoRing,
+                            frame,
+                            matchingIssues.stream().anyMatch(iss -> "ERROR".equals(iss.severity())),
+                            matchingIssues.stream().anyMatch(iss -> "WARNING".equals(iss.severity())),
+                            matchingIssues.stream().map(OnboardingValidationIssueDto::errorCode).toList(),
+                            Map.of(
+                                    "tier", sec.tier() != null ? sec.tier() : "GENERAL_STAND",
+                                    "capacity", sec.capacity() != null ? sec.capacity() : 0
+                            )
+                    ));
                 }
             }
         }
 
-        if (command.sourceAttribution() == null || command.sourceAttribution().isBlank()) {
-            warningCount++;
-            issues.add(issue(issues.size(), "PACKAGE", command.packageName(),
-                    "MISSING_SOURCE_ATTRIBUTION", "sourceAttribution",
-                    "Source attribution is empty; provide survey or official stadium documentation reference before verification.",
-                    "WARNING"));
+        return features;
+    }
+
+    private SpatialCoordinateReferenceDto resolveProjectionReference(
+            StadiumEntity stadium,
+            CreateOnboardingPackageCommand submitted,
+            List<SpatialCoordinateReferenceEntity> dbCoords
+    ) {
+        SpatialCoordinateReferenceEntity existingVerified = dbCoords.stream()
+                .filter(c -> SpatialValidationService.isPublicVerifiedProvenance(c.getProvenanceStatus()))
+                .findFirst()
+                .orElse(null);
+        if (existingVerified != null) {
+            return new SpatialCoordinateReferenceDto(
+                    existingVerified.getId(),
+                    existingVerified.getStadiumId(),
+                    existingVerified.getGeographicSrid(),
+                    existingVerified.getProjectedSrid(),
+                    existingVerified.getLocalOriginLongitude(),
+                    existingVerified.getLocalOriginLatitude(),
+                    existingVerified.getLocalOriginElevation(),
+                    existingVerified.getTrueNorthBearingDegrees(),
+                    existingVerified.getUnitOfMeasure(),
+                    existingVerified.getTransformationParameters(),
+                    existingVerified.getCoordinateVersion(),
+                    existingVerified.getProvenanceStatus(),
+                    existingVerified.getCreatedAt()
+            );
         }
+        if (submitted != null && submitted.coordinateReference() != null
+                && submitted.coordinateReference().localOriginLongitude() != null
+                && submitted.coordinateReference().localOriginLatitude() != null) {
+            CoordinateReferenceImportItem cr = submitted.coordinateReference();
+            return new SpatialCoordinateReferenceDto(
+                    null,
+                    stadium.getId(),
+                    cr.geographicSrid() != null ? cr.geographicSrid() : 4326,
+                    cr.projectedSrid() != null ? cr.projectedSrid() : 32643,
+                    cr.localOriginLongitude(),
+                    cr.localOriginLatitude(),
+                    cr.localOriginElevation() != null ? cr.localOriginElevation() : BigDecimal.ZERO,
+                    cr.trueNorthBearingDegrees() != null ? cr.trueNorthBearingDegrees() : BigDecimal.ZERO,
+                    cr.unitOfMeasure() != null ? cr.unitOfMeasure() : "METERS",
+                    "{}",
+                    cr.coordinateVersion() != null ? cr.coordinateVersion() : "submitted",
+                    "PENDING_VERIFICATION",
+                    Instant.now()
+            );
+        }
+        return null;
+    }
 
-        Map<String, Integer> entityCounts = new LinkedHashMap<>();
-        entityCounts.put("levels", levelsCount);
-        entityCounts.put("coordinateReferences", coordRefCount);
-        entityCounts.put("gates", gatesCount);
-        entityCounts.put("facilities", facilitiesCount);
-        entityCounts.put("sections", sectionsCount);
-        entityCounts.put("seats", seatsCount);
+    private SpatialPointDto safeGlobalToLocal(SpatialCoordinateReferenceDto ref, double lon, double lat) {
+        if (coordinateTransformationService == null || ref == null) {
+            return null;
+        }
+        try {
+            return coordinateTransformationService.globalToLocal(ref, lon, lat);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
 
-        return new ValidationOutcome(
-                stadium,
-                existingLevelIds,
-                existingSectionIds,
-                totalRecords,
-                errorCount,
-                warningCount,
-                issues,
-                entityCounts
-        );
+    private List<List<Double>> projectGeoRingToLocal(
+            List<List<Double>> geoRing,
+            SpatialCoordinateReferenceDto activeRef
+    ) {
+        if (geoRing == null || geoRing.isEmpty() || activeRef == null || coordinateTransformationService == null) {
+            return null;
+        }
+        List<List<Double>> projected = new ArrayList<>(geoRing.size());
+        for (List<Double> pt : geoRing) {
+            if (pt == null || pt.size() < 2 || pt.get(0) == null || pt.get(1) == null) {
+                return null;
+            }
+            SpatialPointDto localPt = safeGlobalToLocal(activeRef, pt.get(0), pt.get(1));
+            if (localPt == null) {
+                return null;
+            }
+            projected.add(List.of(localPt.x(), localPt.y()));
+        }
+        return projected;
+    }
+
+    private static List<List<Double>> polygonToRing(Polygon poly) {
+        if (poly == null || poly.isEmpty()) {
+            return null;
+        }
+        Coordinate[] coords = poly.getExteriorRing().getCoordinates();
+        List<List<Double>> ring = new ArrayList<>(coords.length);
+        for (Coordinate c : coords) {
+            ring.add(List.of(c.getX(), c.getY()));
+        }
+        return ring;
+    }
+
+    private static List<OnboardingValidationIssueDto> filterIssues(
+            List<OnboardingValidationIssueDto> issues,
+            String scope,
+            String identifier
+    ) {
+        return issues.stream()
+                .filter(i -> scope.equalsIgnoreCase(i.entityScope())
+                        && i.identifier() != null
+                        && i.identifier().equalsIgnoreCase(identifier))
+                .toList();
+    }
+
+    private static String formatPointSummary(Double lon, Double lat, Double lx, Double ly) {
+        if (lon != null && lat != null) {
+            return String.format(Locale.ROOT, "WGS84(%.5f, %.5f)", lon, lat);
+        }
+        if (lx != null && ly != null) {
+            return String.format(Locale.ROOT, "Local(%.2fm, %.2fm)", lx, ly);
+        }
+        return "Unanchored";
     }
 
     private StadiumOnboardingPackageEntity buildPackageEntity(
@@ -901,7 +1434,7 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
             boolean dryRun,
             String status,
             String provenanceStatus,
-            ValidationOutcome outcome,
+            QualityAssessmentResult outcome,
             Map<String, List<UUID>> committedRefs,
             String submittedBy
     ) {
@@ -920,11 +1453,11 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         pkg.setDryRun(dryRun);
         pkg.setStatus(status);
         pkg.setProvenanceStatus(provenanceStatus);
-        pkg.setTotalRecords(outcome.totalRecords);
-        pkg.setValidRecords(Math.max(0, outcome.totalRecords - outcome.errorCount));
-        pkg.setErrorCount(outcome.errorCount);
-        pkg.setWarningCount(outcome.warningCount);
-        pkg.setValidationSummary(toJson(outcome.entityCounts));
+        pkg.setTotalRecords(outcome.totalRecords());
+        pkg.setValidRecords(Math.max(0, outcome.totalRecords() - outcome.errorCount()));
+        pkg.setErrorCount(outcome.errorCount());
+        pkg.setWarningCount(outcome.warningCount());
+        pkg.setValidationSummary(toJson(outcome.entityCounts()));
         pkg.setCommittedEntityRefs(toJson(committedRefs));
         pkg.setSubmittedBy(submittedBy);
         return pkg;
@@ -965,6 +1498,58 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
                 .toList();
     }
 
+    private void appendAuditHistory(
+            UUID packageId,
+            String actionType,
+            String decision,
+            String previousStatus,
+            String newStatus,
+            String actor,
+            String actorRole,
+            String notes,
+            int errorCount,
+            int warningCount
+    ) {
+        if (reviewRepository == null) {
+            return;
+        }
+        StadiumOnboardingReviewEntity review = new StadiumOnboardingReviewEntity();
+        review.setPackageId(packageId);
+        review.setActionType(actionType);
+        review.setDecision(decision);
+        review.setPreviousStatus(previousStatus);
+        review.setNewStatus(newStatus);
+        review.setActor(actor);
+        review.setActorRole(actorRole);
+        review.setNotes(normalizeOptional(notes));
+        review.setQualityErrorCount(errorCount);
+        review.setQualityWarningCount(warningCount);
+        reviewRepository.save(review);
+    }
+
+    private List<OnboardingReviewHistoryDto> loadReviewHistory(UUID packageId) {
+        if (reviewRepository == null) {
+            return List.of();
+        }
+        return reviewRepository.findByPackageIdOrderByCreatedAtAsc(packageId)
+                .stream()
+                .map(r -> new OnboardingReviewHistoryDto(
+                        r.getId(),
+                        r.getPackageId(),
+                        r.getActionType(),
+                        r.getDecision(),
+                        r.getPreviousStatus(),
+                        r.getNewStatus(),
+                        r.getActor(),
+                        r.getActorRole(),
+                        r.getNotes(),
+                        r.getQualityErrorCount(),
+                        r.getQualityWarningCount(),
+                        r.getCreatedAt()
+                ))
+                .toList();
+    }
+
     private OnboardingPackageDto toDto(StadiumOnboardingPackageEntity pkg, List<OnboardingValidationIssueDto> issues) {
         return new OnboardingPackageDto(
                 pkg.getId(),
@@ -985,6 +1570,8 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
                 pkg.getSubmittedBy(),
                 pkg.getReviewedBy(),
                 pkg.getReviewedAt(),
+                pkg.getReviewDecision(),
+                pkg.getReviewNotes(),
                 pkg.getVerifiedBy(),
                 pkg.getVerifiedAt(),
                 pkg.getPublishedBy(),
@@ -1000,6 +1587,17 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         );
     }
 
+    private CreateOnboardingPackageCommand parseSubmittedPackage(String json) {
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, CreateOnboardingPackageCommand.class);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     private Map<String, List<UUID>> parseCommittedRefs(String json) {
         if (json == null || json.isBlank()) {
             return Map.of();
@@ -1010,6 +1608,16 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         } catch (Exception ex) {
             return Map.of();
         }
+    }
+
+    private static Set<UUID> flattenCommittedIds(Map<String, List<UUID>> refs) {
+        Set<UUID> all = new HashSet<>();
+        for (List<UUID> ids : refs.values()) {
+            if (ids != null) {
+                all.addAll(ids);
+            }
+        }
+        return all;
     }
 
     private String toJson(Object value) {
@@ -1055,57 +1663,11 @@ public class StadiumOnboardingServiceImpl implements StadiumOnboardingService {
         return factory.createPolygon(shell);
     }
 
-    private static boolean isValidClosedRing(List<List<Double>> ring, boolean geoBounds) {
-        if (ring == null || ring.size() < 4) {
-            return false;
-        }
-        for (List<Double> pt : ring) {
-            if (pt == null || pt.size() < 2 || pt.get(0) == null || pt.get(1) == null) {
-                return false;
-            }
-            if (geoBounds && !validLonLat(pt.get(0), pt.get(1))) {
-                return false;
-            }
-        }
-        List<Double> first = ring.get(0);
-        List<Double> last = ring.get(ring.size() - 1);
-        return Double.compare(first.get(0), last.get(0)) == 0
-                && Double.compare(first.get(1), last.get(1)) == 0;
-    }
-
-    private static boolean validLonLat(double lon, double lat) {
-        return lon >= -180.0 && lon <= 180.0 && lat >= -90.0 && lat <= 90.0;
-    }
-
-    private static String normalizeCrs(String crs) {
-        return (crs == null || crs.isBlank()) ? "EPSG:4326" : crs.trim().toUpperCase(Locale.ROOT);
-    }
-
     private static String normalizeActor(String actor) {
         return (actor == null || actor.isBlank()) ? "system-operator" : actor.trim();
     }
 
-    private static OnboardingValidationIssueDto issue(
-            int index,
-            String scope,
-            String identifier,
-            String errorCode,
-            String fieldName,
-            String message,
-            String severity
-    ) {
-        return new OnboardingValidationIssueDto(index, scope, identifier, errorCode, fieldName, message, severity);
-    }
-
-    private record ValidationOutcome(
-            StadiumEntity stadium,
-            Map<Integer, UUID> existingLevelIds,
-            Map<String, UUID> existingSectionIds,
-            int totalRecords,
-            int errorCount,
-            int warningCount,
-            List<OnboardingValidationIssueDto> issues,
-            Map<String, Integer> entityCounts
-    ) {
+    private static String normalizeOptional(String value) {
+        return (value == null || value.isBlank()) ? null : value.trim();
     }
 }
