@@ -3,6 +3,7 @@ import { doc, runTransaction } from 'firebase/firestore';
 import {
   AlertTriangle,
   ArrowLeft,
+  Box,
   Calendar,
   Info,
   Lock,
@@ -10,6 +11,13 @@ import {
   ShoppingBag,
   Sparkles,
 } from 'lucide-react';
+import {
+  Button,
+  FilterPillGroup,
+  PageHeader,
+  StatusBadge,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { db } from '@/shared/lib/firebase';
 import { cn } from '@/shared/lib/utils';
 import { useAppStore } from '@/shared/store/useAppStore';
@@ -68,6 +76,8 @@ export default function InteractiveSeatMap({
 }: InteractiveSeatMapProps) {
   const user = useAppStore((state) => state.user);
   const addToast = useAppStore((state) => state.addToast);
+  const setVenueExplorerContext = useAppStore((state) => state.setVenueExplorerContext);
+  const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
   const [selectedSeats, setSelectedSeats] = useState<Seat[]>([]);
   const [isLocking, setIsLocking] = useState(false);
   const [lockNotice, setLockNotice] = useState<string | null>(null);
@@ -101,6 +111,16 @@ export default function InteractiveSeatMap({
       }
       setSelectedSeats((prev) => [...prev, seat]);
     }
+  };
+
+  const handleOpen3DPreview = () => {
+    setVenueExplorerContext({
+      stadiumId: event.venueId === 'NMS-AHM' ? null : event.venueId,
+      stadiumCode: event.venueId,
+      initialViewMode: '3d',
+      sourceScreen: 'direct',
+    });
+    setCurrentScreen('venues');
   };
 
   const handleReserveAndProceed = async () => {
@@ -165,7 +185,6 @@ export default function InteractiveSeatMap({
           type: 'error',
         });
       } else {
-        // Explicit disclosure when Firestore rules/offline environment prevents server lock
         const notice =
           'Firestore seat-lock transaction unavailable in current environment; continuing with local demo seat hold.';
         setLockNotice(notice);
@@ -184,88 +203,89 @@ export default function InteractiveSeatMap({
   const totalAmount = selectedSeats.reduce((acc, s) => acc + s.price, 0);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
-      {/* Top Event Context Bar */}
-      <section className="sx-surface rounded-3xl p-5 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+      <PageHeader
+        eyebrow="Seat Selection • 2D Complementary Grid"
+        title={event.title}
+        description={`${event.venueName} — ${event.location} • ${event.date} at ${event.time}`}
+        badge={
+          <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
+            Demo Seat Matrix • Sample Pricing
+          </StatusBadge>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
             {onBack && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={onBack}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-200 transition-colors"
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" /> Events
-              </button>
+                Events
+              </Button>
             )}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200">
-              <Info className="w-3 h-3" aria-hidden="true" /> Demo Seat Matrix • Sample Pricing
-            </span>
+            {event.venueId === 'NMS-AHM' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleOpen3DPreview}
+                leftIcon={<Box className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />}
+              >
+                Preview 3D Bowl (ESTIMATED)
+              </Button>
+            )}
+            <StatusBadge tone="info" icon={<Sparkles className="w-3 h-3" aria-hidden="true" />}>
+              Up to 6 demo seats per hold
+            </StatusBadge>
           </div>
-          <h1 className="font-headline font-black text-2xl md:text-3xl uppercase tracking-tight text-white">
-            {event.title}
-          </h1>
-          <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-zinc-400">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-              {event.venueName} — {event.location}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-              {event.date} • {event.time}
-            </span>
-          </div>
-        </div>
+        }
+      />
 
-        <div className="flex items-center gap-3 text-xs font-mono text-zinc-300 bg-black/40 border border-white/10 rounded-xl px-4 py-2.5">
-          <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" aria-hidden="true" />
-          <span>Up to 6 demo seats per hold</span>
-        </div>
-      </section>
+      <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-text-secondary">
+        <span className="inline-flex items-center gap-1.5">
+          <MapPin className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+          {event.venueName} — {event.location}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <Calendar className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+          {event.date} • {event.time}
+        </span>
+      </div>
 
       {lockNotice && (
         <div
           role="status"
-          className="rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-100"
+          className="rounded-xl border border-[#FFB547]/40 bg-[#FFB547]/10 px-4 py-3 flex items-start gap-2.5 text-xs text-[#FFE8C2]"
         >
-          <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertTriangle className="w-4 h-4 text-[#FFB547] shrink-0 mt-0.5" aria-hidden="true" />
           <span>{lockNotice}</span>
         </div>
       )}
 
-      <div className="flex flex-col xl:flex-row gap-6">
+      <div className="flex flex-col xl:flex-row gap-6 items-start">
         {/* Bowl & Grid Panel */}
-        <section className="flex-1 sx-surface rounded-3xl p-5 md:p-8 flex flex-col items-center">
-          {/* Pitch / Stage Orientation Arc */}
+        <SurfaceCard tone="default" padding="md" className="flex-1 w-full flex flex-col items-center">
           <div className="w-full max-w-2xl mb-6 flex flex-col items-center">
-            <div className="w-3/4 h-2.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent rounded-full opacity-70 shadow-[0_0_24px_rgba(0,210,255,0.45)]" />
-            <span className="font-mono text-[10px] tracking-[0.26em] text-cyan-300 uppercase mt-2">
+            <div className="w-3/4 h-2 bg-gradient-to-r from-transparent via-[#00D9FF] to-transparent rounded-full opacity-75" />
+            <span className="font-mono text-[11px] tracking-[0.22em] text-[#8CEEFF] uppercase mt-2 text-center">
               Center Pitch / Bowl Orientation (Diagrammatic Grid)
             </span>
           </div>
 
-          {/* Tier Filter Pills */}
-          <div className="flex gap-2 mb-6 flex-wrap justify-center" role="group" aria-label="Seat tier filters">
-            {(['ALL', 'VIP', 'CAT1', 'CAT2', 'CAT3'] as const).map((tier) => (
-              <button
-                key={tier}
-                type="button"
-                aria-pressed={activeTierFilter === tier}
-                onClick={() => setActiveTierFilter(tier)}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-full text-xs font-mono font-bold uppercase tracking-wider transition-all border',
-                  activeTierFilter === tier
-                    ? 'bg-cyan-400 text-black border-cyan-300 shadow-[0_0_16px_rgba(0,210,255,0.35)]'
-                    : 'bg-white/5 border-white/10 text-zinc-300 hover:text-white hover:border-white/25',
-                )}
-              >
-                {tier === 'ALL' ? 'All Tiers' : `${tier} ($${TIER_PRICES[tier]})`}
-              </button>
-            ))}
-          </div>
+          <FilterPillGroup
+            ariaLabel="Seat tier filters"
+            value={activeTierFilter}
+            onChange={setActiveTierFilter}
+            className="mb-6 justify-center"
+            options={(['ALL', 'VIP', 'CAT1', 'CAT2', 'CAT3'] as const).map((tier) => ({
+              id: tier,
+              label: tier === 'ALL' ? 'All Tiers' : `${tier} ($${TIER_PRICES[tier]})`,
+            }))}
+          />
 
           {/* Interactive Seating Matrix */}
-          <div className="bg-black/55 p-4 md:p-6 rounded-2xl border border-white/10 w-full max-w-2xl overflow-x-auto no-scrollbar">
+          <div className="bg-[#060B15] p-4 md:p-6 rounded-2xl border border-[rgba(130,144,168,0.18)] w-full max-w-2xl overflow-x-auto no-scrollbar">
             <div className="flex flex-col gap-3 min-w-[500px]">
               {SEAT_ROWS.map((row) => {
                 const rowSeats = filteredSeats.filter((s) => s.row === row);
@@ -273,7 +293,9 @@ export default function InteractiveSeatMap({
 
                 return (
                   <div key={row} className="flex items-center gap-3">
-                    <span className="w-6 font-mono text-xs font-bold text-zinc-400">{row}</span>
+                    <span className="w-6 font-mono text-xs font-bold text-text-secondary">
+                      {row}
+                    </span>
                     <div className="flex-1 grid grid-cols-12 gap-2">
                       {rowSeats.map((seat) => {
                         const isSelected = selectedSeats.some((s) => s.id === seat.id);
@@ -290,14 +312,14 @@ export default function InteractiveSeatMap({
                             onClick={() => toggleSeatSelection(seat)}
                             title={`${seat.seatNumber} — ${seat.tier} ($${seat.price})`}
                             className={cn(
-                              'h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                              'h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]',
                               isBooked
-                                ? 'bg-zinc-800 border border-zinc-700 text-zinc-500 cursor-not-allowed'
+                                ? 'bg-surface-secondary/50 border border-[rgba(130,144,168,0.15)] text-text-secondary/50 cursor-not-allowed'
                                 : isSelected
-                                  ? 'bg-cyan-400 border border-cyan-200 text-black shadow-[0_0_12px_rgba(0,210,255,0.7)] scale-105'
+                                  ? 'bg-[#00D9FF] border border-white/60 text-[#080D18]'
                                   : isVIP
-                                    ? 'bg-amber-500/20 border border-amber-400/50 text-amber-300 hover:bg-amber-400 hover:text-black'
-                                    : 'bg-white/10 border border-white/15 text-white hover:bg-cyan-500/30 hover:border-cyan-400',
+                                    ? 'bg-[#FFB547]/18 border border-[#FFB547]/45 text-[#FFD796] hover:bg-[#FFB547] hover:text-[#080D18] cursor-pointer'
+                                    : 'bg-surface-secondary border border-[rgba(130,144,168,0.25)] text-text-primary hover:bg-[#00D9FF]/20 hover:border-[#00D9FF] cursor-pointer',
                             )}
                           >
                             {seat.seatNumber}
@@ -311,30 +333,34 @@ export default function InteractiveSeatMap({
             </div>
           </div>
 
-          {/* Legend */}
-          <div className="flex gap-5 mt-6 text-xs font-mono text-zinc-400 flex-wrap justify-center">
+          <div className="flex gap-5 mt-6 text-xs font-mono text-text-secondary flex-wrap justify-center">
             <span className="inline-flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded bg-white/10 border border-white/20" /> Available
+              <span className="w-3.5 h-3.5 rounded bg-surface-secondary border border-[rgba(130,144,168,0.3)]" />
+              Available
             </span>
             <span className="inline-flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded bg-amber-500/20 border border-amber-400/50" /> VIP Tier
+              <span className="w-3.5 h-3.5 rounded bg-[#FFB547]/20 border border-[#FFB547]/50" />
+              VIP Tier
             </span>
             <span className="inline-flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded bg-cyan-400" /> Selected
+              <span className="w-3.5 h-3.5 rounded bg-[#00D9FF]" />
+              Selected
             </span>
             <span className="inline-flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded bg-zinc-800 border border-zinc-700" /> Unavailable
+              <span className="w-3.5 h-3.5 rounded bg-surface-secondary/40 border border-[rgba(130,144,168,0.18)]" />
+              Unavailable
             </span>
           </div>
-        </section>
+        </SurfaceCard>
 
         {/* Selection Summary & Reservation Lock */}
-        <aside className="w-full xl:w-96 sx-surface rounded-3xl p-6 flex flex-col justify-between gap-6">
+        <SurfaceCard tone="elevated" padding="md" className="w-full xl:w-96 flex flex-col justify-between gap-6">
           <div>
-            <h2 className="font-headline font-black text-xl text-white uppercase tracking-tight mb-1 flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-cyan-400" aria-hidden="true" /> Selection Summary
+            <h2 className="font-headline font-bold text-lg text-text-primary mb-1 flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+              Selection Summary
             </h2>
-            <p className="text-xs font-mono text-zinc-400 mb-5 uppercase tracking-wider">
+            <p className="text-xs font-mono text-text-secondary mb-5">
               {event.venueName}
             </p>
 
@@ -342,25 +368,25 @@ export default function InteractiveSeatMap({
               {selectedSeats.map((seat) => (
                 <div
                   key={seat.id}
-                  className="flex justify-between items-center bg-black/45 border border-white/10 px-3.5 py-3 rounded-xl"
+                  className="flex justify-between items-center bg-surface-primary border border-[rgba(130,144,168,0.18)] px-3.5 py-3 rounded-xl"
                 >
                   <div>
-                    <span className="font-mono text-sm font-bold text-white block">
+                    <span className="font-mono text-sm font-bold text-text-primary block">
                       Seat {seat.seatNumber}
                     </span>
-                    <span className="text-[10px] font-mono text-cyan-300 uppercase">
+                    <span className="text-[11px] font-mono text-[#00D9FF] uppercase">
                       {seat.section} • {seat.tier}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-sm font-bold text-white">
+                    <span className="font-mono text-sm font-bold text-text-primary">
                       ${seat.price.toFixed(2)}
                     </span>
                     <button
                       type="button"
                       onClick={() => toggleSeatSelection(seat)}
                       aria-label={`Remove seat ${seat.seatNumber}`}
-                      className="text-[10px] font-mono uppercase text-zinc-400 hover:text-rose-300"
+                      className="text-[11px] font-mono text-text-secondary hover:text-[#FF5D73]"
                     >
                       Remove
                     </button>
@@ -369,47 +395,40 @@ export default function InteractiveSeatMap({
               ))}
 
               {selectedSeats.length === 0 && (
-                <div className="text-center py-8 px-4 text-zinc-400 font-mono text-xs uppercase tracking-widest border border-dashed border-white/15 rounded-xl bg-black/25">
+                <div className="text-center py-8 px-4 text-text-secondary font-mono text-xs border border-dashed border-[rgba(130,144,168,0.22)] rounded-xl bg-surface-primary/60">
                   Select 1–6 available seats from the matrix
                 </div>
               )}
             </div>
           </div>
 
-          <div className="border-t border-white/10 pt-5 space-y-4">
+          <div className="border-t border-[rgba(130,144,168,0.16)] pt-5 space-y-4">
             <div className="space-y-1.5 text-xs font-mono">
-              <div className="flex justify-between text-zinc-400">
+              <div className="flex justify-between text-text-secondary">
                 <span>Selected Seats</span>
-                <span className="text-white font-bold">{selectedSeats.length}</span>
+                <span className="text-text-primary font-bold">{selectedSeats.length}</span>
               </div>
-              <div className="flex justify-between text-white font-bold text-lg">
+              <div className="flex justify-between text-text-primary font-bold text-base">
                 <span>Sample Total</span>
-                <span className="text-cyan-300">${totalAmount.toFixed(2)}</span>
+                <span className="text-[#00D9FF]">${totalAmount.toFixed(2)}</span>
               </div>
             </div>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="md"
+              fullWidth
+              loading={isLocking}
+              disabled={selectedSeats.length === 0}
               onClick={() => {
                 void handleReserveAndProceed();
               }}
-              disabled={selectedSeats.length === 0 || isLocking}
-              className="w-full py-3.5 rounded-xl font-headline font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-cyan-400 to-sky-500 text-black shadow-[0_0_20px_rgba(0,210,255,0.3)] hover:brightness-110 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
             >
-              {isLocking ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                  Acquiring Firestore Lock...
-                </>
-              ) : (
-                <>
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                  Lock Seats &amp; Open Checkout
-                </>
-              )}
-            </button>
+              {isLocking ? 'Acquiring Firestore Lock...' : 'Lock Seats & Open Checkout'}
+            </Button>
           </div>
-        </aside>
+        </SurfaceCard>
       </div>
     </div>
   );

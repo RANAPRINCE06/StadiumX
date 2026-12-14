@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle,
   CheckCircle2,
   CreditCard,
-  Info,
   Lock,
   ShieldCheck,
-  X,
 } from 'lucide-react';
+import {
+  Button,
+  DataList,
+  DialogPanel,
+  FormField,
+  StatusBadge,
+  StatusBanner,
+} from '@/shared/components/ui';
 import {
   createPaymentIntent,
   generateTicketQR,
@@ -140,185 +145,156 @@ export default function CheckoutModal({
     }
   };
 
+  const modalTitle =
+    paymentStep === 'input'
+      ? 'Review & Confirm Booking'
+      : paymentStep === 'processing'
+        ? 'Submitting Booking Intent'
+        : 'Demo Booking Recorded';
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="checkout-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl"
+    <DialogPanel
+      open
+      onClose={onClose}
+      title={modalTitle}
+      description="Express Demo Checkout API Integration"
+      maxWidthClassName="max-w-lg"
     >
-      <div className="relative w-full max-w-lg sx-surface rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close checkout"
-          className="absolute top-5 right-5 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
-        >
-          <X className="w-5 h-5" aria-hidden="true" />
-        </button>
+      {paymentStep === 'input' && (
+        <form onSubmit={handleConfirmPayment} className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone="info" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
+              Express Demo Checkout API Integration
+            </StatusBadge>
+          </div>
 
-        {paymentStep === 'input' && (
-          <form onSubmit={handleConfirmPayment} className="flex flex-col gap-5">
-            <div className="space-y-1.5 pr-8">
-              <div className="inline-flex items-center gap-2 text-cyan-300 font-mono text-[10px] font-bold uppercase tracking-widest">
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                Express Demo Checkout API Integration
-              </div>
-              <h2
-                id="checkout-modal-title"
-                className="font-headline font-black text-2xl text-white uppercase tracking-tight"
-              >
-                Review &amp; Confirm Booking
-              </h2>
-            </div>
+          <StatusBanner
+            tone="warning"
+            title="Demo Settlement Notice"
+            message="Calls Express demo /api/payments/create-intent and /api/tickets/generate-qr. No live payment gateway charge is executed."
+          />
 
-            <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 flex items-start gap-2.5 text-[11px] text-amber-100">
-              <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                Calls Express demo <code className="font-mono">/api/payments/create-intent</code> and{' '}
-                <code className="font-mono">/api/tickets/generate-qr</code>. No live payment gateway charge is executed.
-              </span>
-            </div>
-
-            <div className="bg-black/45 border border-white/10 p-4 rounded-2xl flex justify-between items-center gap-4">
-              <div className="min-w-0">
-                <p className="font-mono text-[10px] text-zinc-400 uppercase tracking-wider">
-                  Held Demo Seat(s)
-                </p>
-                <p className="font-bold text-white text-sm truncate">{event.title}</p>
-                <p className="font-mono text-xs text-cyan-300 mt-0.5 truncate">
-                  {seats.length > 0
+          <DataList
+            columns={2}
+            items={[
+              {
+                id: 'event',
+                label: 'Held Demo Seat(s)',
+                value: event.title,
+                hint:
+                  seats.length > 0
                     ? `Seats: ${seats.map((s) => s.seatNumber).join(', ')}`
-                    : 'No seats selected'}
-                </p>
-              </div>
-              <div className="font-mono text-xl font-black text-white shrink-0">
-                ${totalAmount.toFixed(2)}
-              </div>
-            </div>
+                    : 'No seats selected',
+              },
+              {
+                id: 'total',
+                label: 'Demo Intent Total',
+                value: (
+                  <span className="font-mono text-lg font-bold text-[#00D9FF]">
+                    ${totalAmount.toFixed(2)}
+                  </span>
+                ),
+              },
+            ]}
+          />
 
-            {checkoutError && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-400/40 bg-rose-950/30 p-3 flex items-start gap-2.5 text-xs text-rose-100"
-              >
-                <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{checkoutError}</span>
-              </div>
-            )}
+          {checkoutError && (
+            <StatusBanner
+              tone="error"
+              title="Checkout Validation Error"
+              message={checkoutError}
+            />
+          )}
 
-            <div className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="checkout-cardholder"
-                  className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase"
-                >
-                  Cardholder Name
-                </label>
+          <div className="space-y-3.5">
+            <FormField id="checkout-cardholder" label="Cardholder Name">
+              <input
+                id="checkout-cardholder"
+                type="text"
+                required
+                value={cardholderName}
+                onChange={(e) => setCardholderName(e.target.value)}
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+              />
+            </FormField>
+
+            <FormField id="checkout-card-number" label="Demo Test Card Reference">
+              <div className="relative">
                 <input
-                  id="checkout-cardholder"
+                  id="checkout-card-number"
                   type="text"
                   required
-                  value={cardholderName}
-                  onChange={(e) => setCardholderName(e.target.value)}
-                  className="bg-black/60 border border-white/10 rounded-xl p-3 text-white font-mono text-sm focus:border-cyan-400 outline-none"
+                  value={cardNumber}
+                  onChange={(e) => setCardNumber(e.target.value)}
+                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] pl-10 pr-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+                />
+                <CreditCard
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary"
+                  aria-hidden="true"
                 />
               </div>
+            </FormField>
 
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="checkout-card-number"
-                  className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase"
-                >
-                  Demo Test Card Reference
-                </label>
-                <div className="relative">
-                  <input
-                    id="checkout-card-number"
-                    type="text"
-                    required
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="w-full bg-black/60 border border-white/10 rounded-xl p-3 pl-10 text-white font-mono text-sm focus:border-cyan-400 outline-none"
-                  />
-                  <CreditCard
-                    className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400"
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="checkout-expiry"
-                    className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase"
-                  >
-                    Expiry Date
-                  </label>
-                  <input
-                    id="checkout-expiry"
-                    type="text"
-                    required
-                    value={expiry}
-                    onChange={(e) => setExpiry(e.target.value)}
-                    className="bg-black/60 border border-white/10 rounded-xl p-3 text-white font-mono text-sm focus:border-cyan-400 outline-none"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="checkout-cvc"
-                    className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase"
-                  >
-                    Security Code
-                  </label>
-                  <input
-                    id="checkout-cvc"
-                    type="text"
-                    required
-                    value={cvc}
-                    onChange={(e) => setCvc(e.target.value)}
-                    className="bg-black/60 border border-white/10 rounded-xl p-3 text-white font-mono text-sm focus:border-cyan-400 outline-none"
-                  />
-                </div>
-              </div>
+            <div className="grid grid-cols-2 gap-3.5">
+              <FormField id="checkout-expiry" label="Expiry Date">
+                <input
+                  id="checkout-expiry"
+                  type="text"
+                  required
+                  value={expiry}
+                  onChange={(e) => setExpiry(e.target.value)}
+                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+                />
+              </FormField>
+              <FormField id="checkout-cvc" label="Security Code">
+                <input
+                  id="checkout-cvc"
+                  type="text"
+                  required
+                  value={cvc}
+                  onChange={(e) => setCvc(e.target.value)}
+                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+                />
+              </FormField>
             </div>
-
-            <button
-              type="submit"
-              disabled={isProcessing || seats.length === 0}
-              className="py-3.5 rounded-xl font-headline font-bold uppercase tracking-wider text-xs bg-gradient-to-r from-cyan-400 to-sky-500 text-black shadow-[0_0_20px_rgba(0,210,255,0.3)] hover:brightness-110 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              Confirm Demo Intent (${totalAmount.toFixed(2)})
-            </button>
-          </form>
-        )}
-
-        {paymentStep === 'processing' && (
-          <div className="py-12 flex flex-col items-center justify-center text-center">
-            <span className="w-12 h-12 rounded-full border-4 border-cyan-400 border-t-transparent animate-spin mb-6" />
-            <h3 className="font-headline font-black text-xl text-white uppercase tracking-tight mb-2">
-              Submitting Booking Intent
-            </h3>
-            <p className="font-mono text-xs text-zinc-400">
-              Contacting Express payment-intent and ticket-QR endpoints...
-            </p>
           </div>
-        )}
 
-        {paymentStep === 'success' && (
-          <div className="py-12 flex flex-col items-center justify-center text-center">
-            <CheckCircle2 className="w-14 h-14 text-emerald-400 mb-5" aria-hidden="true" />
-            <h3 className="font-headline font-black text-2xl text-white uppercase tracking-tight mb-2">
-              Demo Booking Recorded
-            </h3>
-            <p className="font-mono text-xs text-cyan-300 uppercase tracking-widest">
-              Redirecting to Digital Ticket Pass...
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            fullWidth
+            disabled={isProcessing || seats.length === 0}
+            leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+          >
+            Confirm Demo Intent (${totalAmount.toFixed(2)})
+          </Button>
+        </form>
+      )}
+
+      {paymentStep === 'processing' && (
+        <div className="py-10 flex flex-col items-center justify-center text-center">
+          <span className="w-11 h-11 rounded-full border-4 border-[#00D9FF] border-t-transparent animate-spin mb-5" />
+          <h3 className="font-headline font-bold text-xl text-text-primary tracking-tight mb-2">
+            Submitting Booking Intent
+          </h3>
+          <p className="font-mono text-xs text-text-secondary">
+            Contacting Express payment-intent and ticket-QR endpoints...
+          </p>
+        </div>
+      )}
+
+      {paymentStep === 'success' && (
+        <div className="py-10 flex flex-col items-center justify-center text-center">
+          <CheckCircle2 className="w-14 h-14 text-[#16C784] mb-4" aria-hidden="true" />
+          <h3 className="font-headline font-bold text-2xl text-text-primary tracking-tight mb-2">
+            Demo Booking Recorded
+          </h3>
+          <p className="font-mono text-xs text-[#00D9FF] uppercase tracking-widest">
+            Redirecting to Digital Ticket Pass...
+          </p>
+        </div>
+      )}
+    </DialogPanel>
   );
 }

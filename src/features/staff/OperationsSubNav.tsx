@@ -8,6 +8,8 @@ import {
   Radio,
   UserCircle2,
 } from 'lucide-react';
+import { StadiumXLogo } from '@/components/StadiumXLogo';
+import { StatusBadge } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/utils';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { StadiumDto } from '@/shared/types/venue';
@@ -76,32 +78,41 @@ export function OperationsSubNav({
   return (
     <nav
       aria-label="Staff operations workspaces"
-      className="sx-surface rounded-2xl p-2.5 flex flex-wrap items-center gap-2 border border-white/10"
+      className="sx-surface rounded-2xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5 border border-[rgba(130,144,168,0.2)]"
     >
-      <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 px-2.5">
-        Operations Suite:
-      </span>
-      {OPERATIONS_LINKS.map((item) => {
-        const Icon = item.icon;
-        const isActive = item.id === activeScreen;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => handleSwitch(item.id)}
-            className={cn(
-              'px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 border',
-              isActive
-                ? 'border-cyan-300 bg-cyan-400 text-black'
-                : 'border-white/10 bg-white/5 text-zinc-300 hover:text-white hover:border-cyan-400/35',
-            )}
-          >
-            <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{item.label}</span>
-          </button>
-        );
-      })}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-text-secondary px-2">
+          <StadiumXLogo variant="icon" size="xs" decorative />
+          <span>Operations Suite:</span>
+        </span>
+        {OPERATIONS_LINKS.map((item) => {
+          const Icon = item.icon;
+          const isActive = item.id === activeScreen;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => handleSwitch(item.id)}
+              className={cn(
+                'px-3 py-1.5 rounded-xl font-mono text-xs font-semibold tracking-tight transition-colors inline-flex items-center gap-1.5 border cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]',
+                isActive
+                  ? 'border-[#00D9FF] bg-[#00D9FF] text-[#080D18]'
+                  : 'border-[rgba(130,144,168,0.22)] bg-surface-primary/80 text-text-secondary hover:text-text-primary hover:border-[#00D9FF]/45',
+              )}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedStadium && (
+        <StatusBadge tone="info" dot className="font-mono text-[10px] shrink-0">
+          {selectedStadium.code} • {selectedStadium.city}
+        </StatusBadge>
+      )}
     </nav>
   );
 }

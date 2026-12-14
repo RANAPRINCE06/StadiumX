@@ -71,7 +71,7 @@ export function GovernanceRegistryTable({
   return (
     <section
       aria-label={`3D Model Manifest Registry for ${stadium.name}`}
-      className="glass-panel rounded-2xl border border-white/10 p-5 space-y-4"
+      className="sx-surface rounded-2xl border border-[rgba(130,144,168,0.2)] p-5 space-y-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>

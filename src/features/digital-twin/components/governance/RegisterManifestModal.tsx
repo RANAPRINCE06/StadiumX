@@ -119,9 +119,9 @@ export function RegisterManifestModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="manifest-form-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040812]/80 backdrop-blur-md p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-3xl rounded-2xl border border-white/15 bg-zinc-950 p-6 shadow-2xl space-y-5 my-8">
+      <div className="w-full max-w-3xl rounded-2xl border border-[rgba(130,144,168,0.28)] sx-surface-elevated p-6 shadow-2xl space-y-5 my-8">
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
           <div>
             <h2

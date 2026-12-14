@@ -74,7 +74,7 @@ export function ManifestDetailsPanel({
     return (
       <section
         aria-label="Manifest Details"
-        className="glass-panel rounded-2xl border border-white/10 p-5"
+        className="sx-surface rounded-2xl border border-[rgba(130,144,168,0.2)] p-5"
       >
         <NavigationStatusBanner
           tone="info"
@@ -111,7 +111,7 @@ export function ManifestDetailsPanel({
   return (
     <section
       aria-label={`Manifest details for ${manifest.modelName} v${manifest.modelVersion}`}
-      className="glass-panel rounded-2xl border border-white/10 p-5 space-y-5"
+      className="sx-surface rounded-2xl border border-[rgba(130,144,168,0.2)] p-5 space-y-5"
     >
       {/* Title & Status Strip */}
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-white/10 pb-4">

@@ -55,6 +55,15 @@ import {
   useVenueLevels,
   useVenueStadiums,
 } from '@/features/venues/hooks/useVenueExplorer';
+import {
+  Button,
+  PageHeader,
+  SectionHeader,
+  SkeletonBlock,
+  StatusBadge,
+  StatusBanner,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { StadiumDto } from '@/shared/types/venue';
 
@@ -352,31 +361,33 @@ export default function ModelGovernance({
 
   if (backendSyncStatus === 'loading') {
     return (
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-4">
-        <NavigationSkeletonBlock rows={4} />
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-4">
+        <SkeletonBlock rows={4} />
       </div>
     );
   }
 
   if (!isAuthorized) {
     return (
-      <div className="max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-16 space-y-6">
-        <div className="sx-surface rounded-3xl p-6 md:p-8 border border-rose-500/35 space-y-4">
-          <div className="flex items-center gap-3 text-red-200">
-            <ShieldAlert className="w-6 h-6 shrink-0" aria-hidden="true" />
-            <div>
-              <h1 className="font-headline font-black text-xl uppercase tracking-tight">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+        <SurfaceCard tone="elevated" padding="lg" className="border-[#FF5D73]/35 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FF5D73]/15 border border-[#FF5D73]/35 flex items-center justify-center text-[#FFA8B4] shrink-0">
+              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <StatusBadge tone="error">
+                {backendSyncStatus === 'authenticated' ? 'FORBIDDEN' : 'UNAUTHORIZED'} • Backend Role:{' '}
+                {backendRole ?? 'UNAUTHENTICATED'} • Sync: {backendSyncStatus}
+              </StatusBadge>
+              <h1 className="font-headline font-bold text-2xl tracking-tight text-text-primary">
                 3D Model Governance — Access Restricted
               </h1>
-              <p className="text-xs font-mono text-zinc-400">
-                Backend Role: {backendRole ?? 'UNAUTHENTICATED'} • Sync: {backendSyncStatus}
-              </p>
             </div>
           </div>
 
-          <NavigationStatusBanner
+          <StatusBanner
             tone="error"
-            code={backendSyncStatus === 'authenticated' ? 'FORBIDDEN' : 'UNAUTHORIZED'}
             title="Authorized Venue Operators Only"
             message={
               backendSyncError ||
@@ -384,74 +395,68 @@ export default function ModelGovernance({
             }
           />
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
             onClick={() => setCurrentScreen('venues')}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-4 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200"
           >
-            <Compass className="w-4 h-4 text-cyan-400" aria-hidden="true" />
             Return to Venue Explorer
-          </button>
-        </div>
+          </Button>
+        </SurfaceCard>
       </div>
     );
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="model-governance" selectedStadium={effectiveStadium} />
 
-      {/* Header */}
-      <header className="sx-surface rounded-3xl p-6 md:p-8 border border-white/10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StadiumXLogo variant="icon" size="sm" decorative />
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-              <Box className="w-3.5 h-3.5" aria-hidden="true" />
-              3D Model Governance
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/30 font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              Role: {backendRole}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-headline font-black uppercase tracking-tight text-white">
-            3D Model Manifest Governance Dashboard
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-3xl">
-            Register, technically validate, verify provenance, publish, withdraw, and audit stadium 3D Digital Twin asset manifests. Technical validation never auto-promotes provenance.
-          </p>
-        </div>
+      <SurfaceCard tone="elevated" padding="lg">
+        <PageHeader
+          eyebrow="Digital Twin • Asset Lifecycle"
+          title="3D Model Manifest Governance Dashboard"
+          description="Register, technically validate, verify provenance, publish, withdraw, and audit stadium 3D Digital Twin asset manifests. Technical validation never auto-promotes provenance."
+          badge={
+            <div className="flex flex-wrap items-center gap-2">
+              <StadiumXLogo variant="icon" size="sm" decorative />
+              <StatusBadge tone="info" icon={<Box className="w-3.5 h-3.5" aria-hidden="true" />}>
+                3D Model Governance
+              </StatusBadge>
+              <StatusBadge tone="success" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Role: {backendRole}
+              </StatusBadge>
+            </div>
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Button
+                variant="secondary"
+                leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                onClick={() => {
+                  void historyQuery.refetch();
+                  void publishedQuery.refetch();
+                }}
+              >
+                Refresh
+              </Button>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              void historyQuery.refetch();
-              void publishedQuery.refetch();
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3.5 py-2.5 font-mono text-xs uppercase tracking-wider text-zinc-200"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-            Refresh
-          </button>
-
-          {effectiveStadium && canPerformGovernanceAction(auth, 'register') && (
-            <button
-              type="button"
-              onClick={handleOpenRegister}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs uppercase tracking-widest px-4 py-2.5"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              Register Draft
-            </button>
-          )}
-        </div>
-      </header>
+              {effectiveStadium && canPerformGovernanceAction(auth, 'register') && (
+                <Button
+                  variant="primary"
+                  leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                  onClick={handleOpenRegister}
+                >
+                  Register Draft
+                </Button>
+              )}
+            </div>
+          }
+          className="border-b-0 pb-0"
+        />
+      </SurfaceCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Sidebar: Stadium Selector & Active Publication Status */}
-        <div className="lg:col-span-4 space-y-5">
+        <aside className="lg:col-span-4 space-y-5">
           <VenueStadiumSelector
             stadiums={stadiums}
             selectedStadiumId={effectiveStadium?.id ?? null}
@@ -461,52 +466,49 @@ export default function ModelGovernance({
           />
 
           {effectiveStadium && (
-            <div className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
-                  Governance Status — {effectiveStadium.code}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => handleOpenVenueExplorer(effectiveStadium)}
-                  className="text-[11px] font-mono text-cyan-300 hover:underline"
-                >
-                  Open Digital Twin
-                </button>
-              </div>
-              <p className="text-xs text-zinc-400">
-                {effectiveStadium.name} • {effectiveStadium.city}, {effectiveStadium.country}
-              </p>
+            <SurfaceCard tone="default" padding="md" className="space-y-3">
+              <SectionHeader
+                title={`Governance Status — ${effectiveStadium.code}`}
+                subtitle={`${effectiveStadium.name} • ${effectiveStadium.city}, ${effectiveStadium.country}`}
+                actions={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenVenueExplorer(effectiveStadium)}
+                  >
+                    Open Digital Twin
+                  </Button>
+                }
+              />
 
               {publishedQuery.isLoading ? (
-                <NavigationSkeletonBlock rows={1} />
+                <SkeletonBlock rows={1} />
               ) : currentlyActiveManifest ? (
-                <NavigationStatusBanner
+                <StatusBanner
                   tone="success"
                   title={`Published: ${currentlyActiveManifest.modelName} v${currentlyActiveManifest.modelVersion}`}
                   message={`Active public Digital Twin asset (${currentlyActiveManifest.assetFormat}, ${currentlyActiveManifest.provenanceStatus}).`}
                 />
               ) : (
-                <NavigationStatusBanner
+                <StatusBanner
                   tone="info"
                   title="No Published 3D Model"
                   message={`Public Digital Twin for ${effectiveStadium.code} currently displays "3D Digital Twin Not Yet Published".`}
                 />
               )}
-            </div>
+            </SurfaceCard>
           )}
-        </div>
+        </aside>
 
-        {/* Main Workspace */}
         <div className="lg:col-span-8 space-y-6">
           {!effectiveStadium ? (
-            <div className="glass-panel rounded-2xl border border-white/10 p-6">
-              <NavigationStatusBanner
+            <SurfaceCard tone="default" padding="md">
+              <StatusBanner
                 tone="info"
                 title="Select a Stadium"
                 message="Select a registered stadium to view or govern its 3D Digital Twin model manifests."
               />
-            </div>
+            </SurfaceCard>
           ) : (
             <>
               <GovernanceRegistryTable

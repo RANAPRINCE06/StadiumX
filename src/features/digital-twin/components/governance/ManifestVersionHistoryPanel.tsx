@@ -30,7 +30,7 @@ export function ManifestVersionHistoryPanel({
   return (
     <section
       aria-label={`Version History for ${stadium.name}`}
-      className="glass-panel rounded-2xl border border-white/10 p-5 space-y-4"
+      className="sx-surface rounded-2xl border border-[rgba(130,144,168,0.2)] p-5 space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

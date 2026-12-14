@@ -20,10 +20,6 @@ import {
   isCommandAdminRole,
   type GovernanceAuthState,
 } from '@/features/digital-twin/governance/governanceUtils';
-import {
-  NavigationSkeletonBlock,
-  NavigationStatusBanner,
-} from '@/features/navigation/components/NavigationStatus';
 import { formatNavigationError } from '@/features/navigation/navigationUtils';
 import { SpatialReviewCanvas } from '@/features/onboarding/components/SpatialReviewCanvas';
 import {
@@ -41,6 +37,20 @@ import { OperationsSubNav } from '@/features/staff/OperationsSubNav';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
+import {
+  Button,
+  DataList,
+  EmptyState,
+  ErrorState,
+  FormField,
+  PageHeader,
+  SectionHeader,
+  SkeletonBlock,
+  StatusBadge,
+  StatusBanner,
+  SurfaceCard,
+  Tabs,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 
 export type ReviewWorkspaceTab = 'map' | 'compare' | 'history';
@@ -182,26 +192,35 @@ export default function SpatialReviewWorkspace({
 
   if (!isAuthorized) {
     return (
-      <div className="space-y-6 pb-8">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
         <OperationsSubNav activeScreen="spatial-review" />
-        <div
+        <SurfaceCard
+          tone="elevated"
+          padding="lg"
           data-testid="spatial-review-unauthorized-state"
-          className="sx-surface rounded-2xl border border-amber-500/35 bg-amber-950/20 p-6 sm:p-8 flex flex-col sm:flex-row items-start gap-4"
+          className="border-[#FFB547]/40 space-y-4"
         >
-          <ShieldAlert className="w-7 h-7 text-amber-300 shrink-0" />
-          <div className="space-y-2">
-            <h2 className="font-headline text-lg font-bold text-white">
-              Authorized Staff or Command Admin Identity Required
-            </h2>
-            <p className="text-sm text-zinc-300 max-w-2xl leading-relaxed">
-              Spatial Data Quality &amp; Review Workspace is restricted to authenticated{' '}
-              <span className="font-mono text-amber-200">STAFF</span> and{' '}
-              <span className="font-mono text-amber-200">COMMAND_ADMIN</span> backend accounts.
-              Unpublished geometry, review evidence, and comparison diffs are never exposed on public
-              endpoints.
-            </p>
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#FFB547]/15 border border-[#FFB547]/35 flex items-center justify-center text-[#FFD796] shrink-0">
+              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <StatusBadge tone="warning">
+                Access Restricted • Role: {authState.backendRole ?? 'UNAUTHENTICATED'}
+              </StatusBadge>
+              <h2 className="font-headline text-xl font-bold text-text-primary">
+                Authorized Staff or Command Admin Identity Required
+              </h2>
+            </div>
           </div>
-        </div>
+          <p className="text-sm text-text-secondary leading-relaxed">
+            Spatial Data Quality &amp; Review Workspace is restricted to authenticated{' '}
+            <span className="font-mono text-[#FFD796]">STAFF</span> and{' '}
+            <span className="font-mono text-[#FFD796]">COMMAND_ADMIN</span> backend accounts.
+            Unpublished geometry, review evidence, and comparison diffs are never exposed on public
+            endpoints.
+          </p>
+        </SurfaceCard>
       </div>
     );
   }
@@ -241,28 +260,42 @@ export default function SpatialReviewWorkspace({
   const featureStyle = selectedFeature ? getReviewFeatureVisualStyle(selectedFeature) : null;
 
   return (
-    <div className="space-y-6 pb-10">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="spatial-review" selectedStadium={effectiveStadium} />
 
-      {/* Workspace Header */}
-      <header className="sx-surface rounded-2xl border border-white/10 p-5 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2.5 text-cyan-300 font-mono text-[11px] uppercase tracking-[0.2em]">
-            <StadiumXLogo variant="icon" size="xs" decorative />
-            <Compass className="w-4 h-4" />
-            <span>Milestone 2.11 • Spatial Data Quality &amp; Review Workspace</span>
-          </div>
-          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Spatial Quality Inspection &amp; Pre-Publication Review
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-3xl leading-relaxed">
-            Inspect submitted geometry overlays on 2D coordinates, review errors and warnings,
-            compare diffs against approved records, and maintain an immutable audit trail prior to{' '}
-            <span className="font-mono text-emerald-300">COMMAND_ADMIN</span> verification.
-          </p>
-        </div>
+      <SurfaceCard tone="elevated" padding="lg" className="space-y-4">
+        <PageHeader
+          eyebrow="Spatial Governance • Pre-Publication QA"
+          title="Spatial Quality Inspection & Pre-Publication Review"
+          description="Inspect submitted geometry overlays on 2D coordinates, review errors and warnings, compare diffs against approved records, and maintain an immutable audit trail prior to COMMAND_ADMIN verification."
+          badge={
+            <div className="flex flex-wrap items-center gap-2">
+              <StadiumXLogo variant="icon" size="xs" decorative />
+              <StatusBadge tone="info" icon={<Compass className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Spatial Data Quality &amp; Review Workspace
+              </StatusBadge>
+              <StatusBadge tone={isAdmin ? 'success' : 'neutral'} className="font-mono text-[10px]">
+                Role: {authState.backendRole}
+              </StatusBadge>
+            </div>
+          }
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+              onClick={() => {
+                void packagesQuery.refetch();
+                void reviewQuery.refetch();
+              }}
+            >
+              Refresh
+            </Button>
+          }
+          className="border-b-0 pb-0"
+        />
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="pt-2 border-t border-[rgba(130,144,168,0.16)]">
           <VenueStadiumSelector
             stadiums={stadiums}
             selectedStadiumId={effectiveStadiumId}
@@ -274,32 +307,20 @@ export default function SpatialReviewWorkspace({
             isLoading={stadiumsQuery.isLoading}
             error={stadiumsQuery.error}
           />
-          <button
-            type="button"
-            onClick={() => {
-              void packagesQuery.refetch();
-              void reviewQuery.refetch();
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200 hover:border-cyan-400/40"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
-          </button>
         </div>
-      </header>
+      </SurfaceCard>
 
-      {/* Package Selection Strip */}
-      <section
+      <SurfaceCard
+        tone="default"
+        padding="sm"
         aria-label="Submitted onboarding package selection"
-        className="sx-surface rounded-2xl border border-white/10 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        className="flex flex-col lg:flex-row lg:items-end justify-between gap-3"
       >
-        <div className="flex-1 space-y-1">
-          <label
-            htmlFor="spatial-review-package-select"
-            className="block font-mono text-[10px] uppercase tracking-widest text-zinc-400"
-          >
-            Onboarding Package Under Review ({packages.length})
-          </label>
+        <FormField
+          id="spatial-review-package-select"
+          label={`Onboarding Package Under Review (${packages.length})`}
+          className="flex-1"
+        >
           <select
             id="spatial-review-package-select"
             value={effectivePackageId}
@@ -308,7 +329,7 @@ export default function SpatialReviewWorkspace({
               setSelectedFeatureId(null);
             }}
             disabled={packages.length === 0}
-            className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white focus:border-cyan-400/60 focus:outline-none disabled:opacity-50"
+            className="w-full min-h-10 rounded-xl border border-[rgba(130,144,168,0.24)] bg-surface-primary px-3 py-2 font-mono text-xs text-text-primary focus:border-[#00D9FF]/60 focus:outline-none disabled:opacity-50"
           >
             {packages.length === 0 ? (
               <option value="">No submitted onboarding packages found for this venue</option>
@@ -321,117 +342,87 @@ export default function SpatialReviewWorkspace({
               ))
             )}
           </select>
-        </div>
+        </FormField>
 
         {pkg && (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs pb-0.5">
             <VenueProvenanceBadge status={pkg.provenanceStatus} />
             {pkg.reviewDecision && (
-              <span className="rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase text-cyan-200">
+              <StatusBadge tone="info" className="font-mono text-[10px] uppercase">
                 Review: {pkg.reviewDecision}
-              </span>
+              </StatusBadge>
             )}
-            <span className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-[11px] text-zinc-300">
-              {pkg.totalRecords} records •{' '}
-              <span className="text-red-300">{pkg.errorCount} errors</span> •{' '}
-              <span className="text-amber-300">{pkg.warningCount} warnings</span>
-            </span>
+            <StatusBadge tone="neutral" className="font-mono text-[11px]">
+              {pkg.totalRecords} records • {pkg.errorCount} errors • {pkg.warningCount} warnings
+            </StatusBadge>
           </div>
         )}
-      </section>
+      </SurfaceCard>
 
       {reviewQuery.isError && (
-        <NavigationStatusBanner
+        <ErrorState
           title="Unable to load spatial review detail"
           message={formatNavigationError(reviewQuery.error).message}
-          tone="error"
+          onRetry={() => void reviewQuery.refetch()}
         />
       )}
 
       {reviewQuery.isLoading ? (
-        <NavigationSkeletonBlock rows={4} />
+        <SkeletonBlock rows={4} />
       ) : !detail || !pkg ? (
-        <div
-          data-testid="spatial-review-no-package"
-          className="sx-surface rounded-2xl border border-white/10 p-6 text-sm text-zinc-400"
-        >
-          No onboarding package selected. Submit or select a package in{' '}
-          <span className="font-mono text-cyan-300">Data Onboarding</span> to inspect its spatial
-          geometry, diffs, and quality warnings here.
-        </div>
+        <SurfaceCard tone="default" padding="md" data-testid="spatial-review-no-package">
+          <EmptyState
+            title="No Onboarding Package Selected"
+            description="Submit or select a package in Data Onboarding to inspect its spatial geometry, diffs, and quality warnings here."
+          />
+        </SurfaceCard>
       ) : (
         <>
-          {/* Boundary & Provenance Disclosure */}
-          <div className="rounded-2xl border border-amber-400/25 bg-amber-950/15 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>{detail.boundaryNotice}</span>
-            </div>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300">
-              CRS: {pkg.coordinateReferenceSystem} • Source: {pkg.sourceAttribution ?? 'Unspecified'}
-            </span>
-          </div>
+          <StatusBanner
+            tone="warning"
+            title={`CRS: ${pkg.coordinateReferenceSystem} • Source: ${pkg.sourceAttribution ?? 'Unspecified'}`}
+            message={detail.boundaryNotice}
+            action={<AlertTriangle className="w-4 h-4 text-[#FFD796]" aria-hidden="true" />}
+          />
 
-          {/* Sub-workspace Navigation Tabs */}
-          <div
-            role="tablist"
-            aria-label="Spatial review workspace sections"
-            className="flex flex-wrap gap-2 border-b border-white/10 pb-3"
-          >
-            {(
-              [
-                { id: 'map', label: '2D Spatial Review & Inspector', icon: MapIcon },
-                {
-                  id: 'compare',
-                  label: `Quality Report & Comparison (${detail.qualityIssues.length} issues / ${detail.comparisonItems.length} diffs)`,
-                  icon: GitCompare,
-                },
-                {
-                  id: 'history',
-                  label: `Audit & Review History (${detail.reviewHistory.length})`,
-                  icon: History,
-                },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={
-                    active
-                      ? 'inline-flex items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-500/20 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-cyan-200'
-                      : 'inline-flex items-center gap-2 rounded-xl border border-white/10 bg-black/40 px-4 py-2 font-mono text-xs uppercase tracking-wider text-zinc-400 hover:text-white'
-                  }
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <Tabs
+            ariaLabel="Spatial review workspace sections"
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              {
+                id: 'map',
+                label: '2D Spatial Review & Inspector',
+                icon: <MapIcon className="w-3.5 h-3.5" aria-hidden="true" />,
+              },
+              {
+                id: 'compare',
+                label: `Quality Report & Comparison (${detail.qualityIssues.length} issues / ${detail.comparisonItems.length} diffs)`,
+                icon: <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />,
+              },
+              {
+                id: 'history',
+                label: 'Audit & Review History',
+                count: detail.reviewHistory.length,
+                icon: <History className="w-3.5 h-3.5" aria-hidden="true" />,
+              },
+            ]}
+          />
 
           {activeTab === 'map' && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-              {/* Left 2 Columns: Filters + 2D SVG Map + Selectable Object List */}
               <div className="xl:col-span-2 space-y-4">
-                <div className="sx-surface rounded-2xl border border-white/10 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label
-                      htmlFor="spatial-review-level-filter"
-                      className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1"
-                    >
-                      Level Filter
-                    </label>
+                <SurfaceCard
+                  tone="default"
+                  padding="sm"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+                >
+                  <FormField id="spatial-review-level-filter" label="Level Filter">
                     <select
                       id="spatial-review-level-filter"
                       value={levelFilter}
                       onChange={(e) => setLevelFilter(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-2.5 py-1.5 font-mono text-xs text-white"
+                      className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
                     >
                       <option value="ALL">All Levels ({availableLevels.length})</option>
                       {availableLevels.map(([idx, name]) => (
@@ -440,20 +431,14 @@ export default function SpatialReviewWorkspace({
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </FormField>
 
-                  <div>
-                    <label
-                      htmlFor="spatial-review-entity-filter"
-                      className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1"
-                    >
-                      Entity Scope
-                    </label>
+                  <FormField id="spatial-review-entity-filter" label="Entity Scope">
                     <select
                       id="spatial-review-entity-filter"
                       value={entityFilter}
                       onChange={(e) => setEntityFilter(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-2.5 py-1.5 font-mono text-xs text-white"
+                      className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
                     >
                       <option value="ALL">All Spatial Entities</option>
                       <option value="SEATING_SECTION">Seating Sections</option>
@@ -461,20 +446,14 @@ export default function SpatialReviewWorkspace({
                       <option value="STADIUM_FACILITY">Facilities</option>
                       <option value="STADIUM_BOUNDARY">Stadium Boundary</option>
                     </select>
-                  </div>
+                  </FormField>
 
-                  <div>
-                    <label
-                      htmlFor="spatial-review-status-filter"
-                      className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1"
-                    >
-                      Provenance &amp; Quality
-                    </label>
+                  <FormField id="spatial-review-status-filter" label="Provenance & Quality">
                     <select
                       id="spatial-review-status-filter"
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="w-full rounded-xl border border-white/15 bg-black/60 px-2.5 py-1.5 font-mono text-xs text-white"
+                      className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
                     >
                       <option value="ALL">All Statuses</option>
                       <option value="HAS_ISSUES">Flagged Errors / Warnings Only</option>
@@ -484,24 +463,23 @@ export default function SpatialReviewWorkspace({
                       <option value="REJECTED">Rejected</option>
                       <option value="WITHDRAWN">Withdrawn</option>
                     </select>
-                  </div>
-                </div>
+                  </FormField>
+                </SurfaceCard>
 
-                <div className="sx-surface rounded-2xl border border-white/10 p-4">
+                <SurfaceCard tone="default" padding="sm">
                   <SpatialReviewCanvas
                     features={filteredFeatures}
                     selectedFeatureId={selectedFeature?.featureId ?? null}
                     onSelectFeature={setSelectedFeatureId}
                     stadiumName={detail.stadiumName}
                   />
-                </div>
+                </SurfaceCard>
 
-                {/* Keyboard-accessible Feature List */}
-                <div className="sx-surface rounded-2xl border border-white/10 p-4 space-y-2.5">
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-zinc-300">
-                    <Layers className="w-3.5 h-3.5 text-cyan-300" />
-                    <span>Filtered Spatial Objects ({filteredFeatures.length})</span>
-                  </div>
+                <SurfaceCard tone="default" padding="sm" className="space-y-2.5">
+                  <SectionHeader
+                    eyebrow="Spatial Objects"
+                    title={`Filtered Spatial Objects (${filteredFeatures.length})`}
+                  />
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1">
                     {filteredFeatures.map((feat) => {
                       const active = selectedFeature?.featureId === feat.featureId;
@@ -510,31 +488,31 @@ export default function SpatialReviewWorkspace({
                           key={feat.featureId}
                           type="button"
                           onClick={() => setSelectedFeatureId(feat.featureId)}
-                          className={`text-left rounded-xl border p-2.5 transition-colors ${
+                          className={`text-left rounded-xl border p-2.5 transition-colors cursor-pointer ${
                             active
-                              ? 'border-cyan-400/60 bg-cyan-500/15'
-                              : 'border-white/10 bg-black/40 hover:border-white/25'
+                              ? 'border-[#00D9FF]/60 bg-[#00D9FF]/12'
+                              : 'border-[rgba(130,144,168,0.16)] bg-surface-primary/80 hover:border-[#00D9FF]/35'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-xs font-bold text-white">
+                            <span className="font-mono text-xs font-bold text-text-primary">
                               {feat.identifier}
                             </span>
                             <div className="flex items-center gap-1">
                               {feat.hasError && (
-                                <span className="rounded bg-red-500/20 px-1.5 py-0.5 font-mono text-[9px] text-red-300">
+                                <StatusBadge tone="error" className="font-mono text-[9px]">
                                   ERROR
-                                </span>
+                                </StatusBadge>
                               )}
                               {feat.hasWarning && (
-                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+                                <StatusBadge tone="warning" className="font-mono text-[9px]">
                                   WARN
-                                </span>
+                                </StatusBadge>
                               )}
                               <VenueProvenanceBadge status={feat.provenanceStatus} compact />
                             </div>
                           </div>
-                          <div className="mt-1 text-[11px] text-zinc-400 truncate">
+                          <div className="mt-1 text-[11px] text-text-secondary truncate">
                             {feat.displayName} • {feat.entityScope}
                             {feat.levelIndex !== null ? ` • L${feat.levelIndex}` : ''}
                           </div>
@@ -542,27 +520,26 @@ export default function SpatialReviewWorkspace({
                       );
                     })}
                   </div>
-                </div>
+                </SurfaceCard>
               </div>
 
-              {/* Right Column: Side Inspector + Review Decision Panel */}
               <div className="space-y-4">
-                <section
+                <SurfaceCard
+                  tone="default"
+                  padding="md"
                   aria-label="Selected geometry inspector"
-                  className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3"
+                  className="space-y-3"
                 >
-                  <h2 className="font-headline text-base font-bold text-white">
-                    Geometry &amp; Provenance Inspector
-                  </h2>
+                  <SectionHeader title="Geometry & Provenance Inspector" />
                   {!selectedFeature || !featureStyle ? (
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-text-secondary">
                       Select any marker or polygon on the 2D canvas or object list to inspect raw
                       geometry details.
                     </p>
                   ) : (
                     <div className="space-y-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-white">
+                        <span className="font-mono font-bold text-text-primary">
                           {selectedFeature.identifier}
                         </span>
                         <span
@@ -571,70 +548,67 @@ export default function SpatialReviewWorkspace({
                           {featureStyle.statusLabel}
                         </span>
                       </div>
-                      <div className="text-zinc-300">{selectedFeature.displayName}</div>
+                      <div className="text-text-secondary">{selectedFeature.displayName}</div>
 
-                      <dl className="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/40 p-3 font-mono text-[11px]">
-                        <div>
-                          <dt className="text-zinc-500 text-[10px] uppercase">Origin</dt>
-                          <dd className="text-zinc-200">{selectedFeature.sourceOrigin}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-zinc-500 text-[10px] uppercase">Frame</dt>
-                          <dd className="text-zinc-200">{selectedFeature.coordinateFrame}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-zinc-500 text-[10px] uppercase">WGS84 (Lon, Lat)</dt>
-                          <dd className="text-cyan-200">
-                            {selectedFeature.longitude !== null && selectedFeature.latitude !== null
-                              ? `${selectedFeature.longitude.toFixed(5)}, ${selectedFeature.latitude.toFixed(5)}`
-                              : 'Not supplied'}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-zinc-500 text-[10px] uppercase">Local (X, Y)</dt>
-                          <dd className="text-cyan-200">
-                            {selectedFeature.localX !== null && selectedFeature.localY !== null
-                              ? `${selectedFeature.localX.toFixed(2)}m, ${selectedFeature.localY.toFixed(2)}m`
-                              : 'Uncalibrated / Polygon'}
-                          </dd>
-                        </div>
-                      </dl>
+                      <DataList
+                        columns={2}
+                        items={[
+                          { id: 'origin', label: 'Origin', value: selectedFeature.sourceOrigin },
+                          { id: 'frame', label: 'Frame', value: selectedFeature.coordinateFrame },
+                          {
+                            id: 'wgs84',
+                            label: 'WGS84 (Lon, Lat)',
+                            value:
+                              selectedFeature.longitude !== null &&
+                              selectedFeature.latitude !== null
+                                ? `${selectedFeature.longitude.toFixed(5)}, ${selectedFeature.latitude.toFixed(5)}`
+                                : 'Not supplied',
+                          },
+                          {
+                            id: 'local',
+                            label: 'Local (X, Y)',
+                            value:
+                              selectedFeature.localX !== null && selectedFeature.localY !== null
+                                ? `${selectedFeature.localX.toFixed(2)}m, ${selectedFeature.localY.toFixed(2)}m`
+                                : 'Uncalibrated / Polygon',
+                          },
+                        ]}
+                      />
 
                       {selectedFeature.issueCodes.length > 0 && (
-                        <div className="rounded-xl border border-red-400/30 bg-red-950/20 p-3 space-y-1">
-                          <div className="font-mono text-[10px] font-bold uppercase text-red-300">
+                        <SurfaceCard
+                          tone="subtle"
+                          padding="sm"
+                          className="border-[#FF5D73]/35 bg-[#FF5D73]/10 space-y-1"
+                        >
+                          <div className="font-mono text-[10px] font-bold uppercase text-[#FFA8B4]">
                             Flagged Quality Issues
                           </div>
-                          <ul className="list-disc pl-4 font-mono text-[11px] text-red-200">
+                          <ul className="list-disc pl-4 font-mono text-[11px] text-[#FFD7DD]">
                             {selectedFeature.issueCodes.map((code) => (
                               <li key={code}>{code}</li>
                             ))}
                           </ul>
-                        </div>
+                        </SurfaceCard>
                       )}
                     </div>
                   )}
-                </section>
+                </SurfaceCard>
 
-                {/* Auditable Review Console (STAFF & COMMAND_ADMIN) */}
-                <section
+                <SurfaceCard
+                  tone="default"
+                  padding="md"
                   aria-label="Record package review decision"
-                  className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3"
+                  className="space-y-3"
                 >
-                  <div className="flex items-center gap-2">
-                    <ClipboardCheck className="w-4 h-4 text-cyan-300" />
-                    <h2 className="font-headline text-base font-bold text-white">
-                      Operator Review Decision
-                    </h2>
-                  </div>
-                  <p className="text-[11px] text-zinc-400">
-                    Recording a technical review logs an auditable note. Only{' '}
-                    <span className="font-mono text-emerald-300">COMMAND_ADMIN</span> can verify
-                    or publish data to public endpoints.
-                  </p>
+                  <SectionHeader
+                    eyebrow="Auditable Review"
+                    title="Operator Review Decision"
+                    subtitle="Recording a technical review logs an auditable note. Only COMMAND_ADMIN can verify or publish data to public endpoints."
+                  />
 
                   {Boolean(reviewError) && (
-                    <NavigationStatusBanner
+                    <StatusBanner
                       title="Review Submission Error"
                       message={formatNavigationError(reviewError).message}
                       tone="error"
@@ -643,20 +617,14 @@ export default function SpatialReviewWorkspace({
 
                   {!pkg.dryRun ? (
                     <div className="space-y-3">
-                      <div>
-                        <label
-                          htmlFor="review-decision-select"
-                          className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1"
-                        >
-                          Decision
-                        </label>
+                      <FormField id="review-decision-select" label="Decision">
                         <select
                           id="review-decision-select"
                           value={reviewDecision}
                           onChange={(e) =>
                             setReviewDecision(e.target.value as OnboardingReviewDecision)
                           }
-                          className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white"
+                          className="w-full min-h-10 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-3 py-2 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
                         >
                           <option value="APPROVED_FOR_VERIFICATION">
                             APPROVED_FOR_VERIFICATION (Ready for Admin)
@@ -665,49 +633,47 @@ export default function SpatialReviewWorkspace({
                           <option value="ESCALATED">ESCALATED (Boundary / Overlap Review)</option>
                           <option value="REJECTED">REJECTED (Recommend Rejection)</option>
                         </select>
-                      </div>
+                      </FormField>
 
-                      <div>
-                        <label
-                          htmlFor="review-notes-input"
-                          className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1"
-                        >
-                          Review Notes &amp; Evidence Observations
-                        </label>
+                      <FormField
+                        id="review-notes-input"
+                        label="Review Notes & Evidence Observations"
+                      >
                         <textarea
                           id="review-notes-input"
                           rows={3}
                           value={reviewNotes}
                           onChange={(e) => setReviewNotes(e.target.value)}
                           placeholder="Document coordinate accuracy, overlap assessment, or resurvey requirements..."
-                          className="w-full rounded-xl border border-white/15 bg-black/60 p-2.5 text-xs text-white placeholder:text-zinc-500"
+                          className="w-full rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-2.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
                         />
-                      </div>
+                      </FormField>
 
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
+                        fullWidth
                         disabled={recordReviewMutation.isPending}
                         onClick={() => void handleRecordReview()}
-                        className="w-full rounded-xl bg-cyan-400 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-black hover:bg-cyan-300 disabled:opacity-50"
                       >
                         Record Auditable Review
-                      </button>
+                      </Button>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-white/10 bg-black/40 p-3 text-xs text-zinc-400">
-                      Dry-run audit reports cannot receive approval transitions; submit the package
-                      into staging first.
-                    </div>
+                    <SurfaceCard tone="subtle" padding="sm">
+                      <p className="text-xs text-text-secondary">
+                        Dry-run audit reports cannot receive approval transitions; submit the package
+                        into staging first.
+                      </p>
+                    </SurfaceCard>
                   )}
 
-                  {/* COMMAND_ADMIN Gate */}
                   {isAdmin && !pkg.dryRun && (
-                    <div className="border-t border-white/10 pt-3 space-y-2.5">
-                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <div className="border-t border-[rgba(130,144,168,0.16)] pt-3 space-y-2.5">
+                      <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#7AE8BE]">
                         COMMAND_ADMIN Governance Gate
                       </div>
                       {Boolean(adminActionError) && (
-                        <NavigationStatusBanner
+                        <StatusBanner
                           title="Governance Transition Error"
                           message={formatNavigationError(adminActionError).message}
                           tone="error"
@@ -719,128 +685,134 @@ export default function SpatialReviewWorkspace({
                         onChange={(e) => setAdminReason(e.target.value)}
                         aria-label="Admin verification or rejection reason"
                         placeholder="Verification note, rejection reason, or withdrawal reason..."
-                        className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500"
+                        className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-3 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
                       />
                       <div className="flex flex-wrap gap-2">
                         {pkg.status === 'PENDING_VERIFICATION' && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
                             onClick={() => void handleAdminLifecycle('verify')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-cyan-200"
                           >
-                            <ShieldCheck className="w-3.5 h-3.5" /> Verify
-                          </button>
+                            Verify
+                          </Button>
                         )}
                         {pkg.status === 'VERIFIED' && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
                             onClick={() => void handleAdminLifecycle('publish')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-emerald-200"
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Publish
-                          </button>
+                            Publish
+                          </Button>
                         )}
                         {(pkg.status === 'PENDING_VERIFICATION' || pkg.status === 'VERIFIED') && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => void handleAdminLifecycle('reject')}
-                            className="rounded-lg border border-red-400/35 bg-red-500/15 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-red-200"
                           >
                             Reject
-                          </button>
+                          </Button>
                         )}
                         {(pkg.status === 'VERIFIED' || pkg.status === 'PUBLISHED') && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => void handleAdminLifecycle('withdraw')}
-                            className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-amber-200"
                           >
                             Withdraw
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
                   )}
-                </section>
+                </SurfaceCard>
               </div>
             </div>
           )}
 
           {activeTab === 'compare' && (
             <div className="space-y-5">
-              {/* Quality Errors & Warnings */}
-              <section className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3">
-                <h2 className="font-headline text-base font-bold text-white">
-                  Spatial Quality Assessment Report ({detail.qualityIssues.length})
-                </h2>
+              <SurfaceCard tone="default" padding="md" className="space-y-3">
+                <SectionHeader
+                  title={`Spatial Quality Assessment Report (${detail.qualityIssues.length})`}
+                />
                 {detail.qualityIssues.length === 0 ? (
-                  <div className="rounded-xl border border-emerald-400/25 bg-emerald-950/15 p-3.5 font-mono text-xs text-emerald-200 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-300" />
-                    Zero errors or spatial quality warnings detected in this package.
-                  </div>
+                  <StatusBanner
+                    tone="success"
+                    title="Spatial Quality Passed"
+                    message="Zero errors or spatial quality warnings detected in this package."
+                    action={<CheckCircle2 className="w-4 h-4 text-[#7AE8BE]" aria-hidden="true" />}
+                  />
                 ) : (
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                     {detail.qualityIssues.map((iss) => (
-                      <div
+                      <SurfaceCard
                         key={`${iss.issueIndex}-${iss.errorCode}`}
-                        className="rounded-xl border border-white/10 bg-black/40 p-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs"
+                        tone="subtle"
+                        padding="sm"
+                        className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs"
                       >
                         <div className="flex items-center gap-2">
                           {iss.severity === 'ERROR' ? (
-                            <XCircle className="w-4 h-4 text-red-400 shrink-0" />
+                            <XCircle className="w-4 h-4 text-[#FFA8B4] shrink-0" />
                           ) : (
-                            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                            <AlertTriangle className="w-4 h-4 text-[#FFD796] shrink-0" />
                           )}
                           <span
                             className={
                               iss.severity === 'ERROR'
-                                ? 'text-red-300 font-bold'
-                                : 'text-amber-300 font-bold'
+                                ? 'text-[#FFA8B4] font-bold'
+                                : 'text-[#FFD796] font-bold'
                             }
                           >
                             [{iss.severity}]
                           </span>
-                          <span className="text-cyan-300">{iss.entityScope}</span>
+                          <span className="text-[#00D9FF]">{iss.entityScope}</span>
                           {iss.identifier && (
-                            <span className="text-zinc-400">({iss.identifier})</span>
+                            <span className="text-text-secondary">({iss.identifier})</span>
                           )}
-                          <span className="text-zinc-200">{iss.message}</span>
+                          <span className="text-text-primary">{iss.message}</span>
                         </div>
-                        <span className="text-[10px] text-zinc-500">{iss.errorCode}</span>
-                      </div>
+                        <span className="text-[10px] text-text-secondary">{iss.errorCode}</span>
+                      </SurfaceCard>
                     ))}
                   </div>
                 )}
-              </section>
+              </SurfaceCard>
 
-              {/* Submitted vs Existing Approved Comparison */}
-              <section className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-headline text-base font-bold text-white">
-                    Submitted vs Approved Catalog Comparison ({detail.comparisonItems.length})
-                  </h2>
-                  <div className="flex flex-wrap gap-2 font-mono text-[10px]">
-                    {Object.entries(detail.comparisonCounts).map(([key, count]) => (
-                      <span
-                        key={key}
-                        className={`rounded-full border px-2 py-0.5 ${
-                          CHANGE_BADGE_CLASS[key] ?? CHANGE_BADGE_CLASS.UNCHANGED
-                        }`}
-                      >
-                        {key}: {count}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+              <SurfaceCard tone="default" padding="md" className="space-y-3">
+                <SectionHeader
+                  title={`Submitted vs Approved Catalog Comparison (${detail.comparisonItems.length})`}
+                  actions={
+                    <div className="flex flex-wrap gap-2 font-mono text-[10px]">
+                      {Object.entries(detail.comparisonCounts).map(([key, count]) => (
+                        <span
+                          key={key}
+                          className={`rounded-full border px-2 py-0.5 ${
+                            CHANGE_BADGE_CLASS[key] ?? CHANGE_BADGE_CLASS.UNCHANGED
+                          }`}
+                        >
+                          {key}: {count}
+                        </span>
+                      ))}
+                    </div>
+                  }
+                />
 
                 {detail.comparisonItems.length === 0 ? (
-                  <p className="text-xs text-zinc-400">No entity changes detected.</p>
+                  <p className="text-xs text-text-secondary">No entity changes detected.</p>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
                     {detail.comparisonItems.map((item, idx) => (
-                      <div
+                      <SurfaceCard
                         key={`${item.entityScope}-${item.identifier}-${idx}`}
-                        className="rounded-xl border border-white/10 bg-black/40 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        tone="subtle"
+                        padding="sm"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                       >
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -851,14 +823,14 @@ export default function SpatialReviewWorkspace({
                             >
                               {item.changeType}
                             </span>
-                            <span className="font-bold text-white">{item.identifier}</span>
-                            <span className="text-zinc-400">• {item.entityScope}</span>
+                            <span className="font-bold text-text-primary">{item.identifier}</span>
+                            <span className="text-text-secondary">• {item.entityScope}</span>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
-                            <div className="text-cyan-200">
+                            <div className="text-[#8CEEFF]">
                               Submitted: {item.submittedSummary ?? 'Not included in package'}
                             </div>
-                            <div className="text-zinc-400">
+                            <div className="text-text-secondary">
                               Existing: {item.existingSummary ?? 'None'}
                               {item.existingProvenanceStatus
                                 ? ` [${item.existingProvenanceStatus}]`
@@ -866,60 +838,59 @@ export default function SpatialReviewWorkspace({
                             </div>
                           </div>
                         </div>
-                      </div>
+                      </SurfaceCard>
                     ))}
                   </div>
                 )}
-              </section>
+              </SurfaceCard>
             </div>
           )}
 
           {activeTab === 'history' && (
-            <section
+            <SurfaceCard
+              tone="default"
+              padding="md"
               aria-label="Immutable package review and audit history"
-              className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3"
+              className="space-y-3"
             >
-              <h2 className="font-headline text-base font-bold text-white">
-                Audit &amp; Review Decision Timeline
-              </h2>
+              <SectionHeader title="Audit & Review Decision Timeline" />
               {detail.reviewHistory.length === 0 ? (
-                <p className="text-xs text-zinc-400">No audit entries recorded yet.</p>
+                <p className="text-xs text-text-secondary">No audit entries recorded yet.</p>
               ) : (
                 <ol className="space-y-2.5">
                   {detail.reviewHistory.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="rounded-xl border border-white/10 bg-black/40 p-3.5 space-y-1.5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-cyan-300">{entry.actionType}</span>
-                          {entry.decision && (
-                            <span className="rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2 py-0.5 text-[10px] text-cyan-200">
-                              {entry.decision}
+                    <li key={entry.id}>
+                      <SurfaceCard tone="subtle" padding="sm" className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[#00D9FF]">{entry.actionType}</span>
+                            {entry.decision && (
+                              <StatusBadge tone="info" className="font-mono text-[10px]">
+                                {entry.decision}
+                              </StatusBadge>
+                            )}
+                            <span className="text-text-secondary">
+                              {entry.previousStatus} → {entry.newStatus}
                             </span>
-                          )}
-                          <span className="text-zinc-400">
-                            {entry.previousStatus} → {entry.newStatus}
-                          </span>
+                          </div>
+                          <span className="text-[11px] text-text-secondary">{entry.createdAt}</span>
                         </div>
-                        <span className="text-[11px] text-zinc-500">{entry.createdAt}</span>
-                      </div>
-                      <div className="font-mono text-[11px] text-zinc-400">
-                        Actor: <span className="text-zinc-200">{entry.actor}</span>
-                        {entry.actorRole ? ` (${entry.actorRole})` : ''} • Errors at event:{' '}
-                        {entry.qualityErrorCount} • Warnings: {entry.qualityWarningCount}
-                      </div>
-                      {entry.notes && (
-                        <p className="text-xs text-zinc-200 bg-white/5 rounded-lg px-3 py-2">
-                          {entry.notes}
-                        </p>
-                      )}
+                        <div className="font-mono text-[11px] text-text-secondary">
+                          Actor: <span className="text-text-primary">{entry.actor}</span>
+                          {entry.actorRole ? ` (${entry.actorRole})` : ''} • Errors at event:{' '}
+                          {entry.qualityErrorCount} • Warnings: {entry.qualityWarningCount}
+                        </div>
+                        {entry.notes && (
+                          <p className="text-xs text-text-primary bg-surface-primary rounded-lg px-3 py-2 border border-[rgba(130,144,168,0.14)]">
+                            {entry.notes}
+                          </p>
+                        )}
+                      </SurfaceCard>
                     </li>
                   ))}
                 </ol>
               )}
-            </section>
+            </SurfaceCard>
           )}
         </>
       )}

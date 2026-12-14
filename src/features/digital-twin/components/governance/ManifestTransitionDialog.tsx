@@ -116,9 +116,9 @@ export function ManifestTransitionDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="transition-dialog-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#040812]/80 backdrop-blur-md p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-zinc-950 p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-lg rounded-2xl border border-[rgba(130,144,168,0.28)] sx-surface-elevated p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
             <Icon className="w-5 h-5 text-cyan-300 shrink-0" aria-hidden="true" />

@@ -145,7 +145,7 @@ export function VenueSpatialCanvas({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-          <div className="lg:col-span-2 rounded-2xl border border-white/15 bg-zinc-950/90 p-4 space-y-3">
+          <div className="lg:col-span-2 rounded-2xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/90 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
               <span>
                 Plotting {plotData.markers.length} VERIFIED/PUBLISHED points • Local Metric Frame (SRID 0)

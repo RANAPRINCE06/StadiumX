@@ -274,7 +274,7 @@ export function IndoorFloorplanSvg({
 
   return (
     <section
-      className="glass-panel rounded-2xl p-5 md:p-6 border border-white/10 space-y-4"
+      className="sx-surface rounded-2xl p-5 md:p-6 border border-[rgba(130,144,168,0.2)] space-y-4"
       aria-label="Interactive 2D indoor floorplan renderer"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

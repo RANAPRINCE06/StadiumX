@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Box,
   Building2,
   Calendar,
   Compass,
-  Filter,
   Info,
   MapPin,
-  Search,
   Ticket,
   Users,
+  UtensilsCrossed,
 } from 'lucide-react';
 import {
   extractEventLocations,
@@ -17,7 +17,15 @@ import {
   findMatchingBackendStadium,
 } from '@/features/matchday/matchdayUtils';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
-import { cn } from '@/shared/lib/utils';
+import {
+  Button,
+  EmptyState,
+  FilterPillGroup,
+  PageHeader,
+  SearchField,
+  StatusBadge,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { EventStatus, StadiumEvent } from '@/shared/types';
 
@@ -123,122 +131,98 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
-      {/* Header & Honest Disclosure */}
-      <section className="sx-surface rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div className="space-y-2.5 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-              Matchday Companion • Events
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-amber-200">
-              <Info className="w-3 h-3" aria-hidden="true" />
-              Sample Fixture Catalog (Static Fixtures)
-            </span>
-          </div>
-          <h1 className="font-headline font-black text-3xl md:text-4xl uppercase tracking-tight text-white">
-            Match &amp; Event Discovery
-          </h1>
-          <p className="text-xs md:text-sm text-zinc-400 leading-relaxed">
-            Browse sample matchday fixtures, open the linked venue in Venue Explorer when registered in Spring Boot, or preview the interactive seat matrix and Express demo checkout.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setCurrentScreen('tickets')}
-            className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono font-bold uppercase tracking-wider text-zinc-200 transition-colors inline-flex items-center gap-2"
-          >
-            <Ticket className="w-4 h-4 text-cyan-300" aria-hidden="true" />
-            My Tickets
-          </button>
-          <button
-            type="button"
-            onClick={() => setCurrentScreen('canteen')}
-            className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono font-bold uppercase tracking-wider text-zinc-200 transition-colors inline-flex items-center gap-2"
-          >
-            <Compass className="w-4 h-4 text-cyan-300" aria-hidden="true" />
-            Digital Canteen
-          </button>
-        </div>
-      </section>
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+      <PageHeader
+        eyebrow="Matchday Companion • Cricket & Venue Fixtures"
+        title="Match & Event Discovery"
+        description="Explore scheduled match fixtures, jump directly into each stadium's 3D Digital Twin, or preview seat-matrix holds across stands."
+        badge={
+          <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
+            Sample Fixture Catalog (Static Fixtures)
+          </StatusBadge>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCurrentScreen('tickets')}
+              leftIcon={<Ticket className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+            >
+              My Tickets
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCurrentScreen('canteen')}
+              leftIcon={<UtensilsCrossed className="w-4 h-4 text-[#FFB547]" aria-hidden="true" />}
+            >
+              Digital Canteen
+            </Button>
+          </>
+        }
+      />
 
       {/* Search & Filters */}
-      <section className="sx-surface rounded-2xl p-4 md:p-5 flex flex-col lg:flex-row gap-4 lg:items-center justify-between">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search
-            className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            aria-label="Search sample events and venues"
-            placeholder="Filter by match title, stadium, or city..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-xl bg-black/50 border border-white/10 pl-10 pr-4 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 outline-none"
-          />
-        </div>
+      <SurfaceCard
+        tone="default"
+        padding="sm"
+        className="flex flex-col lg:flex-row gap-3.5 lg:items-center justify-between"
+      >
+        <SearchField
+          id="event-catalog-search"
+          label="Search sample events and venues"
+          placeholder="Filter by match title, stadium, or city..."
+          value={searchTerm}
+          onChange={setSearchTerm}
+          className="lg:max-w-sm"
+        />
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
-            <Filter className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-            Location:
-          </span>
-          {locations.map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              aria-pressed={selectedLocation === loc}
-              onClick={() => setSelectedLocation(loc)}
-              className={cn(
-                'px-3 py-1.5 rounded-full text-xs font-mono font-bold transition-colors border',
-                selectedLocation === loc
-                  ? 'border-cyan-300 bg-cyan-400 text-black'
-                  : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/25 hover:text-white',
-              )}
-            >
-              {loc === 'ALL' ? 'All Cities' : loc}
-            </button>
-          ))}
+          <FilterPillGroup
+            ariaLabel="Filter events by city"
+            value={selectedLocation}
+            onChange={setSelectedLocation}
+            options={locations.map((loc) => ({
+              id: loc,
+              label: loc === 'ALL' ? 'All Cities' : loc,
+            }))}
+          />
 
           <select
             aria-label="Filter by fixture status"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value as 'all' | EventStatus)}
-            className="rounded-xl border border-white/15 bg-black/60 px-3 py-1.5 text-xs font-mono text-zinc-200 outline-none focus:border-cyan-400"
+            className="min-h-8 rounded-xl border border-[rgba(130,144,168,0.24)] bg-surface-primary px-3 py-1.5 text-xs font-medium text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
           >
             <option value="all">All Statuses</option>
             <option value="live">Live Demo Tag</option>
             <option value="scheduled">Scheduled Sample</option>
           </select>
         </div>
-      </section>
+      </SurfaceCard>
 
       {/* Catalog Grid or Empty State */}
       {filteredEvents.length === 0 ? (
-        <section className="sx-surface rounded-3xl p-10 text-center space-y-3">
-          <p className="font-headline font-bold text-lg text-white">
-            No Sample Fixtures Match Your Filter
-          </p>
-          <p className="text-xs text-zinc-400">
-            Clear your search query or reset city and status filters to view available fixtures.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchTerm('');
-              setSelectedLocation('ALL');
-              setSelectedStatus('all');
-            }}
-            className="px-4 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-mono font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/20"
-          >
-            Reset Filters
-          </button>
-        </section>
+        <EmptyState
+          title="No Sample Fixtures Match Your Filter"
+          description="Clear your search query or reset city and status filters to view available fixtures."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSearchTerm('');
+                setSelectedLocation('ALL');
+                setSelectedStatus('all');
+              }}
+            >
+              Reset Filters
+            </Button>
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredEvents.map((event) => {
             const matchedStadium = findMatchingBackendStadium(event, stadiums);
             const sampleAttendancePct = Math.round(
@@ -246,71 +230,66 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
             );
 
             return (
-              <article
+              <SurfaceCard
                 key={event.id}
-                className="sx-surface-interactive rounded-3xl overflow-hidden flex flex-col justify-between"
+                tone="interactive"
+                padding="none"
+                className="overflow-hidden flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative h-48 overflow-hidden bg-zinc-900">
+                  <div className="relative h-48 overflow-hidden bg-surface-primary">
                     <img
                       src={event.imageUrl}
                       alt={event.title}
                       className="w-full h-full object-cover opacity-80"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#090d14] via-black/30 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#080D18] via-[#080D18]/35 to-transparent" />
                     <div className="absolute top-3.5 left-3.5 flex items-center gap-2">
-                      <span
-                        className={cn(
-                          'rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider',
-                          event.status === 'live'
-                            ? 'border-rose-400/50 bg-rose-500/20 text-rose-100'
-                            : 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
-                        )}
-                      >
+                      <StatusBadge tone={event.status === 'live' ? 'error' : 'info'} dot={event.status === 'live'}>
                         {event.status === 'live' ? 'Sample Live Tag' : 'Scheduled Sample'}
-                      </span>
+                      </StatusBadge>
                     </div>
-                    <div className="absolute top-3.5 right-3.5 rounded-xl border border-white/15 bg-black/75 px-3 py-1 font-mono text-xs font-bold text-white backdrop-blur-md">
+                    <div className="absolute top-3.5 right-3.5 rounded-xl border border-[rgba(130,144,168,0.28)] bg-[#080D18]/85 px-3 py-1 font-mono text-xs font-semibold text-text-primary backdrop-blur-md">
                       From ${event.ticketPriceMin} (Demo)
                     </div>
                   </div>
 
-                  <div className="p-6 space-y-4">
+                  <div className="p-5 sm:p-6 space-y-4">
                     <div>
-                      <h2 className="font-headline font-black text-xl text-white tracking-tight">
+                      <h2 className="font-headline font-bold text-lg sm:text-xl text-text-primary tracking-tight">
                         {event.title}
                       </h2>
-                      <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-text-secondary mt-1.5 leading-relaxed">
                         {event.description}
                       </p>
                     </div>
 
-                    <div className="space-y-2 text-xs font-mono text-zinc-300">
+                    <div className="space-y-1.5 text-xs text-text-secondary">
                       <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                        <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
                         <span>
                           {event.venueName} • {event.location}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
-                        <span>
+                        <Calendar className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                        <span className="font-mono">
                           {event.date} • {event.time}
                         </span>
                       </div>
                     </div>
 
-                    <div className="rounded-xl border border-white/10 bg-black/35 p-3 space-y-1.5">
-                      <div className="flex justify-between items-center text-[10px] font-mono text-zinc-400">
+                    <div className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 p-3 space-y-1.5">
+                      <div className="flex justify-between items-center text-[11px] font-mono text-text-secondary">
                         <span className="inline-flex items-center gap-1">
                           <Users className="w-3 h-3" aria-hidden="true" />
                           Sample Fixture Capacity
                         </span>
-                        <span className="text-cyan-300 font-bold">{sampleAttendancePct}%</span>
+                        <span className="text-[#00D9FF] font-semibold">{sampleAttendancePct}%</span>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-cyan-400 to-sky-500 rounded-full"
+                          className="h-full bg-[#00D9FF] rounded-full"
                           style={{ width: `${sampleAttendancePct}%` }}
                         />
                       </div>
@@ -318,27 +297,30 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
                   </div>
                 </div>
 
-                <div className="px-6 pb-6 space-y-2.5">
+                <div className="px-5 sm:px-6 pb-5 sm:pb-6 space-y-2.5">
                   {matchedStadium ? (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
                       onClick={() =>
                         handleOpenVenueExplorer(matchedStadium.id, matchedStadium.code)
                       }
-                      className="w-full py-2.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-mono font-bold uppercase tracking-wider text-emerald-200 transition-colors flex items-center justify-center gap-2"
+                      leftIcon={<Building2 className="w-3.5 h-3.5 text-[#16C784]" aria-hidden="true" />}
                     >
-                      <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
                       Explore Verified Venue ({matchedStadium.code})
-                    </button>
+                    </Button>
                   ) : (
-                    <div className="text-[11px] font-mono text-zinc-500 text-center py-1">
+                    <div className="text-[11px] font-mono text-text-secondary text-center py-1">
                       Sample venue not registered in Spring stadium catalog
                     </div>
                   )}
 
                   {event.venueId === 'NMS-AHM' && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
                       onClick={() =>
                         handleOpenVenueExplorer(
                           matchedStadium?.id ?? 'reference-only:nms-ahm-estimated',
@@ -346,23 +328,38 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
                           '3d',
                         )
                       }
-                      className="w-full py-2.5 rounded-xl border border-amber-400/45 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-mono font-bold uppercase tracking-wider text-amber-100 transition-colors flex items-center justify-center gap-2"
+                      leftIcon={<Box className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />}
+                      className="border-[#FFB547]/45 bg-[#FFB547]/10 text-[#FFD796] hover:bg-[#FFB547]/20"
                     >
-                      <Compass className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
                       Explore 3D Reference Bowl (ESTIMATED)
-                    </button>
+                    </Button>
                   )}
 
-                  <button
-                    type="button"
+                  {event.venueId !== 'NMS-AHM' && matchedStadium && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      fullWidth
+                      onClick={() =>
+                        handleOpenVenueExplorer(matchedStadium.id, matchedStadium.code, '3d')
+                      }
+                      leftIcon={<Compass className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                    >
+                      Check 3D Digital Twin
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="primary"
+                    size="md"
+                    fullWidth
                     onClick={() => onSelectEvent(event)}
-                    className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 text-black font-headline font-bold uppercase tracking-wider text-xs hover:brightness-110 transition-all flex items-center justify-center gap-2"
+                    rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
                   >
-                    <span>Select Seats (Demo)</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
+                    Select Seats (Demo)
+                  </Button>
                 </div>
-              </article>
+              </SurfaceCard>
             );
           })}
         </div>

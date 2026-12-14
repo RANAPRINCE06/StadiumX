@@ -17,7 +17,7 @@ export function RoutePreferencesPanel({
   const algorithm: RoutingAlgorithm = preferences.algorithm ?? 'ASTAR';
 
   return (
-    <section className="glass-panel rounded-2xl p-5 border border-white/10 space-y-4">
+    <section className="sx-surface rounded-2xl p-5 border border-[rgba(130,144,168,0.2)] space-y-4">
       <div className="flex items-center gap-2.5">
         <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
           <SlidersHorizontal className="w-4 h-4" />

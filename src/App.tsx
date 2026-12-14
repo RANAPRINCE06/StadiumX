@@ -10,6 +10,7 @@ import { StadiumEvent, Seat, Booking } from '@/shared/types';
 
 import Layout from '@/components/Layout';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
+import { Button, EmptyState, SurfaceCard } from '@/shared/components/ui';
 import Login from '@/screens/Login';
 import Home from '@/screens/Home';
 
@@ -166,21 +167,17 @@ export default function App() {
               />
             ) : (
               <div className="max-w-2xl mx-auto px-4 py-14">
-                <div className="sx-surface rounded-3xl p-8 text-center space-y-4">
-                  <h1 className="font-headline font-black text-2xl uppercase tracking-tight text-white">
-                    No Match Selected
-                  </h1>
-                  <p className="text-xs text-zinc-400">
-                    Choose a match or venue fixture from the Events catalog before selecting seats.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentScreen('events')}
-                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-bold text-xs uppercase tracking-wider"
-                  >
-                    Browse Events
-                  </button>
-                </div>
+                <SurfaceCard tone="elevated" padding="lg">
+                  <EmptyState
+                    title="No Match Selected"
+                    description="Choose a match or venue fixture from the Events catalog before selecting seats."
+                    action={
+                      <Button variant="primary" onClick={() => setCurrentScreen('events')}>
+                        Browse Events
+                      </Button>
+                    }
+                  />
+                </SurfaceCard>
               </div>
             ))}
 

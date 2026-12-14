@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Compass,
   Info,
   LifeBuoy,
   Mail,
@@ -9,6 +10,14 @@ import {
   Send,
   UserCircle2,
 } from 'lucide-react';
+import {
+  Button,
+  DataList,
+  FormField,
+  PageHeader,
+  StatusBadge,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 
 export default function Support() {
@@ -42,69 +51,63 @@ export default function Support() {
   };
 
   return (
-    <div className="max-w-[1360px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
-      {/* Header Banner */}
-      <section className="sx-surface rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-              <LifeBuoy className="w-3 h-3" aria-hidden="true" />
-              Matchday Companion • Support Desk
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-amber-200">
-              <Info className="w-3 h-3" aria-hidden="true" />
-              Local Form Preview (No Helpdesk Backend Endpoint)
-            </span>
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+      <PageHeader
+        eyebrow="Matchday Companion • Support Desk"
+        title="Support & Engineering Desk"
+        description="Get matchday assistance for 3D stadium viewing, ticket passes, gate routing, or food orders, and inspect your active session status."
+        badge={
+          <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
+            Local Form Preview (No Helpdesk Backend Endpoint)
+          </StatusBadge>
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCurrentScreen('nav')}
+              leftIcon={<Compass className="w-4 h-4 text-[#16C784]" aria-hidden="true" />}
+            >
+              Indoor Navigation
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCurrentScreen('profile')}
+              leftIcon={<UserCircle2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+            >
+              View Session Diagnostics
+            </Button>
           </div>
-          <h1 className="font-headline font-black text-3xl md:text-4xl uppercase tracking-tight text-white">
-            Support &amp; Engineering Desk
-          </h1>
-          <p className="text-xs md:text-sm text-zinc-400 leading-relaxed">
-            Inspect your session diagnostics or submit a local preview support request while dedicated helpdesk ticket APIs remain outside the Spring backend scope.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setCurrentScreen('profile')}
-          className="px-4 py-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-xs font-mono font-bold uppercase tracking-wider text-cyan-200 transition-colors inline-flex items-center gap-2 self-start lg:self-auto"
-        >
-          <UserCircle2 className="w-4 h-4" aria-hidden="true" />
-          View Session Diagnostics
-        </button>
-      </section>
+        }
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Form Card */}
-        <section className="lg:col-span-7 sx-surface rounded-3xl p-6 md:p-8">
+        <SurfaceCard tone="default" padding="lg" className="lg:col-span-7">
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="support-category"
-                className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400"
-              >
-                Issue Category
-              </label>
+            <div className="flex items-center gap-2.5 pb-2 border-b border-[rgba(130,144,168,0.16)]">
+              <LifeBuoy className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+              <h2 className="font-headline font-bold text-lg text-text-primary">
+                Submit Venue or App Feedback
+              </h2>
+            </div>
+
+            <FormField id="support-category" label="Issue Category">
               <select
                 id="support-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl bg-black/55 border border-white/10 p-3 text-sm text-white font-mono focus:border-cyan-400 outline-none"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-[#00D9FF]"
               >
                 <option value="Ticketing & QR">Ticketing &amp; QR Entry</option>
                 <option value="Indoor Wayfinding">Indoor Wayfinding &amp; Gates</option>
                 <option value="Digital Canteen">Digital Canteen Orders</option>
                 <option value="3D Digital Twin">3D Digital Twin Viewer</option>
               </select>
-            </div>
+            </FormField>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="support-subject"
-                className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400"
-              >
-                Subject
-              </label>
+            <FormField id="support-subject" label="Subject">
               <input
                 id="support-subject"
                 type="text"
@@ -115,17 +118,11 @@ export default function Support() {
                   setSubject(e.target.value);
                   if (status === 'success') setStatus('idle');
                 }}
-                className="w-full rounded-xl bg-black/55 border border-white/10 p-3 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 outline-none"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]"
               />
-            </div>
+            </FormField>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="support-message"
-                className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400"
-              >
-                Details
-              </label>
+            <FormField id="support-message" label="Details">
               <textarea
                 id="support-message"
                 required
@@ -136,65 +133,75 @@ export default function Support() {
                   setMessage(e.target.value);
                   if (status === 'success') setStatus('idle');
                 }}
-                className="w-full rounded-xl bg-black/55 border border-white/10 p-3 text-sm text-white placeholder-zinc-500 focus:border-cyan-400 outline-none resize-none"
+                className="w-full rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] p-3.5 text-sm text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF] resize-none"
               />
-            </div>
+            </FormField>
 
-            <button
+            <Button
               type="submit"
-              disabled={status === 'sending'}
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 text-black font-headline font-bold uppercase tracking-wider text-xs hover:brightness-110 transition-all inline-flex items-center justify-center gap-2 disabled:opacity-50"
+              variant="primary"
+              size="md"
+              fullWidth
+              loading={status === 'sending'}
+              leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}
             >
-              <Send className="w-4 h-4" aria-hidden="true" />
               {status === 'sending' ? 'Recording Preview...' : 'Record Support Preview'}
-            </button>
+            </Button>
 
             {status === 'success' && (
               <div
                 role="status"
-                className="rounded-xl border border-emerald-400/35 bg-emerald-950/25 p-3.5 flex items-center gap-2.5 text-xs text-emerald-100"
+                className="rounded-xl border border-[#16C784]/40 bg-[#16C784]/12 p-3.5 flex items-center gap-2.5 text-xs text-[#D6FAEC]"
               >
-                <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="w-4 h-4 text-[#16C784] shrink-0" aria-hidden="true" />
                 <span>
                   Preview form submission acknowledged locally for {user?.email || 'current user'} (no live helpdesk ticket endpoint configured).
                 </span>
               </div>
             )}
           </form>
-        </section>
+        </SurfaceCard>
 
-        {/* Diagnostic & Contact Sidebar */}
         <aside className="lg:col-span-5 space-y-6">
-          <div className="sx-surface rounded-3xl p-6 space-y-5">
-            <h2 className="font-headline font-black text-lg uppercase tracking-wide text-white">
+          <SurfaceCard tone="secondary" padding="md" className="space-y-5">
+            <h2 className="font-headline font-bold text-lg text-text-primary">
               Session Context Snapshot
             </h2>
-            <dl className="space-y-3 text-xs font-mono">
-              <div className="flex justify-between gap-2 border-b border-white/10 pb-2">
-                <dt className="text-zinc-400">Signed-In Account</dt>
-                <dd className="text-white truncate">{user?.email || 'Unavailable'}</dd>
-              </div>
-              <div className="flex justify-between gap-2 border-b border-white/10 pb-2">
-                <dt className="text-zinc-400">Spring /users/me Sync</dt>
-                <dd className="text-cyan-300 uppercase">{backendSyncStatus}</dd>
-              </div>
-            </dl>
+            <DataList
+              columns={1}
+              items={[
+                {
+                  id: 'acct',
+                  label: 'Signed-In Account',
+                  value: user?.email || 'Unavailable',
+                },
+                {
+                  id: 'sync',
+                  label: 'Spring /users/me Sync',
+                  value: (
+                    <span className="font-mono uppercase text-[#00D9FF]">
+                      {backendSyncStatus}
+                    </span>
+                  ),
+                },
+              ]}
+            />
 
-            <div className="space-y-3 pt-2 text-xs font-mono text-zinc-400">
+            <div className="space-y-3 pt-2 border-t border-[rgba(130,144,168,0.16)] text-xs text-text-secondary">
               <div className="flex items-center gap-3">
-                <MapPin className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+                <MapPin className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
                 <span>StadiumX Venue Operations Desk</span>
               </div>
               <div className="flex items-center gap-3">
-                <Phone className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+                <Phone className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
                 <span>Concourse Ops Extension (Sample)</span>
               </div>
               <div className="flex items-center gap-3">
-                <Mail className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
                 <span>support@stadiumx.example</span>
               </div>
             </div>
-          </div>
+          </SurfaceCard>
         </aside>
       </div>
     </div>

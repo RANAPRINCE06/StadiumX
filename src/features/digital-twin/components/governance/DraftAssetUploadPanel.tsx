@@ -171,7 +171,7 @@ export function DraftAssetUploadPanel({
               accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
               disabled={isUploadPending}
               onChange={handleFileChange}
-              className="block w-full text-xs font-mono text-zinc-300 file:mr-3 file:rounded-lg file:border file:border-white/15 file:bg-zinc-900 file:px-3 file:py-1.5 file:font-mono file:text-[11px] file:uppercase file:tracking-wider file:text-cyan-200 hover:file:bg-zinc-800"
+              className="block w-full text-xs font-mono text-text-secondary file:mr-3 file:rounded-lg file:border file:border-[rgba(130,144,168,0.24)] file:bg-surface-secondary file:px-3 file:py-1.5 file:font-mono file:text-[11px] file:uppercase file:tracking-wider file:text-[#8CEEFF] hover:file:bg-surface-elevated"
             />
             <button
               type="button"

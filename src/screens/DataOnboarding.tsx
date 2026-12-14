@@ -19,15 +19,24 @@ import {
   isCommandAdminRole,
   type GovernanceAuthState,
 } from '@/features/digital-twin/governance/governanceUtils';
-import {
-  NavigationSkeletonBlock,
-  NavigationStatusBanner,
-} from '@/features/navigation/components/NavigationStatus';
 import { formatNavigationError } from '@/features/navigation/navigationUtils';
 import { OperationsSubNav } from '@/features/staff/OperationsSubNav';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
+import {
+  Button,
+  DataList,
+  EmptyState,
+  ErrorState,
+  FormField,
+  PageHeader,
+  SectionHeader,
+  SkeletonBlock,
+  StatusBadge,
+  StatusBanner,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 import { ExternalImportPanel } from '@/features/onboarding/components/ExternalImportPanel';
 import {
@@ -138,26 +147,35 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
 
   if (!isAuthorized) {
     return (
-      <div className="space-y-6 pb-8">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
         <OperationsSubNav activeScreen="onboarding" />
-        <div
+        <SurfaceCard
+          tone="elevated"
+          padding="lg"
           data-testid="onboarding-unauthorized-state"
-          className="sx-surface rounded-2xl border border-amber-500/35 bg-amber-950/20 p-6 sm:p-8 flex flex-col sm:flex-row items-start gap-4"
+          className="border-[#FFB547]/40 space-y-4"
         >
-          <ShieldAlert className="w-7 h-7 text-amber-300 shrink-0" />
-          <div className="space-y-2">
-            <h2 className="font-headline text-lg font-bold text-white">
-              Staff or Command Admin Backend Identity Required
-            </h2>
-            <p className="text-sm text-zinc-300 max-w-2xl leading-relaxed">
-              Stadium Data Onboarding &amp; Official Inventory Governance is restricted to
-              authenticated <span className="font-mono text-amber-200">STAFF</span> and{' '}
-              <span className="font-mono text-amber-200">COMMAND_ADMIN</span> backend accounts.
-              Verify, publish, reject, and withdraw actions require{' '}
-              <span className="font-mono text-amber-200">COMMAND_ADMIN</span>.
-            </p>
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[#FFB547]/15 border border-[#FFB547]/35 flex items-center justify-center text-[#FFD796] shrink-0">
+              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <StatusBadge tone="warning">
+                Access Restricted • Role: {authState.backendRole ?? 'UNAUTHENTICATED'}
+              </StatusBadge>
+              <h2 className="font-headline text-xl font-bold text-text-primary">
+                Staff or Command Admin Backend Identity Required
+              </h2>
+            </div>
           </div>
-        </div>
+          <p className="text-sm text-text-secondary leading-relaxed">
+            Stadium Data Onboarding &amp; Official Inventory Governance is restricted to
+            authenticated <span className="font-mono text-[#FFD796]">STAFF</span> and{' '}
+            <span className="font-mono text-[#FFD796]">COMMAND_ADMIN</span> backend accounts.
+            Verify, publish, reject, and withdraw actions require{' '}
+            <span className="font-mono text-[#FFD796]">COMMAND_ADMIN</span>.
+          </p>
+        </SurfaceCard>
       </div>
     );
   }
@@ -243,29 +261,53 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
   const officialSeats = officialSeatsQuery.data ?? [];
 
   return (
-    <div className="space-y-6 pb-10">
-      <OperationsSubNav activeScreen="onboarding" />
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
+      <OperationsSubNav activeScreen="onboarding" selectedStadium={effectiveStadium} />
 
-      {/* Hero Header */}
-      <header className="sx-surface rounded-2xl border border-white/10 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2.5 text-cyan-300 font-mono text-[11px] uppercase tracking-[0.2em]">
-            <StadiumXLogo variant="icon" size="xs" decorative />
-            <Database className="w-4 h-4" />
-            <span>Milestone 2.10 • Real Data Onboarding &amp; Booking Readiness</span>
-          </div>
-          <h1 className="font-headline text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Stadium Data Onboarding &amp; Ticketing Boundary
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-3xl leading-relaxed">
-            Validate and stage verified venue geometry, official seat inventory, and provider
-            connections without exposing unverified data publicly or mistaking Milestone 2.9
-            <span className="font-mono text-amber-300"> PREVIEW-* </span>
-            markers for real seats.
-          </p>
-        </div>
+      <SurfaceCard tone="elevated" padding="lg" className="space-y-4">
+        <PageHeader
+          eyebrow="Digital Twin • Spatial Pipeline & Inventory"
+          title="Stadium Data Onboarding & Ticketing Boundary"
+          description="Validate and stage verified venue geometry, official seat inventory, and provider connections without exposing unverified data publicly or mistaking Milestone 2.9 PREVIEW-* markers for real seats."
+          badge={
+            <div className="flex flex-wrap items-center gap-2">
+              <StadiumXLogo variant="icon" size="xs" decorative />
+              <StatusBadge tone="info" icon={<Database className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Real Data Onboarding &amp; Booking Readiness
+              </StatusBadge>
+              <StatusBadge tone={isAdmin ? 'success' : 'neutral'} className="font-mono text-[10px]">
+                Role: {authState.backendRole}
+              </StatusBadge>
+            </div>
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentScreen('spatial-review')}
+              >
+                Spatial Review
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                onClick={() => {
+                  void readinessQuery.refetch();
+                  void packagesQuery.refetch();
+                  void officialSeatsQuery.refetch();
+                  void providerStatusesQuery.refetch();
+                }}
+              >
+                Refresh
+              </Button>
+            </div>
+          }
+          className="border-b-0 pb-0"
+        />
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="pt-2 border-t border-[rgba(130,144,168,0.16)]">
           <VenueStadiumSelector
             stadiums={stadiums}
             selectedStadiumId={effectiveStadiumId}
@@ -280,144 +322,113 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
             isLoading={stadiumsQuery.isLoading}
             error={stadiumsQuery.error}
           />
-          <button
-            type="button"
-            onClick={() => {
-              void readinessQuery.refetch();
-              void packagesQuery.refetch();
-              void officialSeatsQuery.refetch();
-              void providerStatusesQuery.refetch();
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200 hover:border-cyan-400/40"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
-          </button>
         </div>
-      </header>
+      </SurfaceCard>
 
       {stadiumsQuery.isError && (
-        <NavigationStatusBanner
+        <ErrorState
           title="Unable to load stadium catalog"
           message={formatNavigationError(stadiumsQuery.error).message}
-          tone="error"
+          onRetry={() => void stadiumsQuery.refetch()}
         />
       )}
 
-      {/* Booking Readiness & Ticketing Provider Boundary */}
       {effectiveStadium && (
         <section
           aria-label="Stadium booking readiness and ticketing providers"
-          className="grid grid-cols-1 xl:grid-cols-3 gap-4"
+          className="grid grid-cols-1 xl:grid-cols-3 gap-5"
         >
-          <div className="xl:col-span-2 sx-surface rounded-2xl border border-white/10 p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Ticket className="w-4 h-4 text-cyan-300" />
-                <h2 className="font-headline text-base font-bold text-white">
-                  {effectiveStadium.name} ({effectiveStadium.code}) — Operational Readiness
-                </h2>
-              </div>
-              <span
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${providerBadge.toneClass}`}
-              >
-                Provider: {providerBadge.label}
-              </span>
-            </div>
+          <SurfaceCard tone="default" padding="md" className="xl:col-span-2 space-y-4">
+            <SectionHeader
+              eyebrow="Readiness Boundary"
+              title={`${effectiveStadium.name} (${effectiveStadium.code}) — Operational Readiness`}
+              actions={
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${providerBadge.toneClass}`}
+                >
+                  Provider: {providerBadge.label}
+                </span>
+              }
+            />
 
             {readinessQuery.isLoading ? (
-              <NavigationSkeletonBlock rows={2} />
+              <SkeletonBlock rows={2} />
             ) : readinessQuery.isError ? (
-              <NavigationStatusBanner
+              <ErrorState
                 title="Readiness check unavailable"
                 message={formatNavigationError(readinessQuery.error).message}
-                tone="warning"
+                onRetry={() => void readinessQuery.refetch()}
               />
             ) : readiness ? (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                    <div className="text-[10px] uppercase text-zinc-500">Published Spatial</div>
-                    <div className="mt-1 font-bold text-white">
-                      {readiness.hasPublishedSpatialGeometry ? 'READY' : 'NOT PUBLISHED'}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-zinc-400">
-                      {readiness.verifiedGateCount}G / {readiness.verifiedSectionCount}S /{' '}
-                      {readiness.verifiedLevelCount}L
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                    <div className="text-[10px] uppercase text-zinc-500">Official 3D Model</div>
-                    <div className="mt-1 font-bold text-white">
-                      {readiness.hasPublished3DModel ? 'PUBLISHED' : 'NOT PUBLISHED'}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-zinc-400">
-                      Preview model kept separate
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                    <div className="text-[10px] uppercase text-zinc-500">Official Seats</div>
-                    <div className="mt-1 font-bold text-white">
-                      {readiness.publishedSeatCount} published
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-amber-300">
-                      {readiness.unpublishedSeatCount ?? 0} pending/unpublished
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                    <div className="text-[10px] uppercase text-zinc-500">Real Checkout</div>
-                    <div
-                      className={`mt-1 font-bold ${
-                        readiness.checkoutEnabled ? 'text-emerald-300' : 'text-amber-300'
-                      }`}
-                    >
-                      {readiness.checkoutEnabled ? 'ENABLED' : 'LOCKED (SAFE)'}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-zinc-400">
-                      {readiness.providerCode ?? 'No adapter'}
-                    </div>
-                  </div>
-                </div>
+                <DataList
+                  columns={2}
+                  items={[
+                    {
+                      id: 'published-spatial',
+                      label: 'Published Spatial',
+                      value: readiness.hasPublishedSpatialGeometry ? 'READY' : 'NOT PUBLISHED',
+                      hint: `${readiness.verifiedGateCount}G / ${readiness.verifiedSectionCount}S / ${readiness.verifiedLevelCount}L`,
+                    },
+                    {
+                      id: 'official-model',
+                      label: 'Official 3D Model',
+                      value: readiness.hasPublished3DModel ? 'PUBLISHED' : 'NOT PUBLISHED',
+                      hint: 'Preview model kept separate',
+                    },
+                    {
+                      id: 'official-seats',
+                      label: 'Official Seats',
+                      value: `${readiness.publishedSeatCount} published`,
+                      hint: `${readiness.unpublishedSeatCount ?? 0} pending/unpublished`,
+                    },
+                    {
+                      id: 'real-checkout',
+                      label: 'Real Checkout',
+                      value: (
+                        <StatusBadge
+                          tone={readiness.checkoutEnabled ? 'success' : 'warning'}
+                          className="font-mono text-[11px]"
+                        >
+                          {readiness.checkoutEnabled ? 'ENABLED' : 'LOCKED (SAFE)'}
+                        </StatusBadge>
+                      ),
+                      hint: readiness.providerCode ?? 'No adapter',
+                    },
+                  ]}
+                />
 
-                <div className="rounded-xl border border-amber-400/25 bg-amber-950/20 px-3.5 py-2.5 text-xs text-amber-100 space-y-1">
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5" />
-                    Readiness &amp; Safety Disclosure
-                  </div>
-                  <p>{readiness.readinessMessage}</p>
-                  <p className="text-[11px] text-amber-200/80">{readiness.visualPreviewNotice}</p>
-                </div>
+                <StatusBanner
+                  tone="warning"
+                  title="Readiness & Safety Disclosure"
+                  message={`${readiness.readinessMessage} ${readiness.visualPreviewNotice}`}
+                  action={<Lock className="w-4 h-4 text-[#FFD796]" aria-hidden="true" />}
+                />
               </>
             ) : null}
-          </div>
+          </SurfaceCard>
 
-          {/* Ticketing Provider Adapters Card */}
-          <div className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3">
-            <h2 className="font-headline text-base font-bold text-white">
-              Ticketing Provider Adapters
-            </h2>
+          <SurfaceCard tone="default" padding="md" className="space-y-3">
+            <SectionHeader title="Ticketing Provider Adapters" />
             {providerStatusesQuery.isLoading ? (
-              <NavigationSkeletonBlock rows={2} />
+              <SkeletonBlock rows={2} />
             ) : providers.length === 0 ? (
-              <p className="text-xs text-zinc-400">
-                No external ticketing provider adapters registered. Checkout remains safely
-                disabled.
-              </p>
+              <EmptyState
+                title="No External Adapters"
+                description="No external ticketing provider adapters registered. Checkout remains safely disabled."
+              />
             ) : (
               <div className="space-y-2.5">
                 {providers.map((p) => {
                   const appearance = describeProviderConnectionStatus(p.connectionStatus);
                   return (
-                    <div
-                      key={p.providerCode}
-                      className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-2"
-                    >
+                    <SurfaceCard key={p.providerCode} tone="subtle" padding="sm" className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-mono text-xs font-bold text-white">
+                          <div className="font-mono text-xs font-bold text-text-primary">
                             {p.providerCode}
                           </div>
-                          <div className="text-[11px] text-zinc-400">{p.displayName}</div>
+                          <div className="text-[11px] text-text-secondary">{p.displayName}</div>
                         </div>
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${appearance.toneClass}`}
@@ -426,10 +437,11 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                         </span>
                       </div>
                       {p.lastErrorMessage && (
-                        <p className="text-[11px] text-zinc-400">{p.lastErrorMessage}</p>
+                        <p className="text-[11px] text-text-secondary">{p.lastErrorMessage}</p>
                       )}
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={healthCheckMutation.isPending}
                         onClick={() =>
                           void healthCheckMutation.mutateAsync({
@@ -437,20 +449,18 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                             stadiumId: effectiveStadiumId,
                           })
                         }
-                        className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-cyan-200 hover:border-cyan-400/40 disabled:opacity-50"
                       >
                         Run Provider Health Check
-                      </button>
-                    </div>
+                      </Button>
+                    </SurfaceCard>
                   );
                 })}
               </div>
             )}
-          </div>
+          </SurfaceCard>
         </section>
       )}
 
-      {/* External GeoJSON & CSV Spatial Data Import Panel (Milestone 2.12) */}
       {effectiveStadium && (
         <ExternalImportPanel
           stadiumId={effectiveStadium.id}
@@ -463,51 +473,45 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
         />
       )}
 
-      {/* Package Dry-Run & Submission Studio */}
-      <section
+      <SurfaceCard
+        tone="default"
+        padding="md"
         aria-label="Structured stadium onboarding package submission"
-        className="sx-surface rounded-2xl border border-white/10 p-5 space-y-4"
+        className="space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-headline text-base font-bold text-white">
-              Structured Onboarding Package (Dry-Run &amp; Staged Import)
-            </h2>
-            <p className="text-xs text-zinc-400">
-              All submitted records enter <span className="font-mono text-amber-300">PENDING_VERIFICATION</span>{' '}
-              and stay hidden from public endpoints until a <span className="font-mono text-emerald-300">COMMAND_ADMIN</span>{' '}
-              verifies and publishes them.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPackageJson(createBlankSchemaTemplate(effectiveStadium?.code ?? 'NMS-AHM'));
-              setParseError(null);
-            }}
-            className="rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-300 hover:text-white"
-          >
-            Reset Blank Schema Template
-          </button>
-        </div>
-
-        <label htmlFor="onboarding-json-editor" className="sr-only">
-          Onboarding package JSON payload
-        </label>
-        <textarea
-          id="onboarding-json-editor"
-          value={packageJson}
-          onChange={(e) => setPackageJson(e.target.value)}
-          rows={12}
-          className="w-full rounded-xl border border-white/15 bg-[#050911] p-3.5 font-mono text-xs text-cyan-100 focus:border-cyan-400/60 focus:outline-none"
-          spellCheck={false}
+        <SectionHeader
+          title="Structured Onboarding Package (Dry-Run & Staged Import)"
+          subtitle="All submitted records enter PENDING_VERIFICATION and stay hidden from public endpoints until a COMMAND_ADMIN verifies and publishes them."
+          actions={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setPackageJson(createBlankSchemaTemplate(effectiveStadium?.code ?? 'NMS-AHM'));
+                setParseError(null);
+              }}
+            >
+              Reset Blank Schema Template
+            </Button>
+          }
         />
 
+        <FormField id="onboarding-json-editor" label="Onboarding package JSON payload">
+          <textarea
+            id="onboarding-json-editor"
+            value={packageJson}
+            onChange={(e) => setPackageJson(e.target.value)}
+            rows={12}
+            className="w-full rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-3.5 font-mono text-xs text-[#8CEEFF] focus:border-[#00D9FF]/60 focus:outline-none"
+            spellCheck={false}
+          />
+        </FormField>
+
         {parseError && (
-          <NavigationStatusBanner title="JSON Parse Error" message={parseError} tone="error" />
+          <StatusBanner title="JSON Parse Error" message={parseError} tone="error" />
         )}
         {Boolean(submissionError) && (
-          <NavigationStatusBanner
+          <StatusBanner
             title="Onboarding Validation Rejected Package"
             message={formatNavigationError(submissionError).message}
             tone="error"
@@ -515,60 +519,59 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={previewMutation.isPending || !effectiveStadium}
+            leftIcon={<FileCheck2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
             onClick={() => void handleDryRunPreview()}
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
           >
-            <FileCheck2 className="w-4 h-4" />
             Dry-Run Validate (Non-Persistent)
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={submitMutation.isPending || !effectiveStadium}
             onClick={() => void handleSubmitPackage(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-zinc-200 hover:border-white/30 disabled:opacity-50"
           >
             Save Dry-Run Audit Report
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
             disabled={submitMutation.isPending || !effectiveStadium}
+            leftIcon={<Upload className="w-4 h-4" aria-hidden="true" />}
             onClick={() => void handleSubmitPackage(false)}
-            className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-black hover:bg-cyan-300 disabled:opacity-50"
           >
-            <Upload className="w-4 h-4" />
             Submit Package (Pending Verification)
-          </button>
+          </Button>
         </div>
 
         {previewReport && (
-          <div
+          <SurfaceCard
+            tone="subtle"
+            padding="sm"
             data-testid="onboarding-validation-report"
-            className={`rounded-2xl border p-4 space-y-3 ${
+            className={
               previewReport.valid
-                ? 'border-emerald-400/35 bg-emerald-950/15'
-                : 'border-red-400/35 bg-red-950/15'
-            }`}
+                ? 'border-[#16C784]/40 bg-[#16C784]/8 space-y-3'
+                : 'border-[#FF5D73]/40 bg-[#FF5D73]/8 space-y-3'
+            }
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {previewReport.valid ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                  <CheckCircle2 className="w-4 h-4 text-[#7AE8BE]" />
                 ) : (
-                  <XCircle className="w-4 h-4 text-red-300" />
+                  <XCircle className="w-4 h-4 text-[#FFA8B4]" />
                 )}
-                <span className="font-mono text-xs font-bold text-white">
+                <span className="font-mono text-xs font-bold text-text-primary">
                   {previewReport.packageName} ({previewReport.packageVersion}) — {previewReport.status}
                 </span>
               </div>
               <div className="flex items-center gap-2 font-mono text-[11px]">
-                <span className="text-zinc-300">{previewReport.totalRecords} total</span>
-                <span className="text-red-300">{previewReport.errorCount} errors</span>
-                <span className="text-amber-300">{previewReport.warningCount} warnings</span>
+                <span className="text-text-secondary">{previewReport.totalRecords} total</span>
+                <span className="text-[#FFA8B4]">{previewReport.errorCount} errors</span>
+                <span className="text-[#FFD796]">{previewReport.warningCount} warnings</span>
                 <VenueProvenanceBadge status={previewReport.provenanceStatus} compact />
               </div>
             </div>
@@ -578,53 +581,56 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                 {previewReport.issues.map((issue) => (
                   <li
                     key={`${issue.issueIndex}-${issue.errorCode}`}
-                    className="rounded-lg border border-white/10 bg-black/45 px-3 py-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2"
+                    className="rounded-lg border border-[rgba(130,144,168,0.16)] bg-surface-primary px-3 py-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-2">
                       <span
                         className={
-                          issue.severity === 'ERROR' ? 'text-red-300 font-bold' : 'text-amber-300 font-bold'
+                          issue.severity === 'ERROR'
+                            ? 'text-[#FFA8B4] font-bold'
+                            : 'text-[#FFD796] font-bold'
                         }
                       >
                         [{issue.severity}]
                       </span>
-                      <span className="text-cyan-300">{issue.entityScope}</span>
-                      {issue.identifier && <span className="text-zinc-400">({issue.identifier})</span>}
-                      <span className="text-zinc-200">{issue.message}</span>
+                      <span className="text-[#00D9FF]">{issue.entityScope}</span>
+                      {issue.identifier && <span className="text-text-secondary">({issue.identifier})</span>}
+                      <span className="text-text-primary">{issue.message}</span>
                     </div>
-                    <span className="text-[10px] text-zinc-500">{issue.errorCode}</span>
+                    <span className="text-[10px] text-text-secondary">{issue.errorCode}</span>
                   </li>
                 ))}
               </ul>
             )}
-          </div>
+          </SurfaceCard>
         )}
-      </section>
+      </SurfaceCard>
 
-      {/* Package Audit History & Official Seat Summary */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <section
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
+        <SurfaceCard
+          tone="default"
+          padding="md"
           aria-label="Onboarding package governance history"
-          className="xl:col-span-2 sx-surface rounded-2xl border border-white/10 p-5 space-y-4"
+          className="xl:col-span-2 space-y-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-headline text-base font-bold text-white">
-              Onboarding Audit History &amp; Approval Queue
-            </h2>
-            {isAdmin && (
-              <input
-                type="text"
-                value={decisionReason}
-                onChange={(e) => setDecisionReason(e.target.value)}
-                placeholder="Reason / note for verify, reject, or withdraw..."
-                aria-label="Governance decision reason"
-                className="w-full sm:w-72 rounded-xl border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:border-cyan-400/50 focus:outline-none"
-              />
-            )}
-          </div>
+          <SectionHeader
+            title="Onboarding Audit History & Approval Queue"
+            actions={
+              isAdmin ? (
+                <input
+                  type="text"
+                  value={decisionReason}
+                  onChange={(e) => setDecisionReason(e.target.value)}
+                  placeholder="Reason / note for verify, reject, or withdraw..."
+                  aria-label="Governance decision reason"
+                  className="w-full sm:w-72 min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-3 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:border-[#00D9FF]/50 focus:outline-none"
+                />
+              ) : undefined
+            }
+          />
 
           {Boolean(actionError) && (
-            <NavigationStatusBanner
+            <StatusBanner
               title="Governance Action Failed"
               message={formatNavigationError(actionError).message}
               tone="error"
@@ -632,47 +638,45 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
           )}
 
           {packagesQuery.isLoading ? (
-            <NavigationSkeletonBlock rows={3} />
+            <SkeletonBlock rows={3} />
           ) : packages.length === 0 ? (
-            <div className="rounded-xl border border-white/10 bg-black/35 p-5 text-xs text-zinc-400">
-              No onboarding packages submitted yet for {effectiveStadium?.code ?? 'this stadium'}.
-            </div>
+            <EmptyState
+              title="No Onboarding Packages"
+              description={`No onboarding packages submitted yet for ${effectiveStadium?.code ?? 'this stadium'}.`}
+            />
           ) : (
             <div className="space-y-3">
               {packages.map((pkg) => (
-                <div
-                  key={pkg.id}
-                  className="rounded-xl border border-white/10 bg-black/40 p-4 space-y-2.5"
-                >
+                <SurfaceCard key={pkg.id} tone="subtle" padding="sm" className="space-y-2.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-white">
+                        <span className="font-mono text-xs font-bold text-text-primary">
                           {pkg.packageName} v{pkg.packageVersion}
                         </span>
                         <VenueProvenanceBadge status={pkg.provenanceStatus} compact />
                         {pkg.dryRun && (
-                          <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-zinc-300">
+                          <StatusBadge tone="neutral" className="font-mono text-[10px]">
                             DRY RUN
-                          </span>
+                          </StatusBadge>
                         )}
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-zinc-400">
+                      <div className="mt-1 font-mono text-[11px] text-text-secondary">
                         Submitted by {pkg.submittedBy} • Status: {pkg.status} • {pkg.totalRecords}{' '}
                         records ({pkg.errorCount} err / {pkg.warningCount} warn)
                       </div>
                       {pkg.sourceAttribution && (
-                        <div className="mt-0.5 text-[11px] text-zinc-400">
+                        <div className="mt-0.5 text-[11px] text-text-secondary">
                           Source: {pkg.sourceAttribution}
                         </div>
                       )}
                       {pkg.rejectionReason && (
-                        <div className="mt-1 text-[11px] text-red-300">
+                        <div className="mt-1 text-[11px] text-[#FFA8B4]">
                           Rejected ({pkg.rejectedBy}): {pkg.rejectionReason}
                         </div>
                       )}
                       {pkg.withdrawalReason && (
-                        <div className="mt-1 text-[11px] text-amber-300">
+                        <div className="mt-1 text-[11px] text-[#FFD796]">
                           Withdrawn ({pkg.withdrawnBy}): {pkg.withdrawalReason}
                         </div>
                       )}
@@ -680,103 +684,106 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
 
                     {!pkg.dryRun && (
                       <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => setCurrentScreen('spatial-review')}
-                          className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-cyan-200 hover:bg-cyan-500/20"
                         >
                           Open Spatial Review
-                        </button>
+                        </Button>
                       </div>
                     )}
                     {isAdmin && !pkg.dryRun && (
                       <div className="flex flex-wrap gap-1.5">
                         {pkg.status === 'PENDING_VERIFICATION' && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<ShieldCheck className="w-3 h-3 text-[#00D9FF]" aria-hidden="true" />}
                             onClick={() => void handleDecision(pkg, 'verify')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-cyan-200 hover:bg-cyan-500/25"
                           >
-                            <ShieldCheck className="w-3 h-3" /> Verify
-                          </button>
+                            Verify
+                          </Button>
                         )}
                         {pkg.status === 'VERIFIED' && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<CheckCircle2 className="w-3 h-3" aria-hidden="true" />}
                             onClick={() => void handleDecision(pkg, 'publish')}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-emerald-200 hover:bg-emerald-500/25"
                           >
-                            <CheckCircle2 className="w-3 h-3" /> Publish
-                          </button>
+                            Publish
+                          </Button>
                         )}
                         {(pkg.status === 'PENDING_VERIFICATION' || pkg.status === 'VERIFIED') && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => void handleDecision(pkg, 'reject')}
-                            className="rounded-lg border border-red-400/35 bg-red-500/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-red-200 hover:bg-red-500/25"
                           >
                             Reject
-                          </button>
+                          </Button>
                         )}
                         {(pkg.status === 'VERIFIED' || pkg.status === 'PUBLISHED') && (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => void handleDecision(pkg, 'withdraw')}
-                            className="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-amber-200 hover:bg-amber-500/25"
                           >
                             Withdraw
-                          </button>
+                          </Button>
                         )}
                       </div>
                     )}
                   </div>
-                </div>
+                </SurfaceCard>
               ))}
             </div>
           )}
-        </section>
+        </SurfaceCard>
 
-        {/* Official Seat Inventory Summary */}
-        <section
+        <SurfaceCard
+          tone="default"
+          padding="md"
           aria-label="Official seat inventory summary"
-          className="sx-surface rounded-2xl border border-white/10 p-5 space-y-3"
+          className="space-y-3"
         >
-          <h2 className="font-headline text-base font-bold text-white">
-            Official Seat Inventory ({officialSeats.length})
-          </h2>
+          <SectionHeader title={`Official Seat Inventory (${officialSeats.length})`} />
           {officialSeatsQuery.isLoading ? (
-            <NavigationSkeletonBlock rows={2} />
+            <SkeletonBlock rows={2} />
           ) : officialSeats.length === 0 ? (
-            <div className="rounded-xl border border-amber-400/20 bg-amber-950/15 p-3.5 text-xs text-amber-100 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
-              <span>
-                No official seats imported for {effectiveStadium?.code ?? 'this stadium'}.
-                Interactive 3D <span className="font-mono">PREVIEW-*</span> seats remain strictly
-                non-bookable visual references.
-              </span>
-            </div>
+            <StatusBanner
+              tone="warning"
+              title="No Official Seats Imported"
+              message={`No official seats imported for ${effectiveStadium?.code ?? 'this stadium'}. Interactive 3D PREVIEW-* seats remain strictly non-bookable visual references.`}
+              action={<AlertTriangle className="w-4 h-4 text-[#FFD796]" aria-hidden="true" />}
+            />
           ) : (
             <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
               {officialSeats.slice(0, 25).map((seat) => (
-                <div
+                <SurfaceCard
                   key={seat.id}
-                  className="rounded-xl border border-white/10 bg-black/40 p-2.5 flex items-center justify-between gap-2 font-mono text-[11px]"
+                  tone="subtle"
+                  padding="sm"
+                  className="flex items-center justify-between gap-2 font-mono text-[11px]"
                 >
                   <div>
-                    <div className="font-bold text-white">{seat.officialSeatCode}</div>
-                    <div className="text-[10px] text-zinc-400">
+                    <div className="font-bold text-text-primary">{seat.officialSeatCode}</div>
+                    <div className="text-[10px] text-text-secondary">
                       Sec {seat.sectionCode} • Row {seat.rowCode} • #{seat.seatNumber}
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <VenueProvenanceBadge status={seat.provenanceStatus} compact />
-                    <span className="text-[10px] text-zinc-400">{seat.availabilityStatus}</span>
+                    <span className="text-[10px] text-text-secondary">
+                      {seat.availabilityStatus}
+                    </span>
                   </div>
-                </div>
+                </SurfaceCard>
               ))}
             </div>
           )}
-        </section>
+        </SurfaceCard>
       </div>
     </div>
   );

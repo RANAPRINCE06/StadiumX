@@ -21,7 +21,6 @@ import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/u
 import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { ORDER_STATUS_META, sortAlertsByPriority } from '@/features/matchday/matchdayUtils';
 import { useStadiumStructure } from '@/features/navigation/hooks/useNavigationData';
-import { NavigationSkeletonBlock, NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
 import { OperationsSubNav } from '@/features/staff/OperationsSubNav';
 import {
   isStaffOrAdminAuthorized,
@@ -42,7 +41,19 @@ import {
   type Alert,
   type Order,
 } from '@/lib/db';
-import { cn } from '@/shared/lib/utils';
+import {
+  Button,
+  DataList,
+  EmptyState,
+  ErrorState,
+  FormField,
+  PageHeader,
+  SectionHeader,
+  SkeletonBlock,
+  StatusBadge,
+  StatusBanner,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { AlertPriority, UserProfile } from '@/shared/types';
 
@@ -194,31 +205,33 @@ export default function ZenithCommand({
 
   if (backendSyncStatus === 'loading') {
     return (
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-4">
-        <NavigationSkeletonBlock rows={5} />
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-4">
+        <SkeletonBlock rows={5} />
       </div>
     );
   }
 
   if (!isAuthorized) {
     return (
-      <div className="max-w-4xl mx-auto px-4 md:px-8 pt-8 pb-16 space-y-6">
-        <section className="sx-surface rounded-3xl p-6 md:p-8 border border-rose-500/35 space-y-5">
-          <div className="flex items-start gap-3 text-rose-200">
-            <ShieldAlert className="w-6 h-6 shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <h1 className="font-headline font-black text-2xl uppercase tracking-tight">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+        <SurfaceCard tone="elevated" padding="lg" className="border-[#FF5D73]/35 space-y-5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FF5D73]/15 border border-[#FF5D73]/35 flex items-center justify-center text-[#FFA8B4] shrink-0">
+              <ShieldAlert className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <StatusBadge tone="error">
+                {backendSyncStatus === 'authenticated' ? 'FORBIDDEN' : 'UNAUTHORIZED'} • Backend Role:{' '}
+                {backendRole ?? 'UNAUTHENTICATED'} • Sync: {backendSyncStatus}
+              </StatusBadge>
+              <h1 className="font-headline font-bold text-2xl tracking-tight text-text-primary">
                 Staff Command Center — Access Restricted
               </h1>
-              <p className="font-mono text-xs text-zinc-400 mt-1">
-                Backend Role: {backendRole ?? 'UNAUTHENTICATED'} • Sync: {backendSyncStatus}
-              </p>
             </div>
           </div>
 
-          <NavigationStatusBanner
+          <StatusBanner
             tone="error"
-            code={backendSyncStatus === 'authenticated' ? 'FORBIDDEN' : 'UNAUTHORIZED'}
             title="Authenticated STAFF or COMMAND_ADMIN Role Required"
             message={
               backendSyncError ||
@@ -227,23 +240,18 @@ export default function ZenithCommand({
           />
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => setCurrentScreen('profile')}
-              className="px-4 py-2.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 text-xs font-mono font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/20"
-            >
+            <Button variant="secondary" onClick={() => setCurrentScreen('profile')}>
               Inspect Session Diagnostics
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
               onClick={() => setCurrentScreen('venues')}
-              className="px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 text-xs font-mono font-bold uppercase tracking-wider text-zinc-200 hover:bg-white/10 inline-flex items-center gap-2"
             >
-              <Compass className="w-4 h-4 text-cyan-300" aria-hidden="true" />
               Return to Venue Explorer
-            </button>
+            </Button>
           </div>
-        </section>
+        </SurfaceCard>
       </div>
     );
   }
@@ -254,54 +262,48 @@ export default function ZenithCommand({
   const verifiedFacilitiesCount = structureQuery.facilities.length;
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-6 pb-14 space-y-6">
-      {/* Contextual Suite Navigation */}
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="zenith" selectedStadium={effectiveStadium} />
 
-      {/* Header Workspace Banner */}
-      <section className="sx-surface rounded-3xl p-6 md:p-8 flex flex-col xl:flex-row xl:items-end justify-between gap-6">
-        <div className="space-y-2.5 max-w-3xl">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StadiumXLogo variant="icon" size="sm" decorative />
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-              <LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />
-              Staff Command Center
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-200">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              Verified Backend Role: {backendRole}
-            </span>
-          </div>
-          <h1 className="font-headline font-black text-3xl md:text-4xl uppercase tracking-tight text-white">
-            Stadium Operations Command
-          </h1>
-          <p className="text-xs md:text-sm text-zinc-400 leading-relaxed">
-            Inspect authoritative Spring Boot venue readiness, monitor persisted Firestore security alerts, and launch verified gate verification or 3D governance workflows for the selected venue.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => triggerSimulatedAlert()}
-            className="px-4 py-2.5 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-mono font-bold uppercase tracking-wider text-rose-100 inline-flex items-center gap-2"
-          >
-            <AlertOctagon className="w-4 h-4" aria-hidden="true" />
-            Trigger Local Drill Alert
-          </button>
-          <button
-            type="button"
-            onClick={() => setCurrentScreen('scan')}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 text-black font-headline font-bold uppercase tracking-wider text-xs hover:brightness-110 inline-flex items-center gap-2"
-          >
-            <QrCode className="w-4 h-4" aria-hidden="true" />
-            Open Gate Scanner
-          </button>
-        </div>
-      </section>
+      <SurfaceCard tone="elevated" padding="lg">
+        <PageHeader
+          eyebrow="Operations • Digital Twin Command"
+          title="Stadium Operations Command"
+          description="Inspect authoritative Spring Boot venue readiness, monitor persisted Firestore security alerts, and launch verified gate verification or 3D governance workflows for the selected venue."
+          badge={
+            <div className="flex flex-wrap items-center gap-2">
+              <StadiumXLogo variant="icon" size="sm" decorative />
+              <StatusBadge tone="info" icon={<LayoutDashboard className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Staff Command Center
+              </StatusBadge>
+              <StatusBadge tone="success" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Verified Backend Role: {backendRole}
+              </StatusBadge>
+            </div>
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Button
+                variant="danger"
+                leftIcon={<AlertOctagon className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => triggerSimulatedAlert()}
+              >
+                Trigger Local Drill Alert
+              </Button>
+              <Button
+                variant="primary"
+                leftIcon={<QrCode className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => setCurrentScreen('scan')}
+              >
+                Open Gate Scanner
+              </Button>
+            </div>
+          }
+          className="border-b-0 pb-0"
+        />
+      </SurfaceCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Sidebar: Stadium Context + Spatial Readiness + Quick Links */}
         <aside className="lg:col-span-4 space-y-5">
           <VenueStadiumSelector
             stadiums={stadiums}
@@ -311,65 +313,55 @@ export default function ZenithCommand({
             error={stadiumsQuery.error}
           />
 
-          <section className="sx-surface rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-              <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-cyan-300" aria-hidden="true" />
-                Verified Venue Readiness
-              </h2>
-              {effectiveStadium && (
-                <span className="font-mono text-[10px] text-cyan-300 uppercase">
-                  {effectiveStadium.code}
-                </span>
-              )}
-            </div>
+          <SurfaceCard tone="default" padding="md" className="space-y-4">
+            <SectionHeader
+              eyebrow="Spatial Readiness"
+              title="Verified Venue Readiness"
+              actions={
+                effectiveStadium ? (
+                  <StatusBadge tone="info" className="font-mono text-[10px]">
+                    {effectiveStadium.code}
+                  </StatusBadge>
+                ) : undefined
+              }
+            />
 
             {stadiumsQuery.isError ? (
-              <NavigationStatusBanner
-                tone="error"
+              <ErrorState
                 title="Spring Venue Catalog Unavailable"
                 message="Could not load stadiums from Spring Boot. Operational structure metrics remain unavailable."
               />
             ) : !effectiveStadium ? (
-              <NavigationStatusBanner
+              <StatusBanner
                 tone="info"
                 title="No Stadium Selected"
                 message="Select a registered stadium to review verified spatial readiness and 3D model status."
               />
             ) : (
-              <div className="space-y-3 text-xs">
-                <div className="flex items-start justify-between gap-2 text-zinc-300">
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-2 text-xs text-text-secondary">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                    <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
                     {effectiveStadium.city}, {effectiveStadium.country}
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-400">
+                  <span className="font-mono text-[11px]">
                     Cap: {effectiveStadium.totalCapacity?.toLocaleString() ?? 'Unavailable'}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5 font-mono">
-                  <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-                    <span className="text-[10px] uppercase text-zinc-400 block">Levels</span>
-                    <span className="text-base font-bold text-white">{levelsCount}</span>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-                    <span className="text-[10px] uppercase text-zinc-400 block">Verified Gates</span>
-                    <span className="text-base font-bold text-white">{verifiedGatesCount}</span>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-                    <span className="text-[10px] uppercase text-zinc-400 block">Verified Stands</span>
-                    <span className="text-base font-bold text-white">{verifiedSectionsCount}</span>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/35 p-3">
-                    <span className="text-[10px] uppercase text-zinc-400 block">Facilities</span>
-                    <span className="text-base font-bold text-white">{verifiedFacilitiesCount}</span>
-                  </div>
-                </div>
+                <DataList
+                  columns={2}
+                  items={[
+                    { id: 'levels', label: 'Levels', value: levelsCount },
+                    { id: 'gates', label: 'Verified Gates', value: verifiedGatesCount },
+                    { id: 'sections', label: 'Verified Stands', value: verifiedSectionsCount },
+                    { id: 'facilities', label: 'Facilities', value: verifiedFacilitiesCount },
+                  ]}
+                />
 
-                <div className="rounded-xl border border-white/10 bg-black/35 p-3 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase text-zinc-400">
+                <SurfaceCard tone="subtle" padding="sm" className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                       CRS Reference
                     </span>
                     {crsQuery.data?.coordinateReference ? (
@@ -378,279 +370,280 @@ export default function ZenithCommand({
                         compact
                       />
                     ) : (
-                      <span className="font-mono text-[10px] text-amber-300 uppercase">
+                      <StatusBadge tone="warning" className="font-mono text-[10px] uppercase">
                         Unpublished
-                      </span>
+                      </StatusBadge>
                     )}
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] uppercase text-zinc-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                       3D Digital Twin
                     </span>
                     {publishedModelQuery.data ? (
-                      <span className="font-mono text-[10px] font-bold text-emerald-300">
+                      <StatusBadge tone="success" className="font-mono text-[10px]">
                         v{publishedModelQuery.data.modelVersion} PUBLISHED
-                      </span>
+                      </StatusBadge>
                     ) : (
-                      <span className="font-mono text-[10px] text-amber-300 uppercase">
+                      <StatusBadge tone="warning" className="font-mono text-[10px] uppercase">
                         Not Yet Published
-                      </span>
+                      </StatusBadge>
                     )}
                   </div>
-                </div>
+                </SurfaceCard>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    type="button"
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    fullWidth
+                    leftIcon={<Layers className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
                     onClick={() => setCurrentScreen('venues')}
-                    className="px-3 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 font-mono text-[11px] font-bold uppercase text-zinc-200 inline-flex items-center justify-center gap-1.5"
                   >
-                    <Layers className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true" />
                     Explorer
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="violet"
+                    size="sm"
+                    fullWidth
+                    leftIcon={<Box className="w-3.5 h-3.5" aria-hidden="true" />}
                     onClick={() => setCurrentScreen('model-governance')}
-                    className="px-3 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/20 font-mono text-[11px] font-bold uppercase text-cyan-200 inline-flex items-center justify-center gap-1.5"
                   >
-                    <Box className="w-3.5 h-3.5" aria-hidden="true" />
                     Governance
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
-          </section>
+          </SurfaceCard>
 
-          {/* Honest Unavailable Live Operations Note */}
-          <section className="sx-surface rounded-2xl p-5 border-white/10 space-y-2">
-            <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+          <SurfaceCard tone="subtle" padding="md" className="space-y-2">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-primary">
               Telemetry &amp; Staffing Status
             </h2>
-            <p className="text-xs text-zinc-400 leading-relaxed">
+            <p className="text-xs text-text-secondary leading-relaxed">
               Live crowd density sensors, gate turnstile counters, parking bays, and staff roster counts have no connected backend telemetry endpoints and remain hidden rather than fabricated.
             </p>
-          </section>
+          </SurfaceCard>
         </aside>
 
-        {/* Right Workspace: Firestore Active Alerts + Operator Dispatch + Canteen Queue */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Active Firestore Security Alerts */}
-          <section className="sx-surface rounded-3xl p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
-              <div>
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-300 flex items-center gap-1.5">
-                  <Radio className="w-3.5 h-3.5" aria-hidden="true" />
-                  Persisted Firestore Feed (/alerts)
-                </span>
-                <h2 className="font-headline font-black text-xl text-white uppercase tracking-tight mt-0.5">
-                  Active Stadium Incidents
-                </h2>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded-full border border-white/15 bg-black/45 px-3 py-1 font-mono text-[10px] uppercase text-zinc-300">
-                  {alertsConnected
-                    ? `${sortedAlerts.length} Active`
-                    : 'Listening for Firestore /alerts'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCurrentScreen('live')}
-                  className="px-3 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 font-mono text-[10px] font-bold uppercase text-cyan-200"
-                >
-                  Open Live Feed
-                </button>
-              </div>
-            </div>
+          <SurfaceCard tone="default" padding="md" className="space-y-5">
+            <SectionHeader
+              eyebrow="Firestore /alerts"
+              title="Active Stadium Incidents"
+              subtitle="Persisted Firestore /alerts stream sorted by operational severity."
+              actions={
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge
+                    tone={alertsConnected ? 'success' : 'neutral'}
+                    dot
+                    className="font-mono text-[10px] uppercase"
+                  >
+                    {alertsConnected
+                      ? `${sortedAlerts.length} Active`
+                      : 'Listening for Firestore /alerts'}
+                  </StatusBadge>
+                  <Button variant="secondary" size="sm" onClick={() => setCurrentScreen('live')}>
+                    Open Live Feed
+                  </Button>
+                </div>
+              }
+            />
 
             {sortedAlerts.length === 0 ? (
-              <div className="rounded-2xl border border-emerald-400/25 bg-emerald-950/15 p-5 flex items-center gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" aria-hidden="true" />
-                <div>
-                  <p className="font-mono text-xs font-bold uppercase text-emerald-200">
-                    All Monitored Channels Nominal (0 Active Incidents)
-                  </p>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    No active incident documents are currently returned from Firestore <code className="font-mono">/alerts</code>.
-                  </p>
-                </div>
-              </div>
+              <StatusBanner
+                tone="success"
+                title="All Monitored Channels Nominal (0 Active Incidents)"
+                message="No active incident documents are currently returned from Firestore /alerts."
+                action={<CheckCircle2 className="w-5 h-5 text-[#7AE8BE]" aria-hidden="true" />}
+              />
             ) : (
               <div className="space-y-3">
                 {sortedAlerts.map((alert, idx) => (
-                  <article
+                  <SurfaceCard
                     key={alert.id ?? `cmd-alert-${idx}`}
-                    className={cn(
-                      'rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+                    tone="subtle"
+                    padding="sm"
+                    className={
                       alert.priority === 'critical'
-                        ? 'border-rose-400/45 bg-rose-950/25'
+                        ? 'border-[#FF5D73]/45 bg-[#FF5D73]/10'
                         : alert.priority === 'high'
-                          ? 'border-amber-400/45 bg-amber-950/20'
-                          : 'border-cyan-400/30 bg-cyan-950/15',
-                    )}
+                          ? 'border-[#FFB547]/45 bg-[#FFB547]/10'
+                          : 'border-[#00D9FF]/30 bg-[#00D9FF]/8'
+                    }
                   >
                     <div className="flex items-start gap-3">
                       <AlertTriangle
-                        className={cn(
-                          'w-5 h-5 shrink-0 mt-0.5',
+                        className={
                           alert.priority === 'critical'
-                            ? 'text-rose-400'
+                            ? 'w-5 h-5 shrink-0 mt-0.5 text-[#FFA8B4]'
                             : alert.priority === 'high'
-                              ? 'text-amber-300'
-                              : 'text-cyan-300',
-                        )}
+                              ? 'w-5 h-5 shrink-0 mt-0.5 text-[#FFD796]'
+                              : 'w-5 h-5 shrink-0 mt-0.5 text-[#8CEEFF]'
+                        }
                         aria-hidden="true"
                       />
-                      <div>
+                      <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-headline font-bold text-sm text-white">
+                          <h3 className="font-headline font-semibold text-sm text-text-primary">
                             {alert.title}
                           </h3>
-                          <span className="rounded-full border border-white/15 bg-black/50 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-zinc-200">
+                          <StatusBadge
+                            tone={
+                              alert.priority === 'critical'
+                                ? 'error'
+                                : alert.priority === 'high'
+                                  ? 'warning'
+                                  : 'info'
+                            }
+                            className="font-mono text-[10px] uppercase"
+                          >
                             {alert.priority}
-                          </span>
+                          </StatusBadge>
                         </div>
-                        <p className="text-xs text-zinc-300 mt-1">{alert.message}</p>
+                        <p className="text-xs text-text-secondary leading-relaxed">
+                          {alert.message}
+                        </p>
                       </div>
                     </div>
-                  </article>
+                  </SurfaceCard>
                 ))}
               </div>
             )}
 
-            {/* Authorized Firestore Alert Dispatch */}
-            <form
-              onSubmit={handleDispatchAlert}
-              className="rounded-2xl border border-white/10 bg-black/35 p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-200">
-                  Publish Persisted Alert to Firestore (/alerts)
-                </span>
-                <span className="font-mono text-[10px] text-zinc-500">
-                  Requires Firestore write authorization
-                </span>
-              </div>
+            <SurfaceCard tone="subtle" padding="sm" className="space-y-3">
+              <form onSubmit={handleDispatchAlert} className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-primary">
+                    Publish Persisted Alert to Firestore (/alerts)
+                  </span>
+                  <span className="font-mono text-[10px] text-text-secondary">
+                    Requires Firestore write authorization
+                  </span>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  required
-                  aria-label="Incident alert title"
-                  placeholder="Alert title (e.g. Gate South Inspection)"
-                  value={alertTitle}
-                  onChange={(e) => setAlertTitle(e.target.value)}
-                  className="sm:col-span-2 rounded-xl bg-black/55 border border-white/10 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-cyan-400 outline-none"
-                />
-                <select
-                  aria-label="Incident alert priority"
-                  value={alertPriority}
-                  onChange={(e) => setAlertPriority(e.target.value as AlertPriority)}
-                  className="rounded-xl bg-black/55 border border-white/10 px-3 py-2 text-xs font-mono text-white focus:border-cyan-400 outline-none"
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <FormField id="cmd-alert-title" label="Alert Title" className="sm:col-span-2">
+                    <input
+                      id="cmd-alert-title"
+                      type="text"
+                      required
+                      aria-label="Incident alert title"
+                      placeholder="Alert title (e.g. Gate South Inspection)"
+                      value={alertTitle}
+                      onChange={(e) => setAlertTitle(e.target.value)}
+                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.22)] px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
+                    />
+                  </FormField>
+                  <FormField id="cmd-alert-priority" label="Priority">
+                    <select
+                      id="cmd-alert-priority"
+                      aria-label="Incident alert priority"
+                      value={alertPriority}
+                      onChange={(e) => setAlertPriority(e.target.value as AlertPriority)}
+                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.22)] px-3 py-2 text-xs font-mono text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                    >
+                      <option value="low">Low Priority</option>
+                      <option value="medium">Medium Priority</option>
+                      <option value="high">High Priority</option>
+                      <option value="critical">Critical Priority</option>
+                    </select>
+                  </FormField>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                  <FormField id="cmd-alert-message" label="Advisory Message" className="flex-1">
+                    <input
+                      id="cmd-alert-message"
+                      type="text"
+                      required
+                      aria-label="Incident alert message"
+                      placeholder="Operational details or concourse advisory..."
+                      value={alertMessage}
+                      onChange={(e) => setAlertMessage(e.target.value)}
+                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.22)] px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
+                    />
+                  </FormField>
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    disabled={isCreatingAlert}
+                    leftIcon={<Send className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                    className="shrink-0"
+                  >
+                    {isCreatingAlert ? 'Writing...' : 'Broadcast Alert'}
+                  </Button>
+                </div>
+
+                {alertSubmitFeedback && (
+                  <StatusBanner
+                    tone={alertSubmitFeedback.type === 'error' ? 'error' : 'success'}
+                    title={alertSubmitFeedback.type === 'error' ? 'Alert Write Failed' : 'Alert Broadcasted'}
+                    message={alertSubmitFeedback.text}
+                  />
+                )}
+              </form>
+            </SurfaceCard>
+          </SurfaceCard>
+
+          <SurfaceCard tone="default" padding="md" className="space-y-4">
+            <SectionHeader
+              eyebrow="UID Fulfillment"
+              title="Operator Canteen Queue (Signed-In UID Listener)"
+              actions={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Utensils className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                  onClick={() => setCurrentScreen('canteen')}
                 >
-                  <option value="low">Low Priority</option>
-                  <option value="medium">Medium Priority</option>
-                  <option value="high">High Priority</option>
-                  <option value="critical">Critical Priority</option>
-                </select>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="text"
-                  required
-                  aria-label="Incident alert message"
-                  placeholder="Operational details or concourse advisory..."
-                  value={alertMessage}
-                  onChange={(e) => setAlertMessage(e.target.value)}
-                  className="flex-1 rounded-xl bg-black/55 border border-white/10 px-3 py-2 text-xs text-white placeholder-zinc-500 focus:border-cyan-400 outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={isCreatingAlert}
-                  className="px-4 py-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-mono font-bold uppercase tracking-wider text-cyan-200 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shrink-0"
-                >
-                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                  {isCreatingAlert ? 'Writing...' : 'Broadcast Alert'}
-                </button>
-              </div>
-
-              {alertSubmitFeedback && (
-                <p
-                  role={alertSubmitFeedback.type === 'error' ? 'alert' : 'status'}
-                  className={cn(
-                    'text-xs font-mono',
-                    alertSubmitFeedback.type === 'error' ? 'text-rose-300' : 'text-emerald-300',
-                  )}
-                >
-                  {alertSubmitFeedback.text}
-                </p>
-              )}
-            </form>
-          </section>
-
-          {/* Operator Session Canteen Fulfillment Queue */}
-          <section className="sx-surface rounded-3xl p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
-              <div className="flex items-center gap-2">
-                <PackageCheck className="w-5 h-5 text-cyan-300" aria-hidden="true" />
-                <h2 className="font-headline font-black text-lg text-white uppercase tracking-tight">
-                  Operator Canteen Queue (Signed-In UID Listener)
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCurrentScreen('canteen')}
-                className="px-3 py-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 font-mono text-[10px] font-bold uppercase text-zinc-200 inline-flex items-center gap-1.5"
-              >
-                <Utensils className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true" />
-                Digital Canteen
-              </button>
-            </div>
+                  Digital Canteen
+                </Button>
+              }
+            />
 
             {orders.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 bg-black/30 p-5 text-center space-y-1">
-                <p className="font-mono text-xs uppercase text-zinc-300">
-                  No Synced Canteen Orders for Current Session
-                </p>
-                <p className="text-xs text-zinc-500">
-                  Global staff queue across all fan UIDs is not queried client-side; this panel listens to Firestore <code className="font-mono">/orders</code> for your operator account.
-                </p>
-              </div>
+              <EmptyState
+                icon={<PackageCheck className="w-5 h-5" aria-hidden="true" />}
+                title="No Synced Canteen Orders for Current Session"
+                description="Global staff queue across all fan UIDs is not queried client-side; this panel listens to Firestore /orders for your operator account."
+              />
             ) : (
               <div className="space-y-2.5">
                 {orders.map((order, idx) => {
                   const statusMeta =
                     ORDER_STATUS_META[order.status] ?? ORDER_STATUS_META.pending;
                   return (
-                    <div
+                    <SurfaceCard
                       key={order.id ?? `cmd-order-${idx}`}
-                      className="rounded-xl border border-white/10 bg-black/35 px-4 py-3 flex items-center justify-between gap-3"
+                      tone="subtle"
+                      padding="sm"
+                      className="flex items-center justify-between gap-3"
                     >
                       <div>
-                        <span className="font-mono text-xs font-bold text-white">
-                          Order {order.id ? `#${order.id.slice(0, 8)}` : idx + 1}
-                        </span>
-                        <span
-                          className={cn(
-                            'ml-2 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase',
-                            statusMeta.toneClass,
-                          )}
-                        >
-                          {statusMeta.label}
-                        </span>
-                        <p className="text-xs text-zinc-400 mt-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-text-primary">
+                            Order {order.id ? `#${order.id.slice(0, 8)}` : idx + 1}
+                          </span>
+                          <StatusBadge
+                            tone="neutral"
+                            className={statusMeta.toneClass}
+                          >
+                            {statusMeta.label}
+                          </StatusBadge>
+                        </div>
+                        <p className="text-xs text-text-secondary mt-1">
                           {order.items.map((item) => `${item.quantity}× ${item.name}`).join(', ')}
                         </p>
                       </div>
-                      <span className="font-mono text-sm font-bold text-cyan-300">
+                      <span className="font-mono text-sm font-semibold text-[#00D9FF]">
                         ${Number(order.total ?? 0).toFixed(2)}
                       </span>
-                    </div>
+                    </SurfaceCard>
                   );
                 })}
               </div>
             )}
-          </section>
+          </SurfaceCard>
         </div>
       </div>
     </div>
