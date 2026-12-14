@@ -392,16 +392,16 @@ export default function DigitalTwinViewer({
       aria-label={`3D Digital Twin Viewer for ${stadium.name}`}
       className="space-y-4"
     >
-      {/* Header strip showing coordinate & provenance status */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-black/40 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+      {/* Top 3D Stage Header Strip */}
+      <div className="sx-surface rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <StadiumXLogo variant="icon" size="xs" decorative />
-          <Box className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-          <span className="font-mono font-bold uppercase tracking-wider text-white">
+          <Box className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
+          <span className="font-headline font-semibold text-sm text-text-primary">
             3D Digital Twin — {stadium.code}
           </span>
           {activeLevel && (
-            <span className="inline-flex items-center gap-1 rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-cyan-200">
+            <span className="inline-flex items-center gap-1 rounded-lg border border-[rgba(130,144,168,0.2)] bg-surface-secondary px-2 py-0.5 font-mono text-[11px] text-[#8CEEFF]">
               <Layers className="w-3 h-3" aria-hidden="true" />
               L{activeLevel.levelIndex}: {activeLevel.name} ({activeLevel.elevationMeters}m)
             </span>
@@ -417,7 +417,7 @@ export default function DigitalTwinViewer({
             }
             compact
           />
-          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+          <span className="font-mono text-[11px] text-text-secondary">
             Three.js Y-Up Frame
           </span>
         </div>
@@ -453,20 +453,20 @@ export default function DigitalTwinViewer({
           onSwitchTo2D={onSwitchTo2D}
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {showInteractiveReferenceCanvas && (
             <div
               data-testid="nms-reference-active-banner"
-              className="rounded-2xl border border-amber-400/45 bg-amber-950/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="rounded-2xl border border-[#FFB547]/40 bg-[#FFB547]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#FFD796]">
                     APPROXIMATE VISUAL REFERENCE MODEL (ESTIMATED)
                   </span>
                   <VenueProvenanceBadge status="ESTIMATED" compact />
                 </div>
-                <p className="text-xs text-amber-100/90 leading-relaxed">
+                <p className="text-xs text-text-secondary leading-relaxed">
                   Reconstructed from public architectural &amp; photographic references. Not surveyed CAD/BIM geometry; never valid for exact seat inventory or indoor turn-by-turn navigation.
                 </p>
               </div>
@@ -477,7 +477,7 @@ export default function DigitalTwinViewer({
                   setSelectedBlockName(null);
                   onExitReferencePreview?.();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200 shrink-0 self-start sm:self-center"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(130,144,168,0.28)] bg-surface-primary hover:bg-surface-secondary px-3.5 py-2 text-xs font-medium text-text-primary shrink-0 self-start sm:self-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 Exit Reference Preview
@@ -486,7 +486,7 @@ export default function DigitalTwinViewer({
           )}
 
           {!spatialFrame.crsVerified && (
-            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+            <div className="rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 px-4 py-2.5 flex items-center gap-2 text-xs text-[#FFD796]">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
                 Geographic alignment is unverified: displaying model in its local Three.js Y-up frame without a VERIFIED geographic CRS.
@@ -495,7 +495,7 @@ export default function DigitalTwinViewer({
           )}
 
           {hasLevelMismatch && activeLevel && (
-            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+            <div className="rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 px-4 py-2.5 flex items-center gap-2 text-xs text-[#FFD796]">
               <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>
                 Selected level ({activeLevel.name}) is not explicitly listed in published model{' '}
@@ -504,67 +504,7 @@ export default function DigitalTwinViewer({
             </div>
           )}
 
-          {validation.manifestVersion && (
-            <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/5 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-300">
-              <span>
-                {validation.modelName ?? 'Published Model'} • v{validation.manifestVersion} ({validation.format?.toUpperCase()})
-              </span>
-              <span className="text-zinc-400">
-                {validation.checksumSha256
-                  ? `SHA-256: ${validation.checksumSha256.slice(0, 12)}…`
-                  : ''}
-                {validation.assetSizeBytes
-                  ? ` • ${(validation.assetSizeBytes / (1024 * 1024)).toFixed(2)} MB`
-                  : ''}
-              </span>
-            </div>
-          )}
-
-          {/* Interactive Structural Layer Controls */}
-          <div
-            role="group"
-            aria-label="3D Stadium Structural Layer Visibility"
-            className="rounded-xl border border-white/10 bg-black/45 p-3 flex flex-wrap items-center justify-between gap-2"
-          >
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-              Structural Layers:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { key: 'lowerTier', label: 'Lower Tier' },
-                  { key: 'upperTier', label: 'Upper Tier' },
-                  { key: 'groundAndPitch', label: 'Ground & Pitch' },
-                  { key: 'roofCanopy', label: 'Roof Canopy' },
-                  { key: 'facadeAndPodium', label: 'Facade & Podium' },
-                ] as const
-              ).map((layer) => {
-                const active = layerVisibility[layer.key];
-                return (
-                  <button
-                    key={layer.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      setLayerVisibility((prev) => ({
-                        ...prev,
-                        [layer.key]: !prev[layer.key],
-                      }))
-                    }
-                    className={
-                      active
-                        ? 'inline-flex items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-500/15 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-cyan-200'
-                        : 'inline-flex items-center gap-1 rounded-lg border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-zinc-400 hover:text-white'
-                    }
-                  >
-                    <Eye className="w-3 h-3" aria-hidden="true" />
-                    {layer.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
+          {/* Dominant 3D Stadium Viewport */}
           <Suspense
             fallback={
               <DigitalTwinLoadingState
@@ -611,23 +551,68 @@ export default function DigitalTwinViewer({
             />
           </Suspense>
 
+          {/* Interactive Structural Layer Visibility */}
+          <div
+            role="group"
+            aria-label="3D Stadium Structural Layer Visibility"
+            className="sx-surface rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-secondary">
+              Structural Layers:
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { key: 'lowerTier', label: 'Lower Tier' },
+                  { key: 'upperTier', label: 'Upper Tier' },
+                  { key: 'groundAndPitch', label: 'Ground & Pitch' },
+                  { key: 'roofCanopy', label: 'Roof Canopy' },
+                  { key: 'facadeAndPodium', label: 'Facade & Podium' },
+                ] as const
+              ).map((layer) => {
+                const active = layerVisibility[layer.key];
+                return (
+                  <button
+                    key={layer.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() =>
+                      setLayerVisibility((prev) => ({
+                        ...prev,
+                        [layer.key]: !prev[layer.key],
+                      }))
+                    }
+                    className={
+                      active
+                        ? 'inline-flex items-center gap-1.5 rounded-xl border border-[#00D9FF]/45 bg-[#00D9FF]/12 px-3 py-1.5 text-xs font-medium text-[#8CEEFF] cursor-pointer transition-colors'
+                        : 'inline-flex items-center gap-1.5 rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer transition-colors'
+                    }
+                  >
+                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    {layer.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Approximate Sector Highlighting & Visual Seat Exploration Panel */}
           {showInteractiveReferenceCanvas && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div
                 data-testid="nms-estimated-sector-panel"
-                className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-3"
+                className="sx-surface rounded-2xl p-4 sm:p-5 space-y-3.5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+                    <h4 className="font-headline text-sm sm:text-base font-semibold text-text-primary">
                       Approximate Bowl Sector &amp; Seat Exploration (ESTIMATED)
                     </h4>
-                    <p className="text-[11px] text-zinc-400">
-                      Click any sector chip or 3D seat row to inspect approximate spectator sightlines toward the cricket pitch.
+                    <p className="text-xs text-text-secondary mt-0.5">
+                      Choose a stand tier sector or click individual seats directly in the 3D bowl to inspect spectator sightlines toward the pitch.
                     </p>
                   </div>
-                  <div className="flex rounded-xl border border-white/15 bg-black/60 p-0.5 font-mono text-[10px]">
+                  <div className="flex rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-1 text-xs">
                     {(['LOWER', 'UPPER'] as const).map((tier) => (
                       <button
                         key={tier}
@@ -636,8 +621,8 @@ export default function DigitalTwinViewer({
                         onClick={() => setReferenceTierTab(tier)}
                         className={
                           referenceTierTab === tier
-                            ? 'px-2.5 py-1 rounded-lg bg-cyan-400 text-black font-bold uppercase'
-                            : 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white uppercase'
+                            ? 'px-3 py-1 rounded-lg bg-[#00D9FF] text-[#080D18] font-semibold uppercase cursor-pointer'
+                            : 'px-3 py-1 rounded-lg text-text-secondary hover:text-text-primary uppercase cursor-pointer'
                         }
                       >
                         {tier} TIER
@@ -661,8 +646,8 @@ export default function DigitalTwinViewer({
                         }
                         className={
                           active
-                            ? 'rounded-lg border border-cyan-300 bg-cyan-400/20 px-2.5 py-1 font-mono text-[11px] font-bold text-cyan-200'
-                            : 'rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-[11px] text-zinc-300 hover:border-cyan-400/35'
+                            ? 'rounded-lg border border-[#00D9FF]/60 bg-[#00D9FF]/18 px-3 py-1.5 font-mono text-xs font-semibold text-[#8CEEFF] cursor-pointer transition-colors'
+                            : 'rounded-lg border border-[rgba(130,144,168,0.2)] bg-surface-primary px-3 py-1.5 font-mono text-xs text-text-secondary hover:text-text-primary hover:border-[#00D9FF]/40 cursor-pointer transition-colors'
                         }
                       >
                         {sec.code} ({referenceTierTab === 'LOWER' ? 'L' : 'U'})
@@ -697,12 +682,28 @@ export default function DigitalTwinViewer({
             </div>
           )}
 
-          <div className="rounded-xl border border-white/10 bg-black/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+          {validation.manifestVersion && (
+            <div className="rounded-xl border border-[#16C784]/30 bg-[#16C784]/8 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary font-mono">
+              <span className="text-[#7AE8BE]">
+                {validation.modelName ?? 'Published Model'} • v{validation.manifestVersion} ({validation.format?.toUpperCase()})
+              </span>
+              <span>
+                {validation.checksumSha256
+                  ? `SHA-256: ${validation.checksumSha256.slice(0, 12)}…`
+                  : ''}
+                {validation.assetSizeBytes
+                  ? ` • ${(validation.assetSizeBytes / (1024 * 1024)).toFixed(2)} MB`
+                  : ''}
+              </span>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-[rgba(130,144,168,0.16)] bg-surface-primary/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-text-secondary">
             <span className="flex items-center gap-1.5">
               {validation.isPublicVerified ? (
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" aria-hidden="true" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[#16C784]" aria-hidden="true" />
               ) : (
-                <Compass className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                <Compass className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />
               )}
               {spatialFrame.axisMappingLabel}
             </span>

@@ -8,6 +8,12 @@ import {
   X,
 } from 'lucide-react';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
+import {
+  Button,
+  DataList,
+  StatusBadge,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import type { EstimatedStandSectorInfo } from '../models/nmsEstimatedReference';
 import type {
   SeatCameraFocusMode,
@@ -78,144 +84,144 @@ export function DigitalTwinSeatInfoPanel({
         : 'Stadium Overview';
 
   return (
-    <section
+    <SurfaceCard
+      tone="elevated"
+      padding="md"
       aria-label="Selected visual seat and sector details"
       data-testid="digital-twin-seat-info-panel"
-      className="sx-surface rounded-2xl border border-cyan-400/35 bg-[#08101c]/90 p-4 sm:p-5 space-y-4"
+      className="border-[#00D9FF]/35 space-y-4"
     >
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+            <span className="font-mono text-xs font-semibold text-[#00D9FF]">
               {stadiumName} ({stadiumCode})
             </span>
             <VenueProvenanceBadge status="ESTIMATED" compact />
-            <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-200">
+            <StatusBadge tone={cameraFocusMode === 'seat' ? 'info' : 'neutral'}>
               {focusBadgeLabel}
-            </span>
+            </StatusBadge>
           </div>
-          <h4 className="font-headline font-bold text-base sm:text-lg text-white">
+          <h4 className="font-headline font-bold text-lg sm:text-xl text-text-primary">
             {sectorLabel} • {tier} TIER
           </h4>
-          <p className="text-xs text-zinc-300">{standNote}</p>
+          <p className="text-xs sm:text-sm text-text-secondary">{standNote}</p>
         </div>
 
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onClearSelection}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors"
+          leftIcon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
         >
-          <X className="w-3.5 h-3.5" aria-hidden="true" />
           Clear Selection
-        </button>
+        </Button>
       </div>
 
       {/* Seat Preview Details or Representative Seat Prompt */}
       {selectedSeat ? (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3 space-y-1">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-amber-200 block">
-                Visual Preview Seat ID
-              </span>
-              <span className="font-mono text-xs font-bold text-white break-all block">
-                {selectedSeat.visualSeatId}
-              </span>
-              <span className="text-[10px] text-amber-200/90 block">
-                Preview ID only — not an official seat number
-              </span>
-            </div>
+        <div className="space-y-4">
+          <DataList
+            columns={2}
+            items={[
+              {
+                id: 'preview-id',
+                label: 'Visual Preview Seat ID',
+                value: (
+                  <span className="font-mono text-xs sm:text-sm text-[#FFD796] break-all">
+                    {selectedSeat.visualSeatId}
+                  </span>
+                ),
+                hint: 'Preview ID only — not an official seat number',
+              },
+              {
+                id: 'preview-row',
+                label: 'Visual Preview Row',
+                value: (
+                  <span className="text-[#8CEEFF]">
+                    Preview Row ~{selectedSeat.visualRowNumber} of {selectedSeat.totalRowsInTier}
+                  </span>
+                ),
+                hint: `Position ~${selectedSeat.visualSeatIndex} along tier arc`,
+              },
+              {
+                id: 'viewing-direction',
+                label: 'Approximate Viewing Direction',
+                value: (
+                  <span className="inline-flex items-start gap-1.5">
+                    <Compass className="w-4 h-4 text-[#00D9FF] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{selectedSeat.viewingDirectionLabel}</span>
+                  </span>
+                ),
+              },
+              {
+                id: 'coords',
+                label: 'Model Frame Coordinates',
+                value: (
+                  <span className="font-mono text-xs text-text-primary">
+                    X {selectedSeat.position3D.x.toFixed(1)}m • Y {selectedSeat.position3D.y.toFixed(1)}m • Z {selectedSeat.position3D.z.toFixed(1)}m
+                  </span>
+                ),
+                hint: 'Approximate Three.js Y-up preview coords',
+              },
+            ]}
+          />
 
-            <div className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-1">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 block">
-                Visual Preview Row
-              </span>
-              <span className="font-mono text-sm font-bold text-cyan-200 block">
-                Preview Row ~{selectedSeat.visualRowNumber} of {selectedSeat.totalRowsInTier}
-              </span>
-              <span className="text-[10px] text-zinc-400 block">
-                Position ~{selectedSeat.visualSeatIndex} along tier arc
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-1">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 block">
-                Approximate Viewing Direction
-              </span>
-              <span className="text-xs font-semibold text-white flex items-start gap-1.5">
-                <Compass className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{selectedSeat.viewingDirectionLabel}</span>
-              </span>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-black/40 p-3 space-y-1">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 block">
-                Model Frame Coordinates
-              </span>
-              <span className="font-mono text-[11px] text-zinc-200 block">
-                X {selectedSeat.position3D.x.toFixed(1)}m • Y {selectedSeat.position3D.y.toFixed(1)}m • Z {selectedSeat.position3D.z.toFixed(1)}m
-              </span>
-              <span className="text-[10px] text-zinc-400 block">
-                Approximate Three.js Y-up preview coords
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {cameraFocusMode === 'seat' ? (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={onReturnToSeatMap}
-                className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-500/15 hover:bg-cyan-500/25 px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-cyan-100 transition-colors"
+                leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 Return to Seat Map
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={onEnterSeatPerspective}
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-400/55 bg-amber-500/20 hover:bg-amber-500/30 px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider text-amber-100 transition-colors"
+                leftIcon={<Eye className="w-3.5 h-3.5" aria-hidden="true" />}
               >
-                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                 Preview Spectator Eye View
-              </button>
+              </Button>
             )}
 
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={onReturnToOverview}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200 transition-colors"
+              leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               Return to Stadium Overview
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <div className="rounded-xl border border-white/10 bg-black/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-zinc-300 leading-relaxed">
-            Click any individual chair directly on the 3D bowl to inspect its approximate pitch-facing perspective, or jump straight to a representative preview seat in this sector.
+        <div className="rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+            Click any individual chair directly on the 3D bowl to step into spectator eye view, or preview a representative seat in this sector.
           </p>
           <div className="flex flex-wrap gap-2 shrink-0">
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               disabled={!canInspectRepresentativeSeat}
               onClick={onInspectRepresentativeSeat}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-45 disabled:cursor-not-allowed px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-100 transition-colors"
+              leftIcon={<Eye className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
               Inspect Representative Seat View
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={onReturnToOverview}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors"
+              leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               Overview
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -223,49 +229,49 @@ export function DigitalTwinSeatInfoPanel({
       {/* Official Ticketing Integration Boundary & ESTIMATED Disclosure */}
       <div
         data-testid="seat-ticketing-boundary-card"
-        className="rounded-xl border border-amber-400/35 bg-amber-950/20 p-3.5 space-y-2.5"
+        className="rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 p-4 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-[#FFB547] shrink-0" aria-hidden="true" />
+            <span className="font-headline text-xs font-bold uppercase tracking-wider text-[#FFD796]">
               {ticketingAssessment.statusLabel}
             </span>
           </div>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-amber-300/90">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-[#FFD796]">
             ESTIMATED / REFERENCE ONLY
           </span>
         </div>
 
-        <p className="text-xs text-amber-100/90 leading-relaxed">
+        <p className="text-xs text-text-secondary leading-relaxed">
           {ticketingAssessment.explanation}
         </p>
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
-            type="button"
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={!ticketingAssessment.canProceedToCheckout}
             aria-disabled={!ticketingAssessment.canProceedToCheckout}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/50 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-zinc-400 disabled:opacity-55 disabled:cursor-not-allowed"
+            leftIcon={<Lock className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             {ticketingAssessment.canProceedToCheckout
               ? 'Continue to Verified Checkout'
               : 'Official Checkout Unavailable'}
-          </button>
+          </Button>
 
           {onBrowseSampleEvents && (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={onBrowseSampleEvents}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/10 hover:bg-cyan-500/20 px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors"
+              leftIcon={<Ticket className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
             >
-              <Ticket className="w-3.5 h-3.5" aria-hidden="true" />
               Browse Sample Fixtures (Events)
-            </button>
+            </Button>
           )}
         </div>
       </div>
-    </section>
+    </SurfaceCard>
   );
 }

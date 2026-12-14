@@ -30,10 +30,10 @@ export function RouteSummaryCard({
   return (
     <section
       className={cn(
-        'glass-panel rounded-2xl p-6 border space-y-5',
+        'sx-surface rounded-2xl p-6 space-y-5',
         route.isSimulation
-          ? 'border-amber-400/50 shadow-[0_0_30px_rgba(245,158,11,0.12)]'
-          : 'border-cyan-500/30 luminous-shadow',
+          ? 'border-[#FFB547]/50'
+          : 'border-[#00D9FF]/35',
       )}
       aria-label="Route summary"
     >

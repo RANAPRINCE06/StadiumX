@@ -1,5 +1,6 @@
 import { RotateCcw, ShieldAlert } from 'lucide-react';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
+import { Button, SurfaceCard } from '@/shared/components/ui';
 import type { DigitalTwinLoadError } from '../types/digitalTwin';
 
 export interface DigitalTwinErrorStateProps {
@@ -14,13 +15,15 @@ export function DigitalTwinErrorState({
   onSwitchTo2D,
 }: DigitalTwinErrorStateProps) {
   return (
-    <div
+    <SurfaceCard
+      tone="default"
+      padding="md"
       data-testid="digital-twin-error-state"
-      className="rounded-2xl border border-red-500/30 bg-red-950/20 p-6 space-y-4"
+      className="border-[#FF5D73]/35 bg-[#FF5D73]/5 space-y-4"
     >
-      <div className="flex items-center gap-2.5 text-red-200">
+      <div className="flex items-center gap-2.5 text-[#FFA8B4]">
         <ShieldAlert className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <h3 className="font-headline font-bold text-sm uppercase tracking-wider">
+        <h3 className="font-headline font-semibold text-sm uppercase tracking-wider">
           3D Viewer Unavailable
         </h3>
       </div>
@@ -38,25 +41,21 @@ export function DigitalTwinErrorState({
 
       <div className="flex flex-wrap items-center gap-2.5">
         {onRetry && error.code !== 'WEBGL_UNAVAILABLE' && (
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={onRetry}
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/50 bg-cyan-500/15 hover:bg-cyan-500/25 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-cyan-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             Retry Load
-          </button>
+          </Button>
         )}
         {onSwitchTo2D && (
-          <button
-            type="button"
-            onClick={onSwitchTo2D}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/50 hover:bg-white/10 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-          >
+          <Button variant="secondary" size="sm" onClick={onSwitchTo2D}>
             Switch to 2D Spatial View
-          </button>
+          </Button>
         )}
       </div>
-    </div>
+    </SurfaceCard>
   );
 }

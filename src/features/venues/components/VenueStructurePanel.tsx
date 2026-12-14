@@ -177,25 +177,25 @@ export function VenueStructurePanel({
       {/* Level Filter Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="font-headline font-bold text-sm uppercase tracking-wider text-white">
-            Structural & Spatial Inspector
+          <h2 className="font-headline font-semibold text-base text-text-primary">
+            Stadium View &amp; Structure
           </h2>
-          <p className="text-[11px] font-mono text-zinc-400">
-            Filter by vertical level across verified public endpoints
+          <p className="text-xs text-text-secondary">
+            Switch between the interactive 3D Digital Twin and verified 2D structural layers
           </p>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-          <div role="group" aria-label="Venue viewing mode" className="inline-flex rounded-xl border border-white/15 bg-black/60 p-1">
+          <div role="group" aria-label="Venue viewing mode" className="inline-flex rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-1">
             <button
               type="button"
               onClick={() => handleChangeViewMode('2d')}
               aria-pressed={effectiveViewMode === '2d'}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
                 effectiveViewMode === '2d'
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
-                  : 'text-zinc-400 hover:text-white border border-transparent',
+                  ? 'bg-[#00D9FF]/15 text-[#8CEEFF] border border-[#00D9FF]/45'
+                  : 'text-text-secondary hover:text-text-primary border border-transparent',
               )}
             >
               <Compass className="w-3.5 h-3.5" aria-hidden="true" />
@@ -206,10 +206,10 @@ export function VenueStructurePanel({
               onClick={() => handleChangeViewMode('3d')}
               aria-pressed={effectiveViewMode === '3d'}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
                 effectiveViewMode === '3d'
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50'
-                  : 'text-zinc-400 hover:text-white border border-transparent',
+                  ? 'bg-[#00D9FF]/15 text-[#8CEEFF] border border-[#00D9FF]/45'
+                  : 'text-text-secondary hover:text-text-primary border border-transparent',
               )}
             >
               <Box className="w-3.5 h-3.5" aria-hidden="true" />
@@ -220,7 +220,7 @@ export function VenueStructurePanel({
           <div className="w-full sm:w-64">
             <label
               htmlFor="venue-level-filter"
-              className="block text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-1"
+              className="block text-xs font-medium text-text-secondary mb-1"
             >
               Level Filter
             </label>

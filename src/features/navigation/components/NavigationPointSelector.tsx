@@ -66,7 +66,7 @@ export function NavigationPointSelector({
   const targetNode = nodes.find((n) => n.id === targetNodeId) ?? null;
 
   return (
-    <section className="glass-panel rounded-2xl p-5 border border-white/10 space-y-4">
+    <section className="sx-surface rounded-2xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">

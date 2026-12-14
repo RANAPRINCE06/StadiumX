@@ -62,17 +62,17 @@ export function TravelModeSelector({
   auth,
 }: TravelModeSelectorProps) {
   return (
-    <section className="glass-panel rounded-2xl p-5 border border-white/10 space-y-4">
+    <section className="sx-surface rounded-2xl p-5 space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="font-headline font-bold text-sm uppercase tracking-wider text-white">
+          <h2 className="font-headline font-semibold text-sm uppercase tracking-wider text-text-primary">
             3. Travel Mode
           </h2>
-          <p className="text-[11px] font-mono text-zinc-400">
-            Accessibility & corridor policy enforced by Spring Boot
+          <p className="text-xs text-text-secondary">
+            Accessibility &amp; corridor policy enforced by Spring Boot
           </p>
         </div>
-        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 bg-black/50 border border-white/10 px-2.5 py-1 rounded-full">
+        <span className="text-[11px] font-mono text-text-secondary bg-surface-primary border border-[rgba(130,144,168,0.2)] px-2.5 py-1 rounded-full">
           {auth.backendSyncStatus === 'authenticated' && auth.backendRole
             ? `Backend: ${auth.backendRole}`
             : 'Public Mode'}
@@ -100,13 +100,13 @@ export function TravelModeSelector({
               className={cn(
                 'text-left rounded-xl border p-3.5 transition-all flex items-start gap-3',
                 !allowed &&
-                  'opacity-45 cursor-not-allowed bg-black/30 border-white/5',
+                  'opacity-45 cursor-not-allowed bg-surface-primary/50 border-[rgba(130,144,168,0.12)]',
                 allowed &&
                   selected &&
-                  'bg-cyan-500/15 border-cyan-400/60 shadow-[0_0_20px_rgba(0,210,255,0.12)]',
+                  'bg-[#00D9FF]/12 border-[#00D9FF]/50',
                 allowed &&
                   !selected &&
-                  'bg-black/40 border-white/10 hover:border-white/25 hover:bg-white/5',
+                  'bg-surface-primary/80 border-[rgba(130,144,168,0.2)] hover:border-[#00D9FF]/35 hover:bg-surface-secondary/70 cursor-pointer',
               )}
             >
               <div

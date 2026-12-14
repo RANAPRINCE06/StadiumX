@@ -96,7 +96,7 @@ export function TurnByTurnGuidance({
 
   return (
     <section
-      className="glass-panel rounded-2xl p-6 border border-white/10 space-y-5"
+      className="sx-surface rounded-2xl p-6 space-y-5"
       aria-label="Turn-by-turn guidance"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">

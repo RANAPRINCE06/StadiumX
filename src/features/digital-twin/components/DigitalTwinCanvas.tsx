@@ -478,12 +478,57 @@ export default function DigitalTwinCanvas({
         <div
           className={
             isFullscreen
-              ? 'relative w-full h-[calc(100vh-140px)] rounded-2xl border border-white/15 bg-[#05080d] overflow-hidden'
-              : 'relative w-full h-80 sm:h-96 lg:h-[480px] rounded-2xl border border-white/15 bg-[#05080d] overflow-hidden'
+              ? 'relative w-full h-[calc(100vh-120px)] rounded-2xl border border-[rgba(130,144,168,0.24)] bg-[#060B15] overflow-hidden shadow-2xl'
+              : 'relative w-full h-[360px] sm:h-[460px] lg:h-[580px] rounded-2xl border border-[rgba(130,144,168,0.24)] bg-[#060B15] overflow-hidden shadow-2xl'
           }
           role="region"
           aria-label={`Interactive 3D Digital Twin viewport for ${stadiumName}`}
         >
+          {/* Floating Minimal 3D Stage HUD (pointer-events-none wrapper) */}
+          <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 z-10 flex flex-wrap items-start justify-between gap-2">
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-[rgba(130,144,168,0.24)] bg-[#080D18]/80 backdrop-blur-md px-3 py-1.5 text-xs">
+              <span className="w-2 h-2 rounded-full bg-[#00D9FF]" aria-hidden="true" />
+              <span className="font-headline font-semibold text-text-primary">
+                {stadiumName}
+              </span>
+              <span className="font-mono text-[11px] text-text-secondary">
+                {cameraFocusMode === 'seat'
+                  ? 'Spectator Eye View'
+                  : cameraFocusMode === 'sector'
+                    ? 'Stand Sector Focus'
+                    : 'Aerial Overview'}
+              </span>
+            </div>
+
+            {(cameraFocusMode === 'seat' || cameraFocusMode === 'sector') && (
+              <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+                {cameraFocusMode === 'seat' && onExitSeatPerspective && (
+                  <button
+                    type="button"
+                    onClick={onExitSeatPerspective}
+                    className="rounded-xl border border-[#00D9FF]/45 bg-[#080D18]/85 hover:bg-[#18243A] backdrop-blur-md px-3 py-1.5 text-xs font-semibold text-[#8CEEFF] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+                  >
+                    Exit Spectator View
+                  </button>
+                )}
+                {onReturnToOverview && (
+                  <button
+                    type="button"
+                    onClick={onReturnToOverview}
+                    className="rounded-xl border border-[rgba(130,144,168,0.28)] bg-[#080D18]/85 hover:bg-[#18243A] backdrop-blur-md px-3 py-1.5 text-xs font-medium text-text-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+                  >
+                    Overview
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="pointer-events-none absolute bottom-3 left-3.5 right-3.5 z-10 hidden sm:flex items-center justify-between text-[11px] text-text-secondary">
+            <span className="rounded-lg bg-[#080D18]/72 backdrop-blur-sm border border-[rgba(130,144,168,0.16)] px-2.5 py-1">
+              Drag to orbit • Scroll to zoom • Click a stand or chair to inspect sightline
+            </span>
+          </div>
           <Canvas
             shadows
             dpr={[1, 2]}

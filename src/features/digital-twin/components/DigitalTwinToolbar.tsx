@@ -70,13 +70,13 @@ export function DigitalTwinToolbar({
   disabled = false,
 }: DigitalTwinToolbarProps) {
   const btnClass =
-    'inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/60 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-200 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400';
+    'inline-flex items-center gap-1.5 rounded-lg border border-[rgba(130,144,168,0.22)] bg-surface-primary hover:bg-surface-secondary hover:border-[#00D9FF]/45 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1.5 text-xs font-medium text-text-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer';
 
   return (
     <div
       role="toolbar"
       aria-label="3D Digital Twin camera controls"
-      className="flex flex-col gap-2 rounded-xl border border-white/10 bg-black/50 px-3 py-2.5"
+      className="flex flex-col gap-2.5 rounded-2xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/90 backdrop-blur-md px-3.5 py-3 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -87,7 +87,7 @@ export function DigitalTwinToolbar({
             aria-label="Zoom in 3D camera"
             className={btnClass}
           >
-            <ZoomIn className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <ZoomIn className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
             <span className="hidden sm:inline">Zoom In</span>
           </button>
 
@@ -98,7 +98,7 @@ export function DigitalTwinToolbar({
             aria-label="Zoom out 3D camera"
             className={btnClass}
           >
-            <ZoomOut className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <ZoomOut className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
             <span className="hidden sm:inline">Zoom Out</span>
           </button>
 
@@ -109,7 +109,7 @@ export function DigitalTwinToolbar({
             aria-label="Fit 3D model to view"
             className={btnClass}
           >
-            <Maximize2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <Maximize2 className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
             <span>Fit Model</span>
           </button>
 
@@ -120,7 +120,7 @@ export function DigitalTwinToolbar({
             aria-label="Reset 3D camera"
             className={btnClass}
           >
-            <RotateCcw className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
             <span>Reset</span>
           </button>
         </div>
@@ -135,7 +135,7 @@ export function DigitalTwinToolbar({
               aria-label={showModel ? 'Hide 3D model mesh' : 'Show 3D model mesh'}
               className={cn(
                 btnClass,
-                showModel && 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200',
+                showModel && 'border-[#00D9FF]/45 bg-[#00D9FF]/12 text-[#8CEEFF]',
               )}
             >
               {showModel ? (
@@ -156,7 +156,7 @@ export function DigitalTwinToolbar({
               aria-label="Toggle 3D wireframe inspection mode"
               className={cn(
                 btnClass,
-                wireframe && 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200',
+                wireframe && 'border-[#A78BFA]/55 bg-[#A78BFA]/15 text-[#DCD0FF]',
               )}
             >
               <Grid className="w-3.5 h-3.5" aria-hidden="true" />
@@ -177,13 +177,13 @@ export function DigitalTwinToolbar({
               }
               className={cn(
                 btnClass,
-                lightingMode === 'evening' && 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+                lightingMode === 'evening' && 'border-[#FFB547]/50 bg-[#FFB547]/15 text-[#FFD796]',
               )}
             >
               {lightingMode === 'daylight' ? (
-                <Sun className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
+                <Sun className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />
               ) : (
-                <Moon className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true" />
+                <Moon className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
               )}
               <span>{lightingMode === 'daylight' ? 'Daylight' : 'Evening'}</span>
             </button>
@@ -196,7 +196,7 @@ export function DigitalTwinToolbar({
             aria-label="Toggle Three.js coordinate reference axes"
             className={cn(
               btnClass,
-              showReferenceAxes && 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200',
+              showReferenceAxes && 'border-[#00D9FF]/45 bg-[#00D9FF]/12 text-[#8CEEFF]',
             )}
           >
             <Compass className="w-3.5 h-3.5" aria-hidden="true" />
@@ -212,9 +212,9 @@ export function DigitalTwinToolbar({
               className={btnClass}
             >
               {isFullscreen ? (
-                <Minimize className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+                <Minimize className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
               ) : (
-                <Maximize className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+                <Maximize className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">
                 {isFullscreen ? 'Exit Full' : 'Fullscreen'}
@@ -228,10 +228,10 @@ export function DigitalTwinToolbar({
         <div
           role="group"
           aria-label="3D camera angle presets"
-          className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2"
+          className="flex flex-wrap items-center gap-1.5 border-t border-[rgba(130,144,168,0.14)] pt-2"
         >
-          <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500 mr-1">
-            View Angle:
+          <span className="font-mono text-[11px] uppercase tracking-wider text-text-secondary mr-1">
+            Camera Angle:
           </span>
           {CAMERA_PRESET_OPTIONS.map((preset) => {
             const isActive = activePreset === preset.id;
@@ -244,10 +244,10 @@ export function DigitalTwinToolbar({
                 aria-pressed={isActive}
                 aria-label={`Switch camera to ${preset.label} preset (shortcut ${preset.shortcut})`}
                 className={cn(
-                  'rounded-md border px-2 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:opacity-40',
+                  'rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] disabled:opacity-40 cursor-pointer',
                   isActive
-                    ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
-                    : 'border-white/10 bg-black/40 text-zinc-400 hover:text-white hover:border-white/25',
+                    ? 'border-[#00D9FF]/55 bg-[#00D9FF]/15 text-[#8CEEFF]'
+                    : 'border-[rgba(130,144,168,0.18)] bg-surface-secondary/60 text-text-secondary hover:text-text-primary hover:border-[rgba(130,144,168,0.35)]',
                 )}
               >
                 {preset.label}

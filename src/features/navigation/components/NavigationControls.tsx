@@ -129,9 +129,9 @@ export function NavigationControls({
         onChange={onChangePreferences}
       />
 
-      <div className="glass-panel rounded-2xl p-5 border border-white/10 space-y-3">
+      <div className="sx-surface rounded-2xl p-5 space-y-3">
         {!validation.isValid && validation.reason && (
-          <p className="text-[11px] font-mono text-zinc-400" role="note">
+          <p className="text-xs text-text-secondary" role="note">
             {validation.reason}
           </p>
         )}
@@ -140,7 +140,7 @@ export function NavigationControls({
           type="button"
           onClick={onCalculateLiveRoute}
           disabled={!validation.isValid || isAnyCalculating}
-          className="w-full py-3.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-black font-headline font-black uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(0,210,255,0.25)] disabled:shadow-none"
+          className="w-full py-3 px-4 rounded-xl bg-[#00D9FF] hover:bg-[#33E1FF] disabled:bg-surface-secondary disabled:text-text-secondary disabled:cursor-not-allowed text-[#080D18] font-headline font-semibold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
         >
           {isCalculatingLive ? (
             <>

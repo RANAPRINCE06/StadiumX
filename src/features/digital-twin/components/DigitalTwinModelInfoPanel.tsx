@@ -57,7 +57,7 @@ export function DigitalTwinModelInfoPanel({
     <section
       aria-label="Published 3D model information"
       data-testid="digital-twin-model-info-panel"
-      className="rounded-xl border border-white/10 bg-black/45 p-4 space-y-4"
+      className="sx-surface rounded-2xl p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">

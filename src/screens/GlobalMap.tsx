@@ -6,21 +6,18 @@ import {
   Building2,
   Calendar,
   Compass,
+  Eye,
   FlaskConical,
   Globe2,
   MapPin,
-  Search,
-  ShieldCheck,
   Users,
-  X,
 } from 'lucide-react';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
-import { StadiumXLogo } from '@/components/StadiumXLogo';
+import { NMS_ESTIMATED_REFERENCE_MANIFEST } from '@/features/digital-twin/models/nmsEstimatedReference';
 import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
 import {
   NavigationErrorAlert,
   NavigationSkeletonBlock,
-  NavigationStatusBanner,
 } from '@/features/navigation/components/NavigationStatus';
 import { canInspectUnverifiedOrSimulate } from '@/features/navigation/navigationUtils';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
@@ -32,6 +29,16 @@ import {
   type DiscoveryFilterScope,
   type UnifiedDiscoveryVenueItem,
 } from '@/features/venues/venueExplorerUtils';
+import {
+  Button,
+  DataList,
+  EmptyState,
+  FilterPillGroup,
+  PageHeader,
+  SearchField,
+  StatusBadge,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { cn } from '@/shared/lib/utils';
 import { useAppStore } from '@/shared/store/useAppStore';
 
@@ -90,14 +97,26 @@ export default function GlobalMap() {
   );
 
   const handleOpenVenueExplorer = (initialViewMode: '2d' | '3d') => {
-    if (!matchedBackendStadium) return;
-    setVenueExplorerContext({
-      stadiumId: matchedBackendStadium.id,
-      stadiumCode: matchedBackendStadium.code,
-      initialViewMode,
-      sourceScreen: 'map',
-    });
-    setCurrentScreen('venues');
+    if (matchedBackendStadium) {
+      setVenueExplorerContext({
+        stadiumId: matchedBackendStadium.id,
+        stadiumCode: matchedBackendStadium.code,
+        initialViewMode,
+        sourceScreen: 'map',
+      });
+      setCurrentScreen('venues');
+      return;
+    }
+
+    if (activeVenue?.code.toUpperCase() === 'NMS-AHM' && initialViewMode === '3d') {
+      setVenueExplorerContext({
+        stadiumId: null,
+        stadiumCode: 'NMS-AHM',
+        initialViewMode: '3d',
+        sourceScreen: 'map',
+      });
+      setCurrentScreen('venues');
+    }
   };
 
   const handleOpenIndoorNavigation = (includeUnverified = false) => {
@@ -111,109 +130,58 @@ export default function GlobalMap() {
     setCurrentScreen('nav');
   };
 
+  const isSelectedNmsReferenceCandidate =
+    activeVenue?.code.toUpperCase() === NMS_ESTIMATED_REFERENCE_MANIFEST.stadiumCode;
+
   return (
     <div
       data-testid="global-venue-discovery"
-      className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6 relative z-10"
+      className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6"
     >
-      {/* Header & Honest Map Disclosure */}
-      <header className="sx-surface rounded-3xl p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <StadiumXLogo variant="icon" size="sm" decorative />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                <Globe2 className="w-3.5 h-3.5" aria-hidden="true" />
-                Stadium Discovery &amp; Spatial Directory
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300">
-                EPSG:4326 Reference Plot (No External Tile Provider)
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-headline font-black uppercase tracking-tight text-white">
-              Global Venue Map &amp; Stadium Directory
-            </h1>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-3xl leading-relaxed">
-              Discover registered Spring Boot stadiums alongside reference arenas. Spatial 2D exploration, 3D Digital Twin viewing, and A* indoor navigation unlock strictly for verified backend-registered venues.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2 font-mono text-xs text-emerald-300">
+      <PageHeader
+        eyebrow="Stadium Discovery • Spatial Directory"
+        title="Global Venue Map & Stadium Directory"
+        description="Discover registered cricket stadiums alongside global reference arenas. Launch a stadium into Venue Explorer or enter its interactive 3D Digital Twin directly."
+        badge={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone="info" icon={<Globe2 className="w-3 h-3" aria-hidden="true" />}>
+              EPSG:4326 Reference Plot (No External Tile Provider)
+            </StatusBadge>
+            <StatusBadge tone="success">
               {backendStadiums.length} Backend Verified
-            </span>
-            <span className="rounded-xl border border-white/10 bg-black/50 px-3.5 py-2 font-mono text-xs text-zinc-300">
+            </StatusBadge>
+            <StatusBadge tone="neutral">
               {catalog.length} Total Listed
-            </span>
+            </StatusBadge>
           </div>
-        </div>
+        }
+      />
 
-        {/* Search & Filter Controls */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1 border-t border-white/10">
-          <div className="relative w-full md:max-w-md">
-            <Search
-              className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <label htmlFor="global-venue-search" className="sr-only">
-              Search stadium venues by name, code, city, or country
-            </label>
-            <input
-              id="global-venue-search"
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by stadium name, code (e.g., NMS-AHM), or city..."
-              className="w-full rounded-xl bg-black/60 border border-white/15 pl-10 pr-9 py-2.5 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            />
-            {searchQuery.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear venue search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+      {/* Search & Scope Controls */}
+      <SurfaceCard tone="default" padding="sm" className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <SearchField
+          id="global-venue-search"
+          label="Search stadium venues by name, code, city, or country"
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search by stadium name, code (e.g., NMS-AHM), or city..."
+          className="md:max-w-md"
+        />
 
-          <div
-            role="group"
-            aria-label="Filter venue directory scope"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {(
-              [
-                { id: 'all', label: `All (${catalog.length})` },
-                { id: 'backend', label: `Backend Catalog (${backendStadiums.length})` },
-                {
-                  id: 'geo',
-                  label: `With WGS84 Coords (${catalog.filter((v) => v.hasGeoCoordinates).length})`,
-                },
-              ] as const
-            ).map((opt) => {
-              const active = filterScope === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFilterScope(opt.id)}
-                  aria-pressed={active}
-                  className={cn(
-                    'rounded-lg border px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
-                    active
-                      ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
-                      : 'border-white/10 bg-black/50 text-zinc-400 hover:text-white',
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </header>
+        <FilterPillGroup
+          ariaLabel="Filter venue directory scope"
+          value={filterScope}
+          onChange={setFilterScope}
+          options={[
+            { id: 'all', label: `All (${catalog.length})` },
+            { id: 'backend', label: `Backend Catalog (${backendStadiums.length})` },
+            {
+              id: 'geo',
+              label: `With WGS84 Coords (${catalog.filter((v) => v.hasGeoCoordinates).length})`,
+            },
+          ]}
+        />
+      </SurfaceCard>
 
       {stadiumsQuery.error ? (
         <NavigationErrorAlert error={stadiumsQuery.error} />
@@ -223,23 +191,24 @@ export default function GlobalMap() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Coordinate Reference Plot + Discovery Cards */}
         <div className="xl:col-span-7 space-y-5">
-          {/* Honest Coordinate Reference Graticule (No external tile server claimed) */}
-          <section
+          {/* Honest Coordinate Reference Graticule */}
+          <SurfaceCard
+            tone="default"
+            padding="sm"
             aria-label="EPSG:4326 Venue Coordinate Reference Plot"
-            className="sx-surface rounded-2xl p-4 space-y-3"
+            className="space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+              <span className="font-headline text-xs sm:text-sm font-semibold text-text-primary flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
                 Global WGS84 Coordinate Reference Plot
               </span>
-              <span className="font-mono text-[10px] text-zinc-400">
-                Cyan = Backend Registered • Zinc = Reference Showcase
+              <span className="text-[11px] font-mono text-text-secondary">
+                Cyan = Selected • Green = Backend Registered
               </span>
             </div>
 
-            <div className="relative w-full aspect-[2.1/1] rounded-xl border border-white/10 bg-[#05080f] overflow-hidden">
-              {/* Equirectangular Graticule */}
+            <div className="relative w-full aspect-[2.15/1] rounded-xl border border-[rgba(130,144,168,0.2)] bg-[#060B15] overflow-hidden">
               <svg
                 viewBox="0 0 360 180"
                 aria-hidden="true"
@@ -255,19 +224,18 @@ export default function GlobalMap() {
                     <path
                       d="M 30 0 L 0 0 0 30"
                       fill="none"
-                      stroke="rgba(148, 163, 184, 0.2)"
+                      stroke="rgba(130, 144, 168, 0.22)"
                       strokeWidth="0.5"
                     />
                   </pattern>
                 </defs>
                 <rect width="360" height="180" fill="url(#geo-grid)" />
-                {/* Equator and Prime Meridian */}
                 <line
                   x1="0"
                   y1="90"
                   x2="360"
                   y2="90"
-                  stroke="rgba(34, 211, 238, 0.25)"
+                  stroke="rgba(0, 217, 255, 0.28)"
                   strokeWidth="0.7"
                   strokeDasharray="3 3"
                 />
@@ -276,13 +244,12 @@ export default function GlobalMap() {
                   y1="0"
                   x2="180"
                   y2="180"
-                  stroke="rgba(34, 211, 238, 0.25)"
+                  stroke="rgba(0, 217, 255, 0.28)"
                   strokeWidth="0.7"
                   strokeDasharray="3 3"
                 />
               </svg>
 
-              {/* Coordinate Markers strictly for entries with valid WGS84 coordinates */}
               {filteredCatalog.map((venue) => {
                 if (
                   !venue.hasGeoCoordinates ||
@@ -308,24 +275,24 @@ export default function GlobalMap() {
                       left: `${coords.xPercent}%`,
                       top: `${coords.yPercent}%`,
                     }}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 rounded-full p-1"
+                    className="absolute -translate-x-1/2 -translate-y-1/2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] rounded-full p-1 cursor-pointer"
                   >
                     <span
                       className={cn(
                         'block rounded-full transition-all',
                         isSelected
-                          ? 'w-4 h-4 bg-cyan-400 ring-4 ring-cyan-400/30 shadow-[0_0_16px_rgba(34,211,238,0.8)]'
+                          ? 'w-4 h-4 bg-[#00D9FF] ring-4 ring-[#00D9FF]/30'
                           : venue.isBackendRegistered
-                            ? 'w-3 h-3 bg-emerald-400 ring-2 ring-emerald-400/25 group-hover:scale-125'
-                            : 'w-2.5 h-2.5 bg-zinc-400 ring-2 ring-white/10 group-hover:bg-white group-hover:scale-125',
+                            ? 'w-3 h-3 bg-[#16C784] ring-2 ring-[#16C784]/25 group-hover:scale-125'
+                            : 'w-2.5 h-2.5 bg-[#8290A8] ring-2 ring-white/15 group-hover:bg-white group-hover:scale-125',
                       )}
                     />
                     <span
                       className={cn(
                         'pointer-events-none absolute left-1/2 -translate-x-1/2 top-5 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[10px] shadow-lg transition-opacity',
                         isSelected
-                          ? 'opacity-100 border-cyan-400/50 bg-zinc-950/95 text-cyan-200 z-20'
-                          : 'opacity-0 group-hover:opacity-100 border-white/15 bg-zinc-950/90 text-white z-10',
+                          ? 'opacity-100 border-[#00D9FF]/50 bg-surface-elevated text-[#8CEEFF] z-20'
+                          : 'opacity-0 group-hover:opacity-100 border-[rgba(130,144,168,0.28)] bg-surface-elevated text-text-primary z-10',
                       )}
                     >
                       {venue.code}
@@ -334,16 +301,20 @@ export default function GlobalMap() {
                 );
               })}
             </div>
-          </section>
+          </SurfaceCard>
 
           {/* Filtered Stadium Discovery Cards */}
           {stadiumsQuery.isLoading && catalog.length === 0 ? (
             <NavigationSkeletonBlock rows={3} />
           ) : filteredCatalog.length === 0 ? (
-            <NavigationStatusBanner
-              tone="info"
+            <EmptyState
               title="No Matching Stadiums"
-              message="No venues match your active search filter. Clear your query or switch directory filters."
+              description="No venues match your active search filter. Clear your query or switch directory filters."
+              action={
+                <Button variant="secondary" size="sm" onClick={() => setSearchQuery('')}>
+                  Clear Search
+                </Button>
+              }
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -356,43 +327,32 @@ export default function GlobalMap() {
                     onClick={() => setSelectedVenueId(venue.id)}
                     aria-pressed={isSelected}
                     className={cn(
-                      'sx-surface-interactive text-left rounded-2xl p-4 space-y-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
-                      isSelected
-                        ? 'border-cyan-400/60 bg-cyan-500/[0.08]'
-                        : 'border-white/10',
+                      'sx-surface-interactive text-left rounded-2xl p-4 space-y-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
+                      isSelected && 'border-[#00D9FF]/55 bg-[#00D9FF]/[0.08]',
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-300">
-                            {venue.code}
-                          </span>
-                          <span
-                            className={cn(
-                              'rounded px-2 py-0.5 font-mono text-[10px] uppercase',
-                              venue.isBackendRegistered
-                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
-                                : 'bg-white/5 text-zinc-400 border border-white/10',
-                            )}
-                          >
-                            {venue.isBackendRegistered ? 'Backend Verified' : 'Reference Only'}
-                          </span>
-                        </div>
-                        <h2 className="font-headline font-bold text-base text-white truncate">
-                          {venue.name}
-                        </h2>
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge tone="info">{venue.code}</StatusBadge>
+                        <StatusBadge
+                          tone={venue.isBackendRegistered ? 'success' : 'neutral'}
+                        >
+                          {venue.isBackendRegistered ? 'Backend Verified' : 'Reference Only'}
+                        </StatusBadge>
                       </div>
+                      <h2 className="font-headline font-bold text-base text-text-primary truncate">
+                        {venue.name}
+                      </h2>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
-                      <span className="flex items-center gap-1 truncate">
-                        <MapPin className="w-3 h-3 text-cyan-400 shrink-0" aria-hidden="true" />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+                      <span className="flex items-center gap-1.5 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
                         <span className="truncate">{venue.locationLabel}</span>
                       </span>
                       {venue.capacity !== null && (
-                        <span className="flex items-center gap-1 text-zinc-200 shrink-0">
-                          <Users className="w-3 h-3 text-zinc-400" aria-hidden="true" />
+                        <span className="flex items-center gap-1 font-mono text-text-primary shrink-0">
+                          <Users className="w-3.5 h-3.5 text-text-secondary" aria-hidden="true" />
                           {venue.capacity.toLocaleString('en-US')}
                         </span>
                       )}
@@ -404,145 +364,133 @@ export default function GlobalMap() {
           )}
         </div>
 
-        {/* Right: Selected Stadium Spotlight & Action Hub */}
+        {/* Right: Selected Stadium Spotlight & Digital Twin Launch */}
         <div className="xl:col-span-5">
           {!activeVenue ? (
-            <div className="sx-surface rounded-2xl p-6">
-              <NavigationStatusBanner
-                tone="info"
-                title="Select a Stadium"
-                message="Pick any registered or reference venue on the left to inspect its spatial availability and launch Venue Explorer."
-              />
-            </div>
+            <EmptyState
+              title="Select a Stadium"
+              description="Pick any registered or reference venue on the left to inspect its spatial availability and launch Venue Explorer."
+            />
           ) : (
-            <aside
+            <SurfaceCard
+              tone="elevated"
+              padding="md"
               aria-label={`Selected stadium overview for ${activeVenue.name}`}
               data-testid="global-map-selected-panel"
-              className="sx-surface rounded-3xl p-6 space-y-5"
+              className="space-y-5"
             >
-              <div className="space-y-2 border-b border-white/10 pb-4">
+              <div className="space-y-2 border-b border-[rgba(130,144,168,0.16)] pb-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
-                    {activeVenue.code}
-                  </span>
-                  <span
-                    className={cn(
-                      'rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider',
-                      activeVenue.isBackendRegistered
-                        ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
-                        : 'border-white/15 bg-white/5 text-zinc-400',
-                    )}
+                  <StatusBadge tone="info">{activeVenue.code}</StatusBadge>
+                  <StatusBadge
+                    tone={activeVenue.isBackendRegistered ? 'success' : 'neutral'}
                   >
                     {activeVenue.isBackendRegistered
                       ? 'Spring Boot Spatial Catalog'
                       : 'Reference Directory Entry'}
-                  </span>
+                  </StatusBadge>
                 </div>
 
-                <h2 className="font-headline font-black text-2xl uppercase tracking-tight text-white">
+                <h2 className="font-headline font-bold text-2xl tracking-tight text-text-primary">
                   {activeVenue.name}
                 </h2>
-                <p className="font-mono text-xs text-zinc-300 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                <p className="text-xs sm:text-sm text-text-secondary flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
                   <span>{activeVenue.locationLabel}</span>
                 </p>
               </div>
 
-              <dl className="grid grid-cols-2 gap-3 font-mono text-xs">
-                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
-                  <dt className="text-[10px] uppercase tracking-wider text-zinc-500">
-                    Seated Capacity
-                  </dt>
-                  <dd className="text-base font-bold text-white mt-0.5">
-                    {activeVenue.capacity !== null
-                      ? activeVenue.capacity.toLocaleString('en-US')
-                      : 'Unavailable'}
-                  </dd>
-                </div>
+              <DataList
+                columns={2}
+                items={[
+                  {
+                    id: 'capacity',
+                    label: 'Seated Capacity',
+                    value:
+                      activeVenue.capacity !== null
+                        ? activeVenue.capacity.toLocaleString('en-US')
+                        : 'Unavailable',
+                  },
+                  {
+                    id: 'geo',
+                    label: 'WGS84 Center',
+                    value:
+                      activeVenue.hasGeoCoordinates &&
+                      activeVenue.latitude !== null &&
+                      activeVenue.longitude !== null
+                        ? `${activeVenue.latitude.toFixed(4)}°, ${activeVenue.longitude.toFixed(4)}°`
+                        : 'Unavailable',
+                  },
+                ]}
+              />
 
-                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
-                  <dt className="text-[10px] uppercase tracking-wider text-zinc-500">
-                    WGS84 Center
-                  </dt>
-                  <dd className="text-xs font-semibold text-zinc-200 mt-1">
-                    {activeVenue.hasGeoCoordinates &&
-                    activeVenue.latitude !== null &&
-                    activeVenue.longitude !== null
-                      ? `${activeVenue.latitude.toFixed(4)}°, ${activeVenue.longitude.toFixed(4)}°`
-                      : 'Unavailable'}
-                  </dd>
+              <div className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 p-3.5 space-y-1.5">
+                <div className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
+                  <Box className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                  3D Digital Twin Publication Status
                 </div>
-
-                <div className="col-span-2 rounded-xl border border-white/10 bg-black/45 p-3">
-                  <dt className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
-                    <Box className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-                    3D Digital Twin Publication Status
-                  </dt>
-                  <dd className="mt-1.5">
-                    {!matchedBackendStadium ? (
-                      <span className="text-[11px] text-zinc-400">
-                        Not linked to a registered backend stadium ID.
-                      </span>
-                    ) : publishedModelQuery.isLoading ? (
-                      <span className="text-[11px] text-zinc-400">
-                        Checking published 3D manifest...
-                      </span>
-                    ) : publishedModelQuery.data ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-emerald-300">
-                          {publishedModelQuery.data.modelName} v
-                          {publishedModelQuery.data.modelVersion} (
-                          {publishedModelQuery.data.assetFormat})
-                        </span>
-                        <VenueProvenanceBadge
-                          status={publishedModelQuery.data.provenanceStatus}
-                          compact
-                        />
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-amber-200">
-                        3D Digital Twin Not Yet Published
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+                {!matchedBackendStadium ? (
+                  <p className="text-xs text-text-secondary">
+                    Not linked to a registered backend stadium ID.
+                  </p>
+                ) : publishedModelQuery.isLoading ? (
+                  <p className="text-xs text-text-secondary">
+                    Checking published 3D manifest...
+                  </p>
+                ) : publishedModelQuery.data ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[#7AE8BE]">
+                      {publishedModelQuery.data.modelName} v
+                      {publishedModelQuery.data.modelVersion} (
+                      {publishedModelQuery.data.assetFormat})
+                    </span>
+                    <VenueProvenanceBadge
+                      status={publishedModelQuery.data.provenanceStatus}
+                      compact
+                    />
+                  </div>
+                ) : (
+                  <span className="text-xs font-medium text-[#FFD796]">
+                    3D Digital Twin Not Yet Published
+                  </span>
+                )}
+              </div>
 
               {/* Contextual Spatial Actions */}
               {matchedBackendStadium ? (
-                <div className="space-y-3 pt-1">
+                <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenVenueExplorer('2d')}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs uppercase tracking-wider px-4 py-3 transition-colors shadow-[0_0_20px_rgba(0,210,255,0.25)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
-                    >
-                      <Building2 className="w-4 h-4" aria-hidden="true" />
-                      <span>Venue Explorer</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
+                    <Button
+                      variant="primary"
+                      size="md"
                       onClick={() => handleOpenVenueExplorer('3d')}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono font-bold text-xs uppercase tracking-wider px-4 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                      leftIcon={<Box className="w-4 h-4" aria-hidden="true" />}
                     >
-                      <Box className="w-4 h-4" aria-hidden="true" />
-                      <span>3D Digital Twin</span>
-                    </button>
+                      3D Digital Twin
+                    </Button>
+
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => handleOpenVenueExplorer('2d')}
+                      leftIcon={<Building2 className="w-4 h-4" aria-hidden="true" />}
+                      rightIcon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
+                    >
+                      Venue Explorer
+                    </Button>
                   </div>
 
                   {/* Indoor Wayfinding Gating */}
                   <div
-                    className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2.5"
+                    className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 p-4 space-y-2.5"
                     aria-label="Indoor navigation integration"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300 flex items-center gap-1.5">
+                      <span className="font-headline text-xs font-semibold text-[#00D9FF] flex items-center gap-1.5">
                         <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                         Indoor Wayfinding
                       </span>
-                      <span className="font-mono text-[10px] text-zinc-400">
+                      <span className="font-mono text-[11px] text-text-secondary">
                         {verifiedNodesQuery.isLoading
                           ? 'Checking...'
                           : `${verifiedNodeCount} Verified Nodes`}
@@ -550,21 +498,22 @@ export default function GlobalMap() {
                     </div>
 
                     {verifiedNodesQuery.isLoading ? (
-                      <p className="text-xs font-mono text-zinc-400">
+                      <p className="text-xs text-text-secondary">
                         Checking published indoor waypoints...
                       </p>
                     ) : verifiedNodeCount > 0 ? (
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        fullWidth
                         onClick={() => handleOpenIndoorNavigation(false)}
-                        className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-headline font-black text-xs uppercase tracking-wider py-2.5 px-4 flex items-center justify-center gap-2 transition-colors"
+                        leftIcon={<Compass className="w-4 h-4" aria-hidden="true" />}
                       >
-                        <Compass className="w-4 h-4" aria-hidden="true" />
-                        <span>Navigate Inside Stadium</span>
-                      </button>
+                        Navigate Inside Stadium
+                      </Button>
                     ) : (
                       <div className="space-y-2">
-                        <div className="flex items-start gap-2 rounded-lg bg-amber-500/10 border border-amber-500/25 p-2.5 text-[11px] text-amber-200">
+                        <div className="flex items-start gap-2 rounded-lg bg-[#FFB547]/10 border border-[#FFB547]/30 p-2.5 text-xs text-[#FFD796]">
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
                           <span>
                             No verified public indoor navigation graph is published for{' '}
@@ -572,49 +521,72 @@ export default function GlobalMap() {
                           </span>
                         </div>
                         {canSimulate ? (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
                             onClick={() => handleOpenIndoorNavigation(true)}
-                            className="w-full py-2.5 px-4 rounded-xl border border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-mono font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+                            leftIcon={<FlaskConical className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />}
                           >
-                            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Open Simulation Preview</span>
-                          </button>
+                            Open Simulation Preview
+                          </Button>
                         ) : (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            fullWidth
                             disabled
-                            className="w-full py-2.5 px-4 rounded-xl border border-white/10 bg-black/40 text-zinc-500 font-mono text-[11px] uppercase tracking-wider flex items-center justify-center gap-2 cursor-not-allowed"
+                            leftIcon={<Compass className="w-3.5 h-3.5" aria-hidden="true" />}
                           >
-                            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Indoor Navigation Unavailable</span>
-                          </button>
+                            Indoor Navigation Unavailable
+                          </Button>
                         )}
                       </div>
                     )}
                   </div>
                 </div>
+              ) : isSelectedNmsReferenceCandidate ? (
+                <div className="rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-headline text-xs font-semibold text-[#FFD796]">
+                      Approximate Visual 3D Reference Available
+                    </span>
+                    <VenueProvenanceBadge status="ESTIMATED" compact />
+                  </div>
+                  <p className="text-xs text-text-secondary leading-relaxed">
+                    Backend catalog entry is offline or not linked. You can still inspect the approximate visual reference 3D bowl (not official inventory).
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    onClick={() => handleOpenVenueExplorer('3d')}
+                    leftIcon={<Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                  >
+                    Launch Reference 3D Model (ESTIMATED)
+                  </Button>
+                </div>
               ) : (
-                <div className="rounded-2xl border border-white/10 bg-black/45 p-4 space-y-2">
-                  <p className="font-mono text-xs font-bold text-white flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-zinc-400" aria-hidden="true" />
+                <div className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 p-4 space-y-1.5">
+                  <p className="font-headline text-xs font-semibold text-text-primary">
                     Reference Catalog Entry Only
                   </p>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-text-secondary leading-relaxed">
                     {activeVenue.name} is not currently registered in the Spring Boot spatial catalog. Venue Explorer, 3D Digital Twin, and Indoor Navigation require a registered backend stadium.
                   </p>
                 </div>
               )}
 
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
+                fullWidth
                 onClick={() => setCurrentScreen('events')}
-                className="w-full rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 py-2.5 px-4 font-mono text-xs uppercase tracking-wider text-zinc-200 flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                leftIcon={<Calendar className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
               >
-                <Calendar className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
-                <span>View Scheduled Match Events</span>
-              </button>
-            </aside>
+                View Scheduled Match Events
+              </Button>
+            </SurfaceCard>
           )}
         </div>
       </div>

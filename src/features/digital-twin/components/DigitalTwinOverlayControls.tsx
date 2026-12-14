@@ -68,7 +68,7 @@ export function DigitalTwinOverlayControls({
       {/* Level-Aware Coverage Explorer */}
       <section
         aria-label="Digital Twin level selection and model coverage"
-        className="rounded-xl border border-white/10 bg-black/45 p-4 space-y-3"
+        className="sx-surface rounded-2xl p-4 sm:p-5 space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -164,7 +164,7 @@ export function DigitalTwinOverlayControls({
       <section
         aria-label="Verified spatial overlays"
         data-testid="digital-twin-overlays-section"
-        className="rounded-xl border border-white/10 bg-black/45 p-4 space-y-3"
+        className="sx-surface rounded-2xl p-4 sm:p-5 space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

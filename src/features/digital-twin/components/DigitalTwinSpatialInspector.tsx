@@ -30,7 +30,7 @@ export function DigitalTwinSpatialInspector({
       <section
         aria-label={`Spatial inspector for ${selectedSection.name}`}
         data-testid="digital-twin-spatial-inspector"
-        className="rounded-xl border border-emerald-400/35 bg-emerald-500/5 p-4 space-y-3"
+        className="sx-surface rounded-2xl border border-[#16C784]/40 bg-[#16C784]/8 p-4 sm:p-5 space-y-3"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -91,7 +91,7 @@ export function DigitalTwinSpatialInspector({
     <section
       aria-label={`Spatial inspector for ${selectedOverlay.name}`}
       data-testid="digital-twin-spatial-inspector"
-      className="rounded-xl border border-emerald-400/35 bg-emerald-500/5 p-4 space-y-3"
+      className="sx-surface rounded-2xl border border-[#16C784]/40 bg-[#16C784]/8 p-4 sm:p-5 space-y-3"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
