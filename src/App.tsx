@@ -125,11 +125,14 @@ export default function App() {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-[#06090f] sx-floodlight-bg flex flex-col items-center justify-center gap-5 px-6 text-cyan-300 font-mono">
+      <div className="min-h-screen bg-midnight sx-floodlight-bg flex flex-col items-center justify-center gap-5 px-6 text-text-primary">
         <StadiumXLogo variant="full" size="xl" showWordmark={false} />
-        <div className="flex items-center gap-3 text-xs tracking-widest uppercase">
-          <span className="w-5 h-5 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
-          <span>INITIALIZING STADIUMX PLATFORM...</span>
+        <p className="font-headline text-sm font-semibold tracking-wide text-text-secondary">
+          Beyond the Stadium. Into the Experience.
+        </p>
+        <div className="flex items-center gap-3 font-mono text-xs tracking-widest uppercase text-[#00D9FF]">
+          <span className="w-4 h-4 rounded-full border-2 border-[#00D9FF] border-t-transparent animate-spin" />
+          <span>INITIALIZING STADIUMX...</span>
         </div>
       </div>
     );

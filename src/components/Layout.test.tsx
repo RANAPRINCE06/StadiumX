@@ -133,4 +133,22 @@ describe('Layout navigation integration', () => {
     expect(staffHtml).toContain('Gate Scanner');
     expect(staffHtml).toContain('Navigation');
   });
+
+  it('enforces backendRole precedence over local activeRole for FAN and INCIDENT_RESPONDER', () => {
+    const fanForcedIds = getVisibleSidebarItems('admin', 'FAN', 'authenticated').map(
+      (item) => item.id,
+    );
+    expect(fanForcedIds).not.toContain('zenith');
+    expect(fanForcedIds).not.toContain('scan');
+    expect(fanForcedIds).not.toContain('model-governance');
+
+    const responderIds = getVisibleSidebarItems(
+      'user',
+      'INCIDENT_RESPONDER',
+      'authenticated',
+    ).map((item) => item.id);
+    expect(responderIds).toContain('zenith');
+    expect(responderIds).not.toContain('model-governance');
+    expect(responderIds).not.toContain('onboarding');
+  });
 });

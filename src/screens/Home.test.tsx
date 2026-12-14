@@ -95,58 +95,78 @@ beforeEach(() => {
   mockAppState.backendSyncError = null;
 });
 
-describe('Milestone 2.7 Step 1 — Smart Home Dashboard & Unified App Shell', () => {
-  it('renders Home with real NMS-AHM catalog data, unpublished 3D Twin status, and zero fabricated telemetry', () => {
+describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
+  it('renders Home centered on 3D Digital Twin experience with real NMS-AHM data and explicit ESTIMATED disclosure', () => {
     const client = new QueryClient();
     client.setQueryData(venueKeys.stadiums(), [NMS_STADIUM]);
     client.setQueryData(venueKeys.published3DModel(NMS_STADIUM.id, null), null);
 
     const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
 
-    expect(html).toContain('Welcome back, Fan One');
-    expect(html).toContain('Verified Backend Role: FAN');
+    expect(html).toContain('Beyond the Stadium. Into the Experience.');
+    expect(html).toContain('Welcome back,');
+    expect(html).toContain('Fan One');
+    expect(html).toContain('Enter 3D Stadium Experience');
+    expect(html).toContain('Interactive 3D Stadium &amp; Seat View');
     expect(html).toContain('Narendra Modi Stadium');
     expect(html).toContain('NMS-AHM');
     expect(html).toContain('132,000');
     expect(html).toContain('Not Yet Published');
-    expect(html).toContain('Venue Explorer &amp; 3D Twin');
+    expect(html).toContain('Approximate Visual Reference (ESTIMATED)');
     expect(html).toContain('Indoor Wayfinding');
-    expect(html).toContain('My Tickets &amp; QR Pass');
+    expect(html).toContain('Ticket Pass &amp; Seat Stand Link');
     expect(html).not.toContain('142,890');
     expect(html).not.toContain('lh3.googleusercontent.com');
-    expect(html).not.toContain('Operations &amp; 3D Model Governance Console');
+    expect(html).not.toContain('Operations &amp; Spatial Governance');
   });
 
-  it('shows honest backend unavailability when stadium catalog query errors', () => {
+  it('shows honest backend unavailability when stadium catalog query errors while keeping NMS-AHM ESTIMATED preview accessible', () => {
     vi.spyOn(venueHooks, 'useVenueStadiums').mockReturnValue({
       data: undefined,
       isLoading: false,
+      refetch: vi.fn(),
       error: new Error('Connection refused'),
-    } as ReturnType<typeof venueHooks.useVenueStadiums>);
+    } as unknown as ReturnType<typeof venueHooks.useVenueStadiums>);
 
     const client = new QueryClient();
     const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
 
-    expect(html).toContain('Backend Stadium Catalog Unavailable');
+    expect(html).toContain('Stadium Catalog Service Offline');
+    expect(html).toContain('Launch Reference 3D Model (ESTIMATED)');
     expect(html).not.toContain('142,890');
   });
 
-  it('shows Operations & 3D Model Governance section only for STAFF/COMMAND_ADMIN users', () => {
+  it('shows Operations & Spatial Governance strictly according to authoritative backendRole', () => {
+    // Stale UI activeRole must NOT bypass backend FAN restriction
     mockAppState.activeRole = 'admin';
-    mockAppState.backendRole = 'COMMAND_ADMIN';
+    mockAppState.backendRole = 'FAN';
     mockAppState.backendSyncStatus = 'authenticated';
 
-    const client = new QueryClient();
-    client.setQueryData(venueKeys.stadiums(), [NMS_STADIUM]);
-    client.setQueryData(venueKeys.published3DModel(NMS_STADIUM.id, null), null);
+    const fanClient = new QueryClient();
+    fanClient.setQueryData(venueKeys.stadiums(), [NMS_STADIUM]);
+    fanClient.setQueryData(venueKeys.published3DModel(NMS_STADIUM.id, null), null);
 
-    const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
+    const fanHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
+    expect(fanHtml).not.toContain('Operations &amp; Spatial Governance');
 
-    expect(html).toContain('Verified Backend Role: COMMAND_ADMIN');
-    expect(html).toContain('Operations &amp; 3D Model Governance Console');
-    expect(html).toContain('3D Model Governance');
-    expect(html).toContain('Staff Command Center');
-    expect(html).toContain('Gate QR Scanner');
+    // INCIDENT_RESPONDER sees Staff Command Center only (no governance/onboarding)
+    mockAppState.backendRole = 'INCIDENT_RESPONDER';
+    const responderHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
+    expect(responderHtml).toContain('Operations &amp; Spatial Governance');
+    expect(responderHtml).toContain('Staff Command Center');
+    expect(responderHtml).not.toContain('3D Model Governance');
+    expect(responderHtml).not.toContain('Data Onboarding');
+
+    // COMMAND_ADMIN sees full Operations & Spatial Governance
+    mockAppState.activeRole = 'admin';
+    mockAppState.backendRole = 'COMMAND_ADMIN';
+    const adminHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
+    expect(adminHtml).toContain('COMMAND_ADMIN');
+    expect(adminHtml).toContain('Operations &amp; Spatial Governance');
+    expect(adminHtml).toContain('3D Model Governance');
+    expect(adminHtml).toContain('Staff Command Center');
+    expect(adminHtml).toContain('Gate QR Scanner');
+    expect(adminHtml).toContain('Data Onboarding');
   });
 
   it('wraps Home inside the unified Layout shell with grouped navigation and role boundaries', () => {
@@ -164,11 +184,16 @@ describe('Milestone 2.7 Step 1 — Smart Home Dashboard & Unified App Shell', ()
     expect(html).toContain('BACKEND: FAN');
     expect(html).toContain('Home Workspace');
 
-    const fanItems = getVisibleSidebarItems('user').map((i) => i.id);
+    const fanItems = getVisibleSidebarItems('user', 'FAN', 'authenticated').map((i) => i.id);
     expect(fanItems).toEqual(
       expect.arrayContaining(['home', 'map', 'venues', 'nav', 'events', 'tickets', 'canteen', 'live', 'support']),
     );
     expect(fanItems).not.toContain('zenith');
     expect(fanItems).not.toContain('model-governance');
+
+    const responderItems = getVisibleSidebarItems('user', 'INCIDENT_RESPONDER', 'authenticated').map((i) => i.id);
+    expect(responderItems).toContain('zenith');
+    expect(responderItems).not.toContain('model-governance');
+    expect(responderItems).not.toContain('onboarding');
   });
 });

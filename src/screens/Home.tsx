@@ -6,24 +6,34 @@ import {
   Calendar,
   Compass,
   CreditCard,
+  Database,
+  Eye,
   Globe2,
+  Layers,
   LayoutDashboard,
-  LifeBuoy,
   MapPin,
   QrCode,
-  Radio,
-  Search,
   ShieldAlert,
   ShieldCheck,
   Ticket as TicketIcon,
-  UserCircle2,
   Users,
 } from 'lucide-react';
-import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
+import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
+import { NMS_ESTIMATED_REFERENCE_MANIFEST } from '@/features/digital-twin/models/nmsEstimatedReference';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
-import { cn } from '@/shared/lib/utils';
+import {
+  Button,
+  DataList,
+  EmptyState,
+  ErrorState,
+  SearchField,
+  SectionHeader,
+  SkeletonBlock,
+  StatusBadge,
+  SurfaceCard,
+} from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { StadiumDto } from '@/shared/types/venue';
 
@@ -31,144 +41,124 @@ interface HomeProps {
   setCurrentScreen: (screen: string) => void;
 }
 
-interface ExperienceCardConfig {
+interface PillarCardConfig {
   id: string;
   screen: string;
+  viewMode?: '2d' | '3d';
   title: string;
-  subtitle: string;
-  category: 'Discover' | 'Matchday' | 'Operations';
-  icon: typeof Compass;
-  accent: string;
-  badge: string;
+  description: string;
+  actionLabel: string;
+  tag: string;
+  icon: typeof Box;
+  accentTone: 'cyan' | 'violet' | 'success' | 'warning';
 }
 
-const PUBLIC_EXPERIENCE_CARDS: readonly ExperienceCardConfig[] = [
+const CORE_EXPERIENCE_PILLARS: readonly PillarCardConfig[] = [
   {
-    id: 'venues',
+    id: '3d-twin',
     screen: 'venues',
-    title: 'Venue Explorer & 3D Twin',
-    subtitle: 'Inspect verified stadium levels, gates, stands, facilities, CRS frames, and published 3D assets.',
-    category: 'Discover',
-    icon: Building2,
-    accent: 'text-cyan-300 border-cyan-400/30 bg-cyan-500/10',
-    badge: '2D + 3D',
+    viewMode: '3d',
+    title: 'Interactive 3D Stadium & Seat View',
+    description:
+      'Orbit the seating bowl, explore lower and upper stands, and switch to spectator eye-level sightlines before matchday.',
+    actionLabel: 'Enter 3D Bowl',
+    tag: 'Core Experience',
+    icon: Eye,
+    accentTone: 'cyan',
   },
   {
-    id: 'nav',
+    id: 'wayfinding',
     screen: 'nav',
-    title: 'Indoor Wayfinding',
-    subtitle: 'Shortest-path routing between gates, concourses, staircases, and step-free accessible paths.',
-    category: 'Discover',
+    title: 'Gate-to-Seat Wayfinding',
+    description:
+      'Find walking paths between stadium entry gates, concourses, amenities, and step-free accessible routes.',
+    actionLabel: 'Plan Venue Route',
+    tag: 'Wayfinding',
     icon: Compass,
-    accent: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/10',
-    badge: 'A* Graph',
+    accentTone: 'success',
   },
   {
-    id: 'map',
-    screen: 'map',
-    title: 'Global Venue Directory',
-    subtitle: 'Explore global cricket & arena venues with direct contextual launch into Explorer and Navigation.',
-    category: 'Discover',
-    icon: Globe2,
-    accent: 'text-sky-300 border-sky-400/30 bg-sky-500/10',
-    badge: 'Directory',
-  },
-  {
-    id: 'events',
-    screen: 'events',
-    title: 'Match Catalog & Seat Map',
-    subtitle: 'Browse scheduled fixtures and select seats across interactive stadium stand tiers.',
-    category: 'Matchday',
-    icon: Calendar,
-    accent: 'text-amber-300 border-amber-400/30 bg-amber-500/10',
-    badge: 'Booking',
-  },
-  {
-    id: 'tickets',
+    id: 'tickets-events',
     screen: 'tickets',
-    title: 'My Tickets & QR Pass',
-    subtitle: 'Access issued entry passes, gate verification codes, and quick launch to your seat stand.',
-    category: 'Matchday',
+    title: 'Ticket Pass & Seat Stand Link',
+    description:
+      'Open your QR entry pass, inspect assigned gates and stands, and jump directly to your destination inside the venue.',
+    actionLabel: 'Open My Tickets',
+    tag: 'Digital Pass',
     icon: TicketIcon,
-    accent: 'text-cyan-300 border-cyan-400/30 bg-cyan-500/10',
-    badge: 'QR Entry',
+    accentTone: 'violet',
   },
   {
-    id: 'canteen',
+    id: 'matchday-canteen',
     screen: 'canteen',
-    title: 'Digital Canteen',
-    subtitle: 'Order stadium refreshments ahead of the innings break and track fulfillment state.',
-    category: 'Matchday',
+    title: 'Matchday Companion & Dining',
+    description:
+      'Browse sample matchday fixtures, order refreshments ahead of innings breaks, and follow venue alerts.',
+    actionLabel: 'Open Digital Canteen',
+    tag: 'Matchday',
     icon: CreditCard,
-    accent: 'text-violet-300 border-violet-400/30 bg-violet-500/10',
-    badge: 'Orders',
-  },
-  {
-    id: 'live',
-    screen: 'live',
-    title: 'Telemetry & Alerts',
-    subtitle: 'Monitor active Firestore security alerts and stadium alert subscription feeds.',
-    category: 'Matchday',
-    icon: Radio,
-    accent: 'text-rose-300 border-rose-400/30 bg-rose-500/10',
-    badge: 'Alerts',
-  },
-  {
-    id: 'support',
-    screen: 'support',
-    title: 'Support & Engineering',
-    subtitle: 'Reach stadium support operators or file technical venue issues.',
-    category: 'Matchday',
-    icon: LifeBuoy,
-    accent: 'text-zinc-300 border-white/15 bg-white/5',
-    badge: 'Desk',
-  },
-  {
-    id: 'profile',
-    screen: 'profile',
-    title: 'Profile & Session',
-    subtitle: 'Inspect Firebase identity, Spring Boot /users/me synchronization status, and session security.',
-    category: 'Matchday',
-    icon: UserCircle2,
-    accent: 'text-cyan-300 border-cyan-400/30 bg-cyan-500/10',
-    badge: 'Identity',
+    accentTone: 'warning',
   },
 ];
 
-const OPERATOR_EXPERIENCE_CARDS: readonly ExperienceCardConfig[] = [
-  {
-    id: 'model-governance',
-    screen: 'model-governance',
-    title: '3D Model Governance',
-    subtitle: 'Register drafts, upload binary GLB/GLTF assets, inspect SHA-256 integrity, verify, and publish.',
-    category: 'Operations',
-    icon: Box,
-    accent: 'text-cyan-300 border-cyan-400/35 bg-cyan-500/15',
-    badge: 'RBAC',
-  },
+interface OperatorCardConfig {
+  id: string;
+  screen: string;
+  title: string;
+  description: string;
+  badge: string;
+  icon: typeof Box;
+  responderAllowed?: boolean;
+}
+
+const OPERATOR_CONSOLE_CARDS: readonly OperatorCardConfig[] = [
   {
     id: 'zenith',
     screen: 'zenith',
     title: 'Staff Command Center',
-    subtitle: 'High-priority venue operations console for orders, alerts, and command directives.',
-    category: 'Operations',
-    icon: LayoutDashboard,
-    accent: 'text-amber-300 border-amber-400/35 bg-amber-500/15',
+    description:
+      'Coordinate active stadium alerts, matchday orders, and response directives.',
     badge: 'Operations',
+    icon: LayoutDashboard,
+    responderAllowed: true,
   },
   {
     id: 'scan',
     screen: 'scan',
     title: 'Gate QR Scanner',
-    subtitle: 'Validate supporter QR passes cleanly at stadium turnstiles and entry points.',
-    category: 'Operations',
+    description:
+      'Validate supporter tickets and turnstile entry credentials at stadium gates.',
+    badge: 'Gate Control',
     icon: QrCode,
-    accent: 'text-emerald-300 border-emerald-400/35 bg-emerald-500/15',
-    badge: 'Gate Staff',
+  },
+  {
+    id: 'model-governance',
+    screen: 'model-governance',
+    title: '3D Model Governance',
+    description:
+      'Register GLB/GLTF manifests, verify SHA-256 digests, review spatial alignment, and publish.',
+    badge: '3D Assets',
+    icon: Box,
+  },
+  {
+    id: 'onboarding',
+    screen: 'onboarding',
+    title: 'Data Onboarding',
+    description:
+      'Stage stadium datasets, GeoJSON/CSV geometry, official seat inventory, and ticketing readiness.',
+    badge: 'Spatial Ingestion',
+    icon: Database,
   },
 ];
 
-function selectFeaturedStadium(
+const ACCENT_ICON_CLASSES: Readonly<Record<PillarCardConfig['accentTone'], string>> = {
+  cyan: 'bg-[#00D9FF]/12 border-[#00D9FF]/30 text-[#00D9FF]',
+  violet: 'bg-[#A78BFA]/12 border-[#A78BFA]/30 text-[#A78BFA]',
+  success: 'bg-[#16C784]/12 border-[#16C784]/30 text-[#16C784]',
+  warning: 'bg-[#FFB547]/12 border-[#FFB547]/30 text-[#FFB547]',
+};
+
+function selectSpotlightStadium(
   stadiums: readonly StadiumDto[],
   selectedId: string | null,
 ): StadiumDto | null {
@@ -210,9 +200,9 @@ export default function Home({ setCurrentScreen }: HomeProps) {
     );
   }, [stadiums, searchQuery]);
 
-  const featuredStadium = useMemo(
+  const spotlightStadium = useMemo(
     () =>
-      selectFeaturedStadium(
+      selectSpotlightStadium(
         filteredStadiums.length > 0 ? filteredStadiums : stadiums,
         selectedStadiumId,
       ),
@@ -220,25 +210,37 @@ export default function Home({ setCurrentScreen }: HomeProps) {
   );
 
   const publishedModelQuery = usePublishedDigitalTwinManifest(
-    featuredStadium?.id ?? null,
+    spotlightStadium?.id ?? null,
   );
 
-  const isVerifiedOperator =
-    backendSyncStatus === 'authenticated' &&
-    (backendRole === 'STAFF' || backendRole === 'COMMAND_ADMIN');
-  const showOperatorSection =
-    isVerifiedOperator ||
-    (backendSyncStatus !== 'authenticated' &&
-      (activeRole === 'staff' || activeRole === 'admin'));
+  const isBackendAuthenticated =
+    backendSyncStatus === 'authenticated' && backendRole != null;
+  const isStaffOrCommandAdmin = isBackendAuthenticated
+    ? backendRole === 'STAFF' || backendRole === 'COMMAND_ADMIN'
+    : activeRole === 'staff' || activeRole === 'admin';
+  const isResponder =
+    isBackendAuthenticated && backendRole === 'INCIDENT_RESPONDER';
 
-  const handleOpenVenueExplorer = (stadium: StadiumDto | null) => {
-    if (stadium) {
-      setVenueExplorerContext({
-        stadiumId: stadium.id,
-        stadiumCode: stadium.code,
-        sourceScreen: 'direct',
-      });
+  const visibleOperatorCards = useMemo(() => {
+    if (isStaffOrCommandAdmin) {
+      return OPERATOR_CONSOLE_CARDS;
     }
+    if (isResponder) {
+      return OPERATOR_CONSOLE_CARDS.filter((card) => card.responderAllowed);
+    }
+    return [];
+  }, [isStaffOrCommandAdmin, isResponder]);
+
+  const handleOpenVenueExplorer = (
+    stadium: StadiumDto | null,
+    initialViewMode: '2d' | '3d' = '2d',
+  ) => {
+    setVenueExplorerContext({
+      stadiumId: stadium?.id ?? null,
+      stadiumCode: stadium?.code ?? 'NMS-AHM',
+      initialViewMode,
+      sourceScreen: 'direct',
+    });
     setCurrentScreen('venues');
   };
 
@@ -257,227 +259,264 @@ export default function Home({ setCurrentScreen }: HomeProps) {
   return (
     <div
       data-testid="smart-stadium-home"
-      className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-8 relative z-10"
+      className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-10"
     >
-      {/* Hero Banner & Featured Venue Spotlight */}
+      {/* Hero Showcase: 3D Digital Twin Centered Entry Experience */}
       <section
-        aria-label="Smart Stadium Command Overview"
-        className="sx-surface rounded-3xl p-6 sm:p-8 lg:p-10 relative overflow-hidden"
+        aria-label="StadiumX 3D Digital Twin Entry"
+        className="sx-surface rounded-2xl p-6 sm:p-8 lg:p-10 relative overflow-hidden"
       >
-        {/* Architectural Pitch Geometry Backdrop (Visual decoration only) */}
+        {/* Architectural Stadium Bowl Vector (Visual Atmosphere Only) */}
         <svg
-          viewBox="0 0 600 400"
+          viewBox="0 0 640 420"
           aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-12 w-[420px] sm:w-[520px] opacity-[0.14] text-cyan-400"
+          className="pointer-events-none absolute -right-14 -top-10 w-[400px] sm:w-[540px] opacity-[0.14] text-[#00D9FF]"
         >
           <ellipse
-            cx="300"
-            cy="200"
-            rx="240"
-            ry="150"
+            cx="320"
+            cy="210"
+            rx="268"
+            ry="164"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"
           />
           <ellipse
-            cx="300"
-            cy="200"
-            rx="165"
-            ry="96"
+            cx="320"
+            cy="210"
+            rx="212"
+            ry="126"
+            fill="none"
+            stroke="#A78BFA"
+            strokeWidth="1.2"
+          />
+          <ellipse
+            cx="320"
+            cy="210"
+            rx="156"
+            ry="90"
             fill="none"
             stroke="currentColor"
             strokeWidth="1"
             strokeDasharray="6 6"
           />
           <rect
-            x="278"
-            y="148"
+            x="298"
+            y="156"
             width="44"
-            height="104"
+            height="108"
             rx="4"
             fill="none"
-            stroke="#34d399"
+            stroke="#16C784"
             strokeWidth="1.5"
           />
         </svg>
 
         <div className="relative z-10 grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-          {/* Left Hero Column */}
+          {/* Left Column: Brand Vision & Direct 3D Twin Entry */}
           <div className="xl:col-span-7 space-y-6">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <StadiumXLogo variant="icon" size="sm" decorative />
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                Cricket-First Smart Stadium Ecosystem
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-300">
-                {backendSyncStatus === 'authenticated' && backendRole
-                  ? `Verified Backend Role: ${backendRole}`
-                  : backendSyncStatus === 'loading'
-                    ? 'Syncing Backend Identity...'
-                    : 'Backend Auth Pending'}
+              <StatusBadge tone="info" dot>
+                Beyond the Stadium. Into the Experience.
+              </StatusBadge>
+              <span className="text-xs text-text-secondary">
+                Welcome back,{' '}
+                <strong className="font-semibold text-text-primary">
+                  {user?.displayName || 'Supporter'}
+                </strong>
               </span>
             </div>
 
             <div className="space-y-3">
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-headline font-black tracking-tight text-white leading-[1.02]">
-                STADIUM<span className="text-cyan-400">X</span>{' '}
-                <span className="block text-xl sm:text-2xl lg:text-3xl font-bold text-zinc-300 mt-2 tracking-normal">
-                  Welcome back, {user?.displayName || 'Supporter'}
-                </span>
+              <h1 className="font-headline text-3xl sm:text-5xl font-bold tracking-tight text-text-primary leading-[1.06]">
+                Step inside cricket stadiums in{' '}
+                <span className="text-[#00D9FF]">interactive 3D</span>
               </h1>
-              <p className="text-sm sm:text-base text-zinc-400 max-w-2xl leading-relaxed">
-                Navigate verified venue levels, explore published 2D/3D Digital Twin architecture, book matchday seats, and manage stadium operations with strict geospatial provenance.
+              <p className="text-sm sm:text-base text-text-secondary max-w-2xl leading-relaxed">
+                Explore tiered seating bowls, preview spectator-eye sightlines from individual seats, discover verified stadium gates and amenities, and link directly to your matchday ticket route.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => handleOpenVenueExplorer(featuredStadium)}
-                className="inline-flex items-center gap-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs sm:text-sm uppercase tracking-wider px-5 py-3 transition-all shadow-[0_0_24px_rgba(0,210,255,0.28)] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              <Button
+                variant="primary"
+                size="lg"
+                onClick={() => handleOpenVenueExplorer(spotlightStadium, '3d')}
+                leftIcon={<Box className="w-4 h-4" aria-hidden="true" />}
+                rightIcon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
               >
-                <Building2 className="w-4 h-4" aria-hidden="true" />
-                <span>Open Venue Explorer</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+                Enter 3D Stadium Experience
+              </Button>
 
-              <button
-                type="button"
-                onClick={() => handleOpenIndoorNavigation(featuredStadium)}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white font-mono text-xs uppercase tracking-wider px-4 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => handleOpenIndoorNavigation(spotlightStadium)}
+                leftIcon={<Compass className="w-4 h-4 text-[#16C784]" aria-hidden="true" />}
               >
-                <Compass className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                <span>Indoor Wayfinding</span>
-              </button>
+                Indoor Wayfinding
+              </Button>
 
-              <button
-                type="button"
-                onClick={() => setCurrentScreen('map')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-black/40 hover:bg-white/10 text-zinc-200 font-mono text-xs uppercase tracking-wider px-4 py-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              <Button
+                variant="ghost"
+                size="lg"
+                onClick={() => setCurrentScreen('events')}
+                leftIcon={<Calendar className="w-4 h-4 text-[#A78BFA]" aria-hidden="true" />}
               >
-                <Globe2 className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-                <span>Global Map</span>
-              </button>
+                Cricket Matches &amp; Seats
+              </Button>
             </div>
           </div>
 
-          {/* Right Column: Real Backend Featured Venue Card */}
+          {/* Right Column: Live Stadium Digital Twin Spotlight */}
           <div className="xl:col-span-5">
-            <div
+            <SurfaceCard
+              tone="secondary"
+              padding="md"
               data-testid="home-featured-stadium-card"
-              className="rounded-2xl border border-white/10 bg-black/50 p-5 space-y-4"
+              className="space-y-4"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                  Registered Backend Venue Spotlight
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[rgba(130,144,168,0.16)]">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#00D9FF]">
+                  Pilot Digital Twin Spotlight
                 </span>
-                <span className="font-mono text-[10px] text-zinc-400">
+                <span className="text-xs text-text-secondary">
                   {stadiumsQuery.isLoading
-                    ? 'Loading...'
-                    : `${stadiums.length} Stadium${stadiums.length === 1 ? '' : 's'}`}
+                    ? 'Connecting...'
+                    : `${stadiums.length} Registered Venue${stadiums.length === 1 ? '' : 's'}`}
                 </span>
               </div>
 
               {stadiumsQuery.isLoading ? (
-                <div className="space-y-2.5 animate-pulse py-3">
-                  <div className="h-5 w-2/3 rounded bg-white/10" />
-                  <div className="h-3.5 w-1/2 rounded bg-white/5" />
-                  <div className="h-16 w-full rounded-xl bg-white/5" />
-                </div>
+                <SkeletonBlock rows={3} />
               ) : stadiumsQuery.error ? (
-                <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 space-y-2">
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-amber-200">
-                    <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Backend Stadium Catalog Unavailable</span>
+                <div className="space-y-4">
+                  <ErrorState
+                    title="Stadium Catalog Service Offline"
+                    message="Could not reach the stadium registry API right now. You can still launch the Narendra Modi Stadium approximate 3D visual preview below without fabricated catalog data."
+                    onRetry={() => void stadiumsQuery.refetch()}
+                  />
+                  <div className="rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-headline text-sm font-semibold text-text-primary">
+                          Narendra Modi Stadium (NMS-AHM)
+                        </p>
+                        <p className="text-xs text-text-secondary">
+                          Ahmedabad, India — Reference 3D Model
+                        </p>
+                      </div>
+                      <VenueProvenanceBadge status="ESTIMATED" compact />
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
+                      onClick={() => handleOpenVenueExplorer(null, '3d')}
+                      leftIcon={<Eye className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+                    >
+                      Launch Reference 3D Model (ESTIMATED)
+                    </Button>
                   </div>
-                  <p className="text-xs text-zinc-300 leading-relaxed">
-                    Could not reach Spring Boot stadium endpoints right now. Local ticketing, digital canteen, and authentication features remain accessible, and no fake venue counts are substituted.
-                  </p>
                 </div>
-              ) : !featuredStadium ? (
-                <div className="rounded-xl border border-white/10 bg-black/40 p-4 space-y-1.5">
-                  <p className="font-mono text-xs font-bold text-white uppercase">
-                    No Registered Stadiums Found
-                  </p>
-                  <p className="text-xs text-zinc-400">
-                    No stadium records were returned by `/api/v1/stadiums`.
-                  </p>
-                </div>
+              ) : !spotlightStadium ? (
+                <EmptyState
+                  title="No Registered Stadiums Found"
+                  description="No stadiums are currently returned by the venue catalog. You can still inspect the approximate Narendra Modi Stadium 3D reference preview."
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleOpenVenueExplorer(null, '3d')}
+                    >
+                      Launch NMS-AHM Reference 3D
+                    </Button>
+                  }
+                />
               ) : (
                 <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="inline-block rounded bg-cyan-500/15 border border-cyan-400/30 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 mb-1.5">
-                        {featuredStadium.code}
-                      </span>
-                      <h2 className="font-headline font-black text-xl text-white tracking-tight">
-                        {featuredStadium.name}
-                      </h2>
-                      <p className="font-mono text-xs text-zinc-400 flex items-center gap-1.5 mt-0.5">
-                        <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
-                        <span>
-                          {featuredStadium.city}
-                          {featuredStadium.state ? `, ${featuredStadium.state}` : ''},{' '}
-                          {featuredStadium.country}
-                        </span>
-                      </p>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge tone="info">{spotlightStadium.code}</StatusBadge>
+                      {publishedModelQuery.data ? (
+                        <VenueProvenanceBadge
+                          status={publishedModelQuery.data.provenanceStatus}
+                          compact
+                        />
+                      ) : (
+                        <StatusBadge tone="warning">
+                          Official 3D Unpublished
+                        </StatusBadge>
+                      )}
                     </div>
+                    <h2 className="font-headline text-xl font-bold text-text-primary">
+                      {spotlightStadium.name}
+                    </h2>
+                    <p className="text-xs text-text-secondary flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                      <span>
+                        {spotlightStadium.city}
+                        {spotlightStadium.state ? `, ${spotlightStadium.state}` : ''},{' '}
+                        {spotlightStadium.country}
+                      </span>
+                    </p>
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-3 text-xs font-mono">
-                    <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                      <dt className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center gap-1">
-                        <Users className="w-3 h-3 text-cyan-400" aria-hidden="true" />
-                        Capacity
-                      </dt>
-                      <dd className="text-base font-bold text-white mt-0.5">
-                        {featuredStadium.totalCapacity
-                          ? featuredStadium.totalCapacity.toLocaleString('en-US')
-                          : 'Unavailable'}
-                      </dd>
-                    </div>
-
-                    <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                      <dt className="text-[10px] uppercase tracking-wider text-zinc-500 flex items-center gap-1">
-                        <Box className="w-3 h-3 text-cyan-400" aria-hidden="true" />
-                        3D Digital Twin
-                      </dt>
-                      <dd className="mt-1">
-                        {publishedModelQuery.isLoading ? (
-                          <span className="text-[11px] text-zinc-400">Checking...</span>
-                        ) : publishedModelQuery.data ? (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-bold text-emerald-300">
-                              v{publishedModelQuery.data.modelVersion}
-                            </span>
-                            <VenueProvenanceBadge
-                              status={publishedModelQuery.data.provenanceStatus}
-                              compact
-                            />
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-amber-200 font-semibold">
-                            Not Yet Published
+                  <DataList
+                    columns={2}
+                    items={[
+                      {
+                        id: 'capacity',
+                        label: 'Declared Capacity',
+                        value: spotlightStadium.totalCapacity ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                            {spotlightStadium.totalCapacity.toLocaleString('en-US')}
                           </span>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
+                        ) : (
+                          'Unavailable'
+                        ),
+                      },
+                      {
+                        id: 'twin-status',
+                        label: '3D Digital Twin',
+                        value: publishedModelQuery.isLoading ? (
+                          'Checking...'
+                        ) : publishedModelQuery.data ? (
+                          <span className="text-[#16C784]">
+                            v{publishedModelQuery.data.modelVersion}
+                          </span>
+                        ) : (
+                          <span className="text-[#FFB547]">Not Yet Published</span>
+                        ),
+                      },
+                    ]}
+                  />
+
+                  {!publishedModelQuery.data &&
+                    spotlightStadium.code?.toUpperCase() === 'NMS-AHM' && (
+                      <div className="rounded-xl border border-[#FFB547]/30 bg-[#FFB547]/8 px-3.5 py-2.5 text-xs text-text-secondary leading-relaxed">
+                        <span className="font-semibold text-[#FFD796]">
+                          Approximate Visual Reference ({NMS_ESTIMATED_REFERENCE_MANIFEST.provenanceStatus}):
+                        </span>{' '}
+                        Visual bowl &amp; spectator seat previews are reference-only and never official surveyed inventory.
+                      </div>
+                    )}
 
                   {stadiums.length > 1 && (
-                    <div className="pt-1">
+                    <div>
                       <label
                         htmlFor="home-spotlight-stadium-select"
-                        className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400 mb-1"
+                        className="block text-xs font-medium text-text-secondary mb-1.5"
                       >
-                        Switch Spotlight Venue
+                        Switch Spotlight Stadium
                       </label>
                       <select
                         id="home-spotlight-stadium-select"
-                        value={featuredStadium.id}
+                        value={spotlightStadium.id}
                         onChange={(e) => setSelectedStadiumId(e.target.value)}
-                        className="w-full rounded-xl bg-black/70 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                        className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3 py-2 text-xs font-medium text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
                       >
                         {stadiums.map((s) => (
                           <option key={s.id} value={s.id}>
@@ -487,52 +526,43 @@ export default function Home({ setCurrentScreen }: HomeProps) {
                       </select>
                     </div>
                   )}
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => handleOpenVenueExplorer(spotlightStadium, '3d')}
+                      leftIcon={<Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                    >
+                      Open 3D Bowl View
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleOpenVenueExplorer(spotlightStadium, '2d')}
+                      leftIcon={<Layers className="w-3.5 h-3.5" aria-hidden="true" />}
+                    >
+                      2D Venue Data
+                    </Button>
+                  </div>
                 </div>
               )}
-            </div>
+            </SurfaceCard>
           </div>
         </div>
       </section>
 
-      {/* Catalog Filter & Quick Launcher Strip */}
-      <section aria-label="Registered venue directory filter" className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h2 className="font-headline font-black text-lg uppercase tracking-tight text-white">
-              Platform Capabilities &amp; Modules
-            </h2>
-            <p className="text-xs font-mono text-zinc-400">
-              Launch verified venue tools, matchday ticketing, or role-gated stadium operations
-            </p>
-          </div>
+      {/* Core StadiumX Capabilities */}
+      <section aria-label="Core stadium experiences" className="space-y-5">
+        <SectionHeader
+          eyebrow="Inside the Stadium"
+          title="Built around the 3D stadium experience"
+          subtitle="Move seamlessly from interactive bowl architecture and seat views into gate routing and matchday services."
+        />
 
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <label htmlFor="home-venue-search" className="sr-only">
-              Filter registered venues
-            </label>
-            <input
-              id="home-venue-search"
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleOpenVenueExplorer(featuredStadium);
-                }
-              }}
-              placeholder="Find stadium by code or city..."
-              className="w-full rounded-xl bg-black/50 border border-white/15 pl-9 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            />
-          </div>
-        </div>
-
-        {/* Public & Matchday Experience Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {PUBLIC_EXPERIENCE_CARDS.map((card) => {
+          {CORE_EXPERIENCE_PILLARS.map((card) => {
             const Icon = card.icon;
             return (
               <button
@@ -540,101 +570,210 @@ export default function Home({ setCurrentScreen }: HomeProps) {
                 type="button"
                 onClick={() => {
                   if (card.screen === 'venues') {
-                    handleOpenVenueExplorer(featuredStadium);
+                    handleOpenVenueExplorer(spotlightStadium, card.viewMode ?? '2d');
                     return;
                   }
                   if (card.screen === 'nav') {
-                    handleOpenIndoorNavigation(featuredStadium);
+                    handleOpenIndoorNavigation(spotlightStadium);
                     return;
                   }
                   setCurrentScreen(card.screen);
                 }}
-                className="sx-surface-interactive text-left rounded-2xl p-5 flex flex-col justify-between gap-4 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                className="sx-surface-interactive rounded-2xl p-5 text-left flex flex-col justify-between gap-4 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={cn(
-                        'w-9 h-9 rounded-xl border flex items-center justify-center',
-                        card.accent,
-                      )}
+                      className={`w-9 h-9 rounded-xl border flex items-center justify-center ${ACCENT_ICON_CLASSES[card.accentTone]}`}
                     >
                       <Icon className="w-4 h-4" aria-hidden="true" />
                     </span>
-                    <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-zinc-300">
-                      {card.badge}
-                    </span>
+                    <StatusBadge tone="neutral">{card.tag}</StatusBadge>
                   </div>
+
                   <div>
-                    <h3 className="font-headline font-bold text-sm uppercase tracking-wide text-white group-hover:text-cyan-300 transition-colors">
+                    <h3 className="font-headline text-base font-semibold text-text-primary group-hover:text-[#00D9FF] transition-colors">
                       {card.title}
                     </h3>
-                    <p className="text-xs text-zinc-400 mt-1.5 leading-relaxed">
-                      {card.subtitle}
+                    <p className="text-xs sm:text-sm text-text-secondary mt-1.5 leading-relaxed">
+                      {card.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-widest text-cyan-400">
-                  <span>Open {card.category}</span>
-                  <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#00D9FF]">
+                  <span>{card.actionLabel}</span>
+                  <ArrowRight
+                    className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"
+                    aria-hidden="true"
+                  />
                 </div>
               </button>
             );
           })}
         </div>
+      </section>
 
-        {/* Role-Restricted Operations & Governance Section */}
-        {showOperatorSection && (
-          <div className="pt-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-mono text-xs font-bold uppercase tracking-widest text-amber-300 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-                Operations &amp; 3D Model Governance Console
-              </h2>
-              <span className="font-mono text-[10px] text-zinc-400">
-                Backend RBAC enforcement remains authoritative on protected endpoints
-              </span>
+      {/* Registered Stadium Directory & Quick Search */}
+      <section aria-label="Stadium discovery and directory" className="space-y-5">
+        <SectionHeader
+          eyebrow="Venue Directory"
+          title="Discover cricket stadiums"
+          subtitle="Select a registered stadium to explore its verified stands, gates, and 3D digital twin availability."
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+              <SearchField
+                id="home-venue-search"
+                label="Filter registered venues"
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onSubmit={() => handleOpenVenueExplorer(spotlightStadium, '2d')}
+                placeholder="Search stadium, code, or city..."
+                className="sm:w-64"
+              />
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setCurrentScreen('map')}
+                leftIcon={<Globe2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+              >
+                All Stadiums
+              </Button>
             </div>
+          }
+        />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {OPERATOR_EXPERIENCE_CARDS.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    onClick={() => setCurrentScreen(card.screen)}
-                    className="sx-surface-interactive text-left rounded-2xl p-5 border-amber-400/20 flex flex-col justify-between gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        {stadiumsQuery.isLoading ? (
+          <SkeletonBlock rows={2} />
+        ) : filteredStadiums.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {filteredStadiums.slice(0, 6).map((stadium) => (
+              <SurfaceCard
+                key={stadium.id}
+                tone="interactive"
+                padding="md"
+                className="flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusBadge tone="info">{stadium.code}</StatusBadge>
+                    <span className="text-xs text-text-secondary">
+                      {stadium.totalCapacity
+                        ? `${stadium.totalCapacity.toLocaleString('en-US')} capacity`
+                        : 'Capacity unlisted'}
+                    </span>
+                  </div>
+                  <h3 className="font-headline text-base font-bold text-text-primary">
+                    {stadium.name}
+                  </h3>
+                  <p className="text-xs text-text-secondary flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                    <span>
+                      {stadium.city}, {stadium.country}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2 border-t border-[rgba(130,144,168,0.14)]">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleOpenVenueExplorer(stadium, '3d')}
+                    leftIcon={<Box className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={cn(
-                            'w-9 h-9 rounded-xl border flex items-center justify-center',
-                            card.accent,
-                          )}
-                        >
-                          <Icon className="w-4 h-4" aria-hidden="true" />
-                        </span>
-                        <span className="rounded-full border border-amber-400/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-amber-200">
-                          {card.badge}
-                        </span>
-                      </div>
-                      <h3 className="font-headline font-bold text-sm uppercase tracking-wide text-white group-hover:text-cyan-300 transition-colors">
-                        {card.title}
-                      </h3>
-                      <p className="text-xs text-zinc-400 leading-relaxed">
-                        {card.subtitle}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    3D Twin
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleOpenVenueExplorer(stadium, '2d')}
+                    leftIcon={<Building2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                  >
+                    Explore
+                  </Button>
+                </div>
+              </SurfaceCard>
+            ))}
           </div>
+        ) : stadiums.length > 0 ? (
+          <EmptyState
+            title="No matching stadiums"
+            description={`No registered stadiums matched "${searchQuery.trim()}".`}
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setSearchQuery('')}>
+                Reset Filter
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="Registered venue catalog unavailable"
+            description="No registered stadium entries are available from the API right now. Live schedules and official inventory will appear once connected."
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setCurrentScreen('events')}
+              >
+                Browse Sample Fixture Catalog
+              </Button>
+            }
+          />
         )}
       </section>
+
+      {/* Role-Restricted Operations & Spatial Data Governance */}
+      {visibleOperatorCards.length > 0 && (
+        <section
+          aria-label="Operations and governance console"
+          className="pt-2 space-y-4 border-t border-[rgba(130,144,168,0.16)]"
+        >
+          <SectionHeader
+            eyebrow="Authorized Staff Workspace"
+            title="Operations & Spatial Governance"
+            subtitle="Backend role verification governs all upload, spatial validation, gate scanning, and publishing endpoints."
+            actions={
+              <StatusBadge tone="warning" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
+                {backendRole ?? activeRole.toUpperCase()}
+              </StatusBadge>
+            }
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {visibleOperatorCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => setCurrentScreen(card.screen)}
+                  className="sx-surface-interactive rounded-2xl p-5 text-left flex flex-col justify-between gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="w-9 h-9 rounded-xl border border-[#FFB547]/30 bg-[#FFB547]/12 text-[#FFB547] flex items-center justify-center">
+                        <Icon className="w-4 h-4" aria-hidden="true" />
+                      </span>
+                      <StatusBadge tone="warning">{card.badge}</StatusBadge>
+                    </div>
+                    <h3 className="font-headline text-sm font-semibold text-text-primary group-hover:text-[#00D9FF] transition-colors">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-text-secondary leading-relaxed">
+                      {card.description}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#FFB547]">
+                    <span>Open Workspace</span>
+                    <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
