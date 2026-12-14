@@ -29,6 +29,7 @@ import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenan
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
 import { useAppStore } from '@/shared/store/useAppStore';
+import { ExternalImportPanel } from '@/features/onboarding/components/ExternalImportPanel';
 import {
   useCheckProviderHealthMutation,
   useOnboardingDecisionMutation,
@@ -447,6 +448,19 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
             )}
           </div>
         </section>
+      )}
+
+      {/* External GeoJSON & CSV Spatial Data Import Panel (Milestone 2.12) */}
+      {effectiveStadium && (
+        <ExternalImportPanel
+          stadiumId={effectiveStadium.id}
+          stadiumCode={effectiveStadium.code}
+          onImportStaged={() => {
+            void packagesQuery.refetch();
+            void readinessQuery.refetch();
+            void officialSeatsQuery.refetch();
+          }}
+        />
       )}
 
       {/* Package Dry-Run & Submission Studio */}

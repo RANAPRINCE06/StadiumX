@@ -1,8 +1,13 @@
 package com.stadiumx.stadiums.web;
 
 import com.stadiumx.common.api.ApiResponse;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stadiumx.stadiums.api.ExternalSpatialImportService;
 import com.stadiumx.stadiums.api.StadiumOnboardingService;
 import com.stadiumx.stadiums.api.dto.CreateOnboardingPackageCommand;
+import com.stadiumx.stadiums.api.dto.ExternalImportPreviewDto;
+import com.stadiumx.stadiums.api.dto.ExternalImportRequest;
 import com.stadiumx.stadiums.api.dto.OnboardingDecisionCommand;
 import com.stadiumx.stadiums.api.dto.OnboardingPackageDto;
 import com.stadiumx.stadiums.api.dto.OnboardingPackageReviewDetailDto;
@@ -12,10 +17,14 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -25,7 +34,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/onboarding")
@@ -34,9 +46,69 @@ import org.springframework.web.bind.annotation.RestController;
 public class StadiumOnboardingController {
 
     private final StadiumOnboardingService onboardingService;
+    private final ExternalSpatialImportService externalImportService;
+    private final ObjectMapper objectMapper;
 
-    public StadiumOnboardingController(StadiumOnboardingService onboardingService) {
+    @Autowired
+    public StadiumOnboardingController(
+            StadiumOnboardingService onboardingService,
+            ExternalSpatialImportService externalImportService,
+            ObjectMapper objectMapper
+    ) {
         this.onboardingService = onboardingService;
+        this.externalImportService = externalImportService;
+        this.objectMapper = objectMapper;
+    }
+
+    @PostMapping(value = "/imports/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('STAFF', 'COMMAND_ADMIN')")
+    @Operation(summary = "Preview and validate an uploaded GeoJSON or CSV dataset without staging records")
+    public ResponseEntity<ApiResponse<ExternalImportPreviewDto>> previewExternalImport(
+            @RequestPart("file") MultipartFile file,
+            @RequestParam("stadiumCode") String stadiumCode,
+            @RequestParam(value = "packageName", required = false) String packageName,
+            @RequestParam(value = "packageVersion", required = false) String packageVersion,
+            @RequestParam(value = "format", required = false) String format,
+            @RequestParam("sourceCrs") String sourceCrs,
+            @RequestParam(value = "targetEntityType", required = false) String targetEntityType,
+            @RequestParam(value = "delimiter", required = false) String delimiter,
+            @RequestParam(value = "columnMappingsJson", required = false) String columnMappingsJson,
+            @RequestParam(value = "sourceAttribution", required = false) String sourceAttribution,
+            @RequestParam(value = "evidenceMetadata", required = false) String evidenceMetadata,
+            Principal principal
+    ) throws IOException {
+        ExternalImportRequest request = toImportRequest(
+                file, stadiumCode, packageName, packageVersion, format, sourceCrs,
+                targetEntityType, delimiter, columnMappingsJson, sourceAttribution, evidenceMetadata
+        );
+        return ResponseEntity.ok(ApiResponse.success(
+                externalImportService.previewExternalImport(request, resolveActor(principal))
+        ));
+    }
+
+    @PostMapping(value = "/imports/submit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('STAFF', 'COMMAND_ADMIN')")
+    @Operation(summary = "Validate and atomically stage an uploaded GeoJSON or CSV dataset into PENDING_VERIFICATION")
+    public ResponseEntity<ApiResponse<OnboardingPackageDto>> submitExternalImport(
+            @RequestPart("file") MultipartFile file,
+            @RequestParam("stadiumCode") String stadiumCode,
+            @RequestParam(value = "packageName", required = false) String packageName,
+            @RequestParam(value = "packageVersion", required = false) String packageVersion,
+            @RequestParam(value = "format", required = false) String format,
+            @RequestParam("sourceCrs") String sourceCrs,
+            @RequestParam(value = "targetEntityType", required = false) String targetEntityType,
+            @RequestParam(value = "delimiter", required = false) String delimiter,
+            @RequestParam(value = "columnMappingsJson", required = false) String columnMappingsJson,
+            @RequestParam(value = "sourceAttribution", required = false) String sourceAttribution,
+            @RequestParam(value = "evidenceMetadata", required = false) String evidenceMetadata,
+            Principal principal
+    ) throws IOException {
+        ExternalImportRequest request = toImportRequest(
+                file, stadiumCode, packageName, packageVersion, format, sourceCrs,
+                targetEntityType, delimiter, columnMappingsJson, sourceAttribution, evidenceMetadata
+        );
+        OnboardingPackageDto created = externalImportService.submitExternalImport(request, resolveActor(principal));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(created));
     }
 
     @PostMapping("/packages/preview")
@@ -158,6 +230,45 @@ public class StadiumOnboardingController {
         return ResponseEntity.ok(ApiResponse.success(
                 onboardingService.withdrawPackage(packageId, command, resolveActor(principal))
         ));
+    }
+
+    private ExternalImportRequest toImportRequest(
+            MultipartFile file,
+            String stadiumCode,
+            String packageName,
+            String packageVersion,
+            String format,
+            String sourceCrs,
+            String targetEntityType,
+            String delimiter,
+            String columnMappingsJson,
+            String sourceAttribution,
+            String evidenceMetadata
+    ) throws IOException {
+        Map<String, String> mappings = Map.of();
+        if (columnMappingsJson != null && !columnMappingsJson.isBlank()) {
+            try {
+                mappings = objectMapper.readValue(columnMappingsJson, new TypeReference<>() {});
+            } catch (Exception ex) {
+                throw new com.stadiumx.common.exception.BusinessValidationException(
+                        "Invalid columnMappingsJson payload: expected JSON string map.");
+            }
+        }
+        return new ExternalImportRequest(
+                stadiumCode,
+                packageName,
+                packageVersion,
+                file != null ? file.getOriginalFilename() : null,
+                format,
+                file != null ? file.getContentType() : null,
+                file != null ? file.getBytes() : new byte[0],
+                sourceCrs,
+                targetEntityType,
+                delimiter,
+                mappings,
+                sourceAttribution,
+                evidenceMetadata
+        );
     }
 
     private static String resolveActor(Principal principal) {

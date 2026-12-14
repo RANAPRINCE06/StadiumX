@@ -277,3 +277,58 @@ export interface OnboardingPackageReviewDetailDto {
   spatialFeatures: SpatialReviewFeatureDto[];
   reviewHistory: OnboardingReviewHistoryDto[];
 }
+
+export type ExternalImportFormat = 'GEOJSON' | 'CSV';
+export type ExternalImportCrs = 'EPSG:4326' | 'EPSG:32643' | 'LOCAL_METERS' | 'LOCAL_THREE_Y_UP';
+export type CsvTargetEntityType = 'LEVELS' | 'GATES' | 'FACILITIES' | 'SECTIONS' | 'OFFICIAL_SEATS';
+
+export interface NormalizedCoordinateSampleDto {
+  entityScope: string;
+  identifier: string;
+  sourceCrs: string;
+  originalCoordinates: string;
+  normalizedFrame: string;
+  normalizedCoordinates: string;
+  provenanceStatus: string;
+}
+
+export interface ExternalImportPreviewDto {
+  filename: string;
+  format: ExternalImportFormat;
+  detectedMimeType: string;
+  fileSizeBytes: number;
+  stadiumCode: string;
+  stadiumId: string;
+  sourceCrs: ExternalImportCrs;
+  declaredGeoJsonCrs: string | null;
+  crsNormalized: boolean;
+  targetEntityScope: string;
+  csvHeaders: string[];
+  appliedColumnMappings: Record<string, string>;
+  totalFeaturesOrRows: number;
+  parsedValidRecords: number;
+  invalidRecords: number;
+  duplicateIdentifiers: number;
+  geometryErrorCount: number;
+  geometryWarningCount: number;
+  entityTypeDistribution: Record<string, number>;
+  geometryTypeDistribution: Record<string, number>;
+  issues: OnboardingValidationIssueDto[];
+  coordinateSamples: NormalizedCoordinateSampleDto[];
+  normalizedCommand: CreateOnboardingPackageCommand;
+  valid: boolean;
+}
+
+export interface ExternalImportUploadInput {
+  file: File;
+  stadiumCode: string;
+  packageName?: string;
+  packageVersion?: string;
+  format?: ExternalImportFormat;
+  sourceCrs: ExternalImportCrs;
+  targetEntityType?: CsvTargetEntityType | 'MIXED';
+  delimiter?: ',' | ';' | '\t' | '|';
+  columnMappings?: Record<string, string>;
+  sourceAttribution?: string;
+  evidenceMetadata?: string;
+}

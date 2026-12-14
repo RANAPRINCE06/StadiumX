@@ -3,11 +3,14 @@ package com.stadiumx.stadiums;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.nio.charset.StandardCharsets;
+import org.springframework.mock.web.MockMultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stadiumx.stadiums.infrastructure.persistence.SeatingSectionRepository;
 import com.stadiumx.stadiums.infrastructure.persistence.StadiumFacilityRepository;
@@ -346,6 +349,72 @@ class OnboardingAndTicketingSecurityIntegrationTest {
                 .andExpect(jsonPath("$.data.reviewHistory[3].actionType").value("PUBLISHED"))
                 .andExpect(jsonPath("$.data.reviewHistory[4].actionType").value("WITHDRAWN"))
                 .andExpect(jsonPath("$.data.reviewHistory[4].notes").value("Superseded by resurvey"));
+    }
+
+    @Test
+    @DisplayName("Enforces RBAC, dry-run preview, atomic CSV rollback, and PENDING_VERIFICATION staging for multipart imports")
+    void externalImportInteroperabilityPreviewSubmitAndRbac() throws Exception {
+        String levelsCsv = "levelIndex,name,elevationMeters,levelType\n5,Sky Concourse,28.5,UPPER_CONCOURSE\n";
+        MockMultipartFile csvFile = new MockMultipartFile(
+                "file", "levels.csv", "text/csv", levelsCsv.getBytes(StandardCharsets.UTF_8)
+        );
+
+        // 1. FAN denied
+        mockMvc.perform(multipart("/api/v1/onboarding/imports/preview")
+                        .file(csvFile)
+                        .param("stadiumCode", stadiumCode)
+                        .param("sourceCrs", "LOCAL_METERS")
+                        .param("targetEntityType", "LEVELS")
+                        .header("Authorization", "Bearer mock-token:" + fanUid))
+                .andExpect(status().isForbidden());
+
+        // 2. STAFF dry-run preview succeeds without persisting records
+        mockMvc.perform(multipart("/api/v1/onboarding/imports/preview")
+                        .file(csvFile)
+                        .param("stadiumCode", stadiumCode)
+                        .param("sourceCrs", "LOCAL_METERS")
+                        .param("targetEntityType", "LEVELS")
+                        .param("sourceAttribution", "Official Architectural Schedule")
+                        .header("Authorization", "Bearer mock-token:" + staffUid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true))
+                .andExpect(jsonPath("$.data.format").value("CSV"))
+                .andExpect(jsonPath("$.data.parsedValidRecords").value(1));
+
+        assertEquals(0, levelRepository.findByStadiumIdOrderByLevelIndexAsc(stadiumId).size());
+
+        // 3. Invalid CSV containing PREVIEW-* seat ID fails safely on submit without partial staging
+        MockMultipartFile badSeatsFile = new MockMultipartFile(
+                "file",
+                "bad-seats.csv",
+                "text/csv",
+                "sectionCode,rowCode,seatNumber,officialSeatCode\nNONEXISTENT,R1,1,PREVIEW-NMS-AHM-1\n"
+                        .getBytes(StandardCharsets.UTF_8)
+        );
+        mockMvc.perform(multipart("/api/v1/onboarding/imports/submit")
+                        .file(badSeatsFile)
+                        .param("stadiumCode", stadiumCode)
+                        .param("sourceCrs", "LOCAL_METERS")
+                        .param("targetEntityType", "OFFICIAL_SEATS")
+                        .header("Authorization", "Bearer mock-token:" + staffUid))
+                .andExpect(status().isUnprocessableEntity());
+
+        assertEquals(0, officialSeatRepository.findAllByStadiumIdForOperator(stadiumId, null).size());
+
+        // 4. STAFF submits valid CSV -> stages into PENDING_VERIFICATION (hidden publicly until admin publishes)
+        mockMvc.perform(multipart("/api/v1/onboarding/imports/submit")
+                        .file(csvFile)
+                        .param("stadiumCode", stadiumCode)
+                        .param("sourceCrs", "LOCAL_METERS")
+                        .param("targetEntityType", "LEVELS")
+                        .param("sourceAttribution", "Official Architectural Schedule")
+                        .header("Authorization", "Bearer mock-token:" + staffUid))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.provenanceStatus").value("PENDING_VERIFICATION"));
+
+        mockMvc.perform(get("/api/v1/stadiums/{id}/levels", stadiumId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
     }
 
     private void ensureUser(String uid, UserRole role) {

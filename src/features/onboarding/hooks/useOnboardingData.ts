@@ -9,16 +9,19 @@ import {
   fetchPublishedOfficialSeats,
   fetchTicketingProviderStatuses,
   listStadiumOnboardingPackages,
+  previewExternalSpatialImport,
   previewOnboardingPackage,
   publishOnboardingPackage,
   recordOnboardingPackageReview,
   rejectOnboardingPackage,
+  submitExternalSpatialImport,
   submitOnboardingPackage,
   verifyOnboardingPackage,
   withdrawOnboardingPackage,
 } from '../api/onboardingApi';
 import type {
   CreateOnboardingPackageCommand,
+  ExternalImportUploadInput,
   RecordOnboardingReviewCommand,
 } from '../types/onboarding';
 
@@ -207,6 +210,31 @@ export function useCheckProviderHealthMutation() {
       checkTicketingProviderHealth(params.providerCode, params.stadiumId, params.eventId),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: venueKeys.ticketingProviders() });
+    },
+  });
+}
+
+export function usePreviewExternalImportMutation() {
+  return useMutation({
+    mutationFn: (input: ExternalImportUploadInput) => previewExternalSpatialImport(input),
+  });
+}
+
+export function useSubmitExternalImportMutation(stadiumId: string | null | undefined) {
+  const queryClient = useQueryClient();
+  const cleanId = stadiumId?.trim() ?? '';
+  return useMutation({
+    mutationFn: (input: ExternalImportUploadInput) => submitExternalSpatialImport(input),
+    onSuccess: async (created) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackageReview(created.id) }),
+        cleanId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.onboardingPackages(cleanId) })
+          : Promise.resolve(),
+        cleanId
+          ? queryClient.invalidateQueries({ queryKey: venueKeys.stadium(cleanId) })
+          : Promise.resolve(),
+      ]);
     },
   });
 }

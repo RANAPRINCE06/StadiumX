@@ -1,6 +1,8 @@
 import { springFetch } from '@/shared/lib/api';
 import type {
   CreateOnboardingPackageCommand,
+  ExternalImportPreviewDto,
+  ExternalImportUploadInput,
   OfficialSeatInventoryDto,
   OnboardingPackageDto,
   OnboardingPackageReviewDetailDto,
@@ -175,4 +177,54 @@ export async function recordOnboardingPackageReview(
       body: JSON.stringify(command),
     },
   );
+}
+
+function buildExternalImportFormData(input: ExternalImportUploadInput): FormData {
+  const form = new FormData();
+  form.append('file', input.file);
+  form.append('stadiumCode', input.stadiumCode);
+  form.append('sourceCrs', input.sourceCrs);
+  if (input.packageName && input.packageName.trim().length > 0) {
+    form.append('packageName', input.packageName.trim());
+  }
+  if (input.packageVersion && input.packageVersion.trim().length > 0) {
+    form.append('packageVersion', input.packageVersion.trim());
+  }
+  if (input.format) {
+    form.append('format', input.format);
+  }
+  if (input.targetEntityType) {
+    form.append('targetEntityType', input.targetEntityType);
+  }
+  if (input.delimiter) {
+    form.append('delimiter', input.delimiter);
+  }
+  if (input.columnMappings && Object.keys(input.columnMappings).length > 0) {
+    form.append('columnMappingsJson', JSON.stringify(input.columnMappings));
+  }
+  if (input.sourceAttribution && input.sourceAttribution.trim().length > 0) {
+    form.append('sourceAttribution', input.sourceAttribution.trim());
+  }
+  if (input.evidenceMetadata && input.evidenceMetadata.trim().length > 0) {
+    form.append('evidenceMetadata', input.evidenceMetadata.trim());
+  }
+  return form;
+}
+
+export async function previewExternalSpatialImport(
+  input: ExternalImportUploadInput,
+): Promise<ExternalImportPreviewDto> {
+  return springFetch<ExternalImportPreviewDto>('/onboarding/imports/preview', {
+    method: 'POST',
+    body: buildExternalImportFormData(input),
+  });
+}
+
+export async function submitExternalSpatialImport(
+  input: ExternalImportUploadInput,
+): Promise<OnboardingPackageDto> {
+  return springFetch<OnboardingPackageDto>('/onboarding/imports/submit', {
+    method: 'POST',
+    body: buildExternalImportFormData(input),
+  });
 }
