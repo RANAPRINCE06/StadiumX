@@ -205,6 +205,12 @@ export const useAppStore = create<AppState>((set) => ({
             stadiumId: context.stadiumId?.trim() || null,
             stadiumCode: context.stadiumCode?.trim() || null,
             initialViewMode: context.initialViewMode,
+            initialStructureTab: context.initialStructureTab,
+            initialLevelId: context.initialLevelId?.trim() || null,
+            initialFacilityType: context.initialFacilityType?.trim() || null,
+            highlightGateCode: context.highlightGateCode?.trim() || null,
+            companionTicketId: context.companionTicketId?.trim() || null,
+            companionSeatLabel: context.companionSeatLabel?.trim() || null,
             sourceScreen: context.sourceScreen ?? 'direct',
             requestedAt: Date.now(),
           }

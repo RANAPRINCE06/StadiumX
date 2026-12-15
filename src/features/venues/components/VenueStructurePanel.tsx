@@ -73,6 +73,9 @@ export interface VenueStructurePanelProps {
   overlayVisibility?: DigitalTwinOverlayVisibility;
   onChangeOverlayVisibility?: (next: DigitalTwinOverlayVisibility) => void;
   webglSupportedOverride?: boolean;
+  highlightGateCode?: string | null;
+  companionTicketId?: string | null;
+  companionSeatLabel?: string | null;
   bookingReadiness?: StadiumBookingReadinessDto | null;
   isLoading: boolean;
   error: unknown;
@@ -101,6 +104,9 @@ export function VenueStructurePanel({
   overlayVisibility,
   onChangeOverlayVisibility,
   webglSupportedOverride,
+  highlightGateCode = null,
+  companionTicketId = null,
+  companionSeatLabel = null,
   bookingReadiness = null,
   isLoading,
   error,
@@ -305,6 +311,9 @@ export function VenueStructurePanel({
             onRetryManifest={onRetryManifest}
             onSwitchTo2D={() => handleChangeViewMode('2d')}
             webglSupportedOverride={webglSupportedOverride}
+            highlightGateCode={highlightGateCode}
+            companionTicketId={companionTicketId}
+            companionSeatLabel={companionSeatLabel}
             bookingReadiness={bookingReadiness}
           />
         </Suspense>

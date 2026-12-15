@@ -129,7 +129,13 @@ export interface VenueExplorerContext {
   stadiumId?: string | null;
   stadiumCode?: string | null;
   initialViewMode?: '2d' | '3d';
-  sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct';
+  initialStructureTab?: 'levels' | 'gates' | 'sections' | 'facilities' | 'spatial';
+  initialLevelId?: string | null;
+  initialFacilityType?: string | null;
+  highlightGateCode?: string | null;
+  companionTicketId?: string | null;
+  companionSeatLabel?: string | null;
+  sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct' | 'tickets' | 'companion';
   requestedAt: number;
 }
 

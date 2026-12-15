@@ -67,6 +67,9 @@ export default function VenueExplorer() {
     useState<DigitalTwinOverlayVisibility>(DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY);
   const [contextWarning, setContextWarning] = useState<string | null>(null);
   const [contextSource, setContextSource] = useState<string | null>(null);
+  const [highlightGateCode, setHighlightGateCode] = useState<string | null>(null);
+  const [companionTicketId, setCompanionTicketId] = useState<string | null>(null);
+  const [companionSeatLabel, setCompanionSeatLabel] = useState<string | null>(null);
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
 
   const referenceNmsStadium = useMemo(
@@ -89,11 +92,14 @@ export default function VenueExplorer() {
     );
     setContextSource(venueExplorerContext.sourceScreen ?? null);
     setContextWarning(warning);
+    setHighlightGateCode(venueExplorerContext.highlightGateCode ?? null);
+    setCompanionTicketId(venueExplorerContext.companionTicketId ?? null);
+    setCompanionSeatLabel(venueExplorerContext.companionSeatLabel ?? null);
 
     if (stadium) {
       setSelectedStadiumId(stadium.id);
-      setSelectedLevelId(null);
-      setSelectedFacilityType('');
+      setSelectedLevelId(venueExplorerContext.initialLevelId ?? null);
+      setSelectedFacilityType(venueExplorerContext.initialFacilityType ?? '');
     } else if (
       venueExplorerContext.stadiumCode === 'NMS-AHM' &&
       venueExplorerContext.initialViewMode === '3d'
@@ -102,6 +108,9 @@ export default function VenueExplorer() {
     }
     if (venueExplorerContext.initialViewMode) {
       setViewMode(venueExplorerContext.initialViewMode);
+    }
+    if (venueExplorerContext.initialStructureTab) {
+      setActiveStructureTab(venueExplorerContext.initialStructureTab);
     }
 
     clearVenueExplorerContext();
@@ -119,6 +128,9 @@ export default function VenueExplorer() {
     setIsStandaloneReferenceOpen(false);
     setContextWarning(null);
     setContextSource(null);
+    setHighlightGateCode(null);
+    setCompanionTicketId(null);
+    setCompanionSeatLabel(null);
   };
 
   const explorerData = useVenueExplorerData(effectiveStadiumId, {
@@ -176,6 +188,12 @@ export default function VenueExplorer() {
             </StatusBadge>
             {contextSource === 'map' && (
               <StatusBadge tone="neutral">Opened from Global Map</StatusBadge>
+            )}
+            {(contextSource === 'tickets' || contextSource === 'companion') && (
+              <StatusBadge tone="violet">
+                Opened from Matchday Companion
+                {highlightGateCode ? ` • ${highlightGateCode}` : ''}
+              </StatusBadge>
             )}
           </div>
         }
@@ -394,6 +412,9 @@ export default function VenueExplorer() {
                   readiness3D={null}
                   coordinateReferenceState={null}
                   initialReferencePreviewActive={true}
+                  highlightGateCode={highlightGateCode}
+                  companionTicketId={companionTicketId}
+                  companionSeatLabel={companionSeatLabel}
                   onExitReferencePreview={() => setIsStandaloneReferenceOpen(false)}
                   onSwitchTo2D={() => setIsStandaloneReferenceOpen(false)}
                   bookingReadiness={bookingReadinessQuery.data ?? null}
@@ -434,6 +455,9 @@ export default function VenueExplorer() {
                 onChangeViewMode={setViewMode}
                 overlayVisibility={overlayVisibility}
                 onChangeOverlayVisibility={setOverlayVisibility}
+                highlightGateCode={highlightGateCode}
+                companionTicketId={companionTicketId}
+                companionSeatLabel={companionSeatLabel}
                 bookingReadiness={bookingReadinessQuery.data ?? null}
                 isLoading={explorerData.isLoading}
                 error={explorerData.error}

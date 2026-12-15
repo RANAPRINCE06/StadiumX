@@ -82,9 +82,9 @@ const CORE_EXPERIENCE_PILLARS: readonly PillarCardConfig[] = [
     screen: 'tickets',
     title: 'Ticket Pass & Seat Stand Link',
     description:
-      'Open your QR entry pass, inspect assigned gates and stands, and jump directly to your destination inside the venue.',
-    actionLabel: 'Open My Tickets',
-    tag: 'Digital Pass',
+      'Open your QR pass, launch the Intelligent Matchday Companion, match verified gates and facilities, and jump straight into the 3D Digital Twin.',
+    actionLabel: 'Open Matchday Companion',
+    tag: 'Matchday Companion',
     icon: TicketIcon,
     accentTone: 'violet',
   },

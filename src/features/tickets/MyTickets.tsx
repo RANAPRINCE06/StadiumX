@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Ticket as TicketIcon,
 } from 'lucide-react';
+import { MatchdayCompanionPanel } from '@/features/matchday/components/MatchdayCompanionPanel';
 import { filterTickets } from '@/features/matchday/matchdayUtils';
 import { resolveTicketNavigationEligibility } from '@/features/navigation/navigationContext';
 import {
@@ -185,7 +186,12 @@ export default function MyTickets() {
       stadiumId,
       stadiumCode,
       initialViewMode,
-      sourceScreen: 'direct',
+      highlightGateCode: eligibility.gateCode,
+      companionTicketId: selectedTicket?.id ?? null,
+      companionSeatLabel: selectedTicket
+        ? `${selectedTicket.seatNumber} (${selectedTicket.tier})`
+        : null,
+      sourceScreen: 'tickets',
     });
     setCurrentScreen('venues');
   };
@@ -511,6 +517,9 @@ export default function MyTickets() {
           )}
         </section>
       </div>
+
+      {/* Intelligent Matchday Companion Briefing */}
+      <MatchdayCompanionPanel ticket={selectedTicket} />
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
   extractVisualSeatSelection,
   findRepresentativeSeatInBlock,
 } from '../utils/seatExplorationUtils';
+import { findVerifiedGateOverlayMarker } from '@/features/matchday/companionUtils';
 import { assessTicketingReadinessForViewer } from '@/features/onboarding/utils/readinessUtils';
 import type { StadiumBookingReadinessDto } from '@/features/onboarding/types/onboarding';
 import { NavigationStatusBanner } from '@/features/navigation/components/NavigationStatus';
@@ -93,6 +94,9 @@ export interface DigitalTwinViewerProps {
   onExitReferencePreview?: () => void;
   onSwitchTo2D?: () => void;
   webglSupportedOverride?: boolean;
+  highlightGateCode?: string | null;
+  companionTicketId?: string | null;
+  companionSeatLabel?: string | null;
   bookingReadiness?: StadiumBookingReadinessDto | null;
 }
 
@@ -118,6 +122,9 @@ export default function DigitalTwinViewer({
   onExitReferencePreview,
   onSwitchTo2D,
   webglSupportedOverride,
+  highlightGateCode = null,
+  companionTicketId = null,
+  companionSeatLabel = null,
   bookingReadiness = null,
 }: DigitalTwinViewerProps) {
   const backendRole = useAppStore((state) => state.backendRole);
@@ -283,6 +290,18 @@ export default function DigitalTwinViewer({
     [stadium.id, levels, gates, facilities, sections, coordinateReferenceState],
   );
 
+  const matchedCompanionGateMarker = useMemo(
+    () => findVerifiedGateOverlayMarker(allStadiumOverlays.markers, highlightGateCode),
+    [allStadiumOverlays.markers, highlightGateCode],
+  );
+
+  useEffect(() => {
+    if (matchedCompanionGateMarker) {
+      setSelectedSection(null);
+      setSelectedOverlayId(matchedCompanionGateMarker.id);
+    }
+  }, [matchedCompanionGateMarker]);
+
   const levelFilteredOverlays = useMemo(
     () =>
       selectedLevelId
@@ -430,6 +449,29 @@ export default function DigitalTwinViewer({
           title="Operator Non-Public 3D Preview"
           message={`Displaying unverified ${validation.provenanceStatus} model asset strictly in authenticated operator mode. Public fans cannot view unverified models.`}
         />
+      )}
+
+      {(companionTicketId || highlightGateCode) && (
+        <div
+          data-testid="digital-twin-companion-banner"
+          className="rounded-xl border border-[#A78BFA]/35 bg-[#A78BFA]/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#E4DBFF]"
+        >
+          <span>
+            <strong className="font-mono text-[#A78BFA] uppercase tracking-wider mr-1.5">
+              Matchday Companion:
+            </strong>
+            {companionTicketId ? `Pass ${companionTicketId}` : 'Ticket Context'}
+            {companionSeatLabel ? ` • Seat ${companionSeatLabel}` : ''}
+            {matchedCompanionGateMarker
+              ? ` • Highlighted Verified Gate: ${matchedCompanionGateMarker.name}`
+              : highlightGateCode
+                ? ` • Gate ${highlightGateCode} has no published 3D pin yet (omitted rather than estimated)`
+                : ''}
+          </span>
+          <span className="font-mono text-[11px] text-[#C4B5FD]">
+            Official 3D seat coordinates not assumed
+          </span>
+        </div>
       )}
 
       {/* Main Content: Provenance-gated before touching WebGL or Three.js chunk */}
