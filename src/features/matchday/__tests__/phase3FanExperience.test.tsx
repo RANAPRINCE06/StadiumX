@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { venueKeys } from '@/features/venues/venueKeys';
 
 import type {
   BackendSyncStatus,
@@ -115,6 +116,36 @@ describe('StadiumX Phase 3 — Matchday Fan Experience Redesign', () => {
 
   it('renders EventCatalog and MyTickets cleanly inside QueryClientProvider with 3D links', () => {
     const qc = new QueryClient();
+    qc.setQueryData(venueKeys.walletTickets({ status: null, page: 0, size: 20 }), {
+      items: [
+        {
+          id: '018f0000-0000-7000-8000-000000000201',
+          ticketCode: 'TKT-P3-201',
+          bookingReference: 'BK-P3',
+          eventId: 'evt_ipl_derby',
+          eventTitle: 'Gujarat vs Mumbai: IPL Clash',
+          eventStartsAt: '2026-12-20T14:00:00Z',
+          stadiumId: null,
+          stadiumCode: 'NMS-AHM',
+          venueName: 'Narendra Modi Stadium',
+          seatingSectionId: null,
+          officialSeatId: null,
+          sectionLabel: 'South Stand',
+          seatLabel: 'C-12',
+          tierLabel: 'CAT1',
+          gateCode: 'GATE-SOUTH-1',
+          status: 'VALID',
+          provenanceStatus: 'UNVERIFIED',
+          expiresAt: null,
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+      page: 0,
+      size: 20,
+      totalItems: 1,
+      totalPages: 1,
+    });
     const eventsHtml = renderToStaticMarkup(
       <QueryClientProvider client={qc}>
         <EventCatalog onSelectEvent={vi.fn()} />

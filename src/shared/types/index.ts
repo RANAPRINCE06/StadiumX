@@ -86,7 +86,7 @@ export interface Booking {
   updatedAt?: any;
 }
 
-export type TicketStatus = 'valid' | 'used' | 'revoked';
+export type TicketStatus = 'valid' | 'used' | 'expired' | 'cancelled' | 'revoked';
 
 export interface Ticket {
   id: string;
@@ -95,15 +95,23 @@ export interface Ticket {
   eventId: string;
   eventTitle: string;
   seatNumber: string;
-  tier: SeatTier;
-  qrCodeSignature: string;
-  qrData: string;
+  tier: SeatTier | string;
+  qrCodeSignature?: string | null;
+  qrData?: string | null;
   status: TicketStatus;
   createdAt?: any;
-  stadiumId?: string;
-  stadiumCode?: string;
-  venueName?: string;
-  gateCode?: string;
+  ticketCode?: string;
+  eventStartsAt?: string | null;
+  stadiumId?: string | null;
+  stadiumCode?: string | null;
+  venueName?: string | null;
+  seatingSectionId?: string | null;
+  officialSeatId?: string | null;
+  sectionLabel?: string | null;
+  gateCode?: string | null;
+  provenanceStatus?: string | null;
+  expiresAt?: string | null;
+  source?: 'backend_wallet' | 'demo_sample';
 }
 
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';

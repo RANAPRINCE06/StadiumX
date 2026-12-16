@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { venueKeys } from '@/features/venues/venueKeys';
 
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { Ticket } from '@/shared/types';
@@ -375,7 +376,39 @@ describe('Step 5 Cross-Screen Navigation Integration', () => {
 
   describe('SSR rendering across GlobalMap, MyTickets, and NavigationRoute', () => {
     it('renders GlobalMap, MyTickets, and NavigationRoute cleanly inside QueryClientProvider', () => {
+      const prevSyncStatus = useAppStore.getState().backendSyncStatus;
+      useAppStore.setState({ backendSyncStatus: 'authenticated' });
       const qc = new QueryClient();
+      qc.setQueryData(venueKeys.walletTickets({ status: null, page: 0, size: 20 }), {
+        items: [
+          {
+            id: '018f0000-0000-7000-8000-000000000202',
+            ticketCode: 'TKT-NAV-202',
+            bookingReference: 'BK-NAV',
+            eventId: 'evt_ipl_derby',
+            eventTitle: 'Gujarat vs Mumbai: IPL Clash',
+            eventStartsAt: '2026-12-20T14:00:00Z',
+            stadiumId: NMS_STADIUM.id,
+            stadiumCode: 'NMS-AHM',
+            venueName: 'Narendra Modi Stadium',
+            seatingSectionId: null,
+            officialSeatId: null,
+            sectionLabel: 'South Stand',
+            seatLabel: 'C-12',
+            tierLabel: 'CAT1',
+            gateCode: 'GATE-3',
+            status: 'VALID',
+            provenanceStatus: 'UNVERIFIED',
+            expiresAt: null,
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalItems: 1,
+        totalPages: 1,
+      });
 
       const mapHtml = renderToStaticMarkup(
         <QueryClientProvider client={qc}>
@@ -401,6 +434,7 @@ describe('Step 5 Cross-Screen Navigation Integration', () => {
       );
       expect(navHtml).toContain('INDOOR');
       expect(navHtml).toContain('2D Indoor Spatial Floorplan');
+      useAppStore.setState({ backendSyncStatus: prevSyncStatus });
     });
   });
 });

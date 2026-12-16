@@ -1,0 +1,32 @@
+package com.stadiumx.ticketing.api.dto;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * Authenticated supporter ticket projection.
+ * Deliberately excludes owner identity keys, payment tokens, and QR secret hashes.
+ */
+public record CustomerTicketDto(
+        UUID id,
+        String ticketCode,
+        String bookingReference,
+        String eventId,
+        String eventTitle,
+        Instant eventStartsAt,
+        UUID stadiumId,
+        String stadiumCode,
+        String venueName,
+        UUID seatingSectionId,
+        UUID officialSeatId,
+        String sectionLabel,
+        String seatLabel,
+        String tierLabel,
+        String gateCode,
+        CustomerTicketStatus status,
+        String provenanceStatus,
+        Instant expiresAt,
+        Instant createdAt,
+        Instant updatedAt
+) {
+}

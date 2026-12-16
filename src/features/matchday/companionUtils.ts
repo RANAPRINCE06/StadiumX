@@ -199,13 +199,17 @@ export function resolveCompanionTicketState(params: {
     };
   }
 
+  const seatLabel = ticket?.seatNumber?.trim() || null;
+  const sectionLabel = ticket?.sectionLabel?.trim() || null;
   const seat: CompanionSeatResolution = {
-    seatNumber: ticket?.seatNumber?.trim() || null,
+    seatNumber: seatLabel,
     tier: ticket?.tier ?? null,
     hasVerifiedSeatCoordinates: false,
-    reason: ticket?.seatNumber
-      ? `Pass lists seat ${ticket.seatNumber} (${ticket.tier}). Official surveyed 3D seat coordinates are not published yet, so exact seat telemetry is omitted rather than fabricated.`
-      : 'No seat assignment is present on this ticket.',
+    reason: seatLabel
+      ? `Pass lists seat ${seatLabel}${sectionLabel ? ` • ${sectionLabel}` : ''} (${ticket?.tier ?? 'UNSPECIFIED'}). Official surveyed 3D seat coordinates are not published yet, so exact seat telemetry is omitted rather than fabricated.`
+      : sectionLabel
+        ? `Pass lists stand/section ${sectionLabel} without an official seat number or surveyed 3D seat coordinates.`
+        : 'No seat or section assignment is present on this ticket.',
   };
 
   let digitalTwin: CompanionDigitalTwinStatus;

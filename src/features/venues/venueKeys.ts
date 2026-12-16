@@ -105,4 +105,24 @@ export const venueKeys = {
     [...venueKeys.stadium(stadiumId), 'ticketing', 'seats', scope, eventId ?? 'all'] as const,
   ticketingProviders: () =>
     ['venues', 'ticketing', 'providers'] as const,
+  walletRoot: () =>
+    ['venues', 'ticketing', 'wallet'] as const,
+  walletTickets: (params?: {
+    status?: string | null;
+    stadiumId?: string | null;
+    page?: number;
+    size?: number;
+  }) =>
+    [
+      'venues',
+      'ticketing',
+      'wallet',
+      'tickets',
+      params?.status ?? 'ALL',
+      params?.stadiumId ?? 'ALL',
+      params?.page ?? 0,
+      params?.size ?? 20,
+    ] as const,
+  walletTicketDetail: (ticketId: string) =>
+    ['venues', 'ticketing', 'wallet', 'ticket', ticketId] as const,
 };

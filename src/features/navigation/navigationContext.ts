@@ -271,6 +271,16 @@ export function resolveTicketNavigationEligibility(params: {
       : undefined) ??
     null;
 
+  if (ticket.status === 'cancelled' || ticket.status === 'revoked') {
+    return {
+      kind: 'unavailable',
+      stadium: matchedStadium,
+      gateCode,
+      actionLabel: null,
+      reason: `This ticket pass is ${ticket.status}; gate route guidance is disabled.`,
+    };
+  }
+
   if (!matchedStadium) {
     return {
       kind: 'unavailable',

@@ -105,6 +105,7 @@ import Profile from '@/screens/Profile';
 import { getVisibleSidebarItems } from '@/components/Layout';
 import * as venueHooks from '@/features/venues/hooks/useVenueExplorer';
 import * as navHooks from '@/features/navigation/hooks/useNavigationData';
+import * as walletHooks from '@/features/tickets/hooks/useTicketWallet';
 
 const NMS_STADIUM: StadiumDto = {
   id: '018f0000-0000-7000-8000-000000000001',
@@ -336,10 +337,46 @@ describe('Milestone 2.7 Step 3 — UI Screens & Security Rendering', () => {
       isLoading: false,
       error: null,
     } as unknown as ReturnType<typeof navHooks.useNavigationGraphNodes>);
+    vi.spyOn(walletHooks, 'useMyTicketWallet').mockReturnValue({
+      data: {
+        items: [
+          {
+            id: '018f0000-0000-7000-8000-000000000200',
+            ticketCode: 'TKT-NMS-200',
+            bookingReference: 'BK-200',
+            eventId: 'evt_ipl_derby',
+            eventTitle: 'Gujarat vs Mumbai: IPL Clash',
+            eventStartsAt: '2026-12-20T14:00:00Z',
+            stadiumId: NMS_STADIUM.id,
+            stadiumCode: 'NMS-AHM',
+            venueName: 'Narendra Modi Stadium',
+            seatingSectionId: null,
+            officialSeatId: null,
+            sectionLabel: 'South Pavilion',
+            seatLabel: 'C-12',
+            tierLabel: 'CAT1',
+            gateCode: 'GATE-SOUTH-1',
+            status: 'VALID',
+            provenanceStatus: 'UNVERIFIED',
+            expiresAt: '2026-12-21T00:00:00Z',
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalItems: 1,
+        totalPages: 1,
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof walletHooks.useMyTicketWallet>);
 
     const html = renderWithQuery(<MyTickets />);
     expect(html).toContain('My Digital Tickets');
-    expect(html).toContain('Sample Wallet Passes + Live Spring Gate Lookup');
+    expect(html).toContain('Persisted Spring Ticket Wallet');
     expect(html).toContain('Indoor Wayfinding');
     expect(html).toContain('Save Pass');
   });

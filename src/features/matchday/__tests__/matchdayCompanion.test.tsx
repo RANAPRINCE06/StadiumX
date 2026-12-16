@@ -77,6 +77,7 @@ import DigitalTwinViewer from '@/features/digital-twin/components/DigitalTwinVie
 import * as venueHooks from '@/features/venues/hooks/useVenueExplorer';
 import * as navHooks from '@/features/navigation/hooks/useNavigationData';
 import * as dtHooks from '@/features/digital-twin/hooks/useDigitalTwinManifest';
+import * as walletHooks from '@/features/tickets/hooks/useTicketWallet';
 
 const NMS_STADIUM: StadiumDto = {
   id: '018f0000-0000-7000-8000-000000000001',
@@ -472,6 +473,43 @@ describe('Phase 7 Step 1 — Intelligent Matchday Companion', () => {
   });
 
   it('renders MatchdayCompanionPanel inside MyTickets and companion gate banner in DigitalTwinViewer', () => {
+    vi.spyOn(walletHooks, 'useMyTicketWallet').mockReturnValue({
+      data: {
+        items: [
+          {
+            id: '018f0000-0000-7000-8000-000000000203',
+            ticketCode: 'TKT-NMS-COMP',
+            bookingReference: 'BK-COMP',
+            eventId: 'evt_ipl_derby',
+            eventTitle: 'Gujarat vs Mumbai: IPL Clash',
+            eventStartsAt: '2026-12-20T14:00:00Z',
+            stadiumId: NMS_STADIUM.id,
+            stadiumCode: 'NMS-AHM',
+            venueName: 'Narendra Modi Stadium',
+            seatingSectionId: null,
+            officialSeatId: null,
+            sectionLabel: 'South Stand',
+            seatLabel: 'C-12',
+            tierLabel: 'CAT1',
+            gateCode: 'GATE-3',
+            status: 'VALID',
+            provenanceStatus: 'UNVERIFIED',
+            expiresAt: null,
+            createdAt: '2026-12-01T00:00:00Z',
+            updatedAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalItems: 1,
+        totalPages: 1,
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof walletHooks.useMyTicketWallet>);
+
     const ticketsHtml = renderWithQuery(<MyTickets />);
     expect(ticketsHtml).toContain('matchday-companion-panel');
     expect(ticketsHtml).toContain('Nearby Stadium Facilities');

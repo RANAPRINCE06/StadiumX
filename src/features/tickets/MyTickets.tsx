@@ -20,14 +20,22 @@ import {
   useStadiumStructure,
   useStadiums,
 } from '@/features/navigation/hooks/useNavigationData';
+import { useMyTicketWallet } from '@/features/tickets/hooks/useTicketWallet';
+import {
+  mapCustomerTicketDtoToTicket,
+  toBackendTicketStatusFilter,
+} from '@/features/tickets/ticketWalletApi';
 import {
   Button,
   DataList,
   EmptyState,
+  ErrorState,
   FilterPillGroup,
   PageHeader,
   SearchField,
+  SkeletonBlock,
   StatusBadge,
+  StatusBanner,
   SurfaceCard,
 } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/utils';
@@ -55,6 +63,7 @@ export const DEMO_CUSTOMER_TICKETS: Ticket[] = [
     createdAt: new Date(Date.now() - 86400000),
     venueName: 'Wembley Stadium',
     gateCode: 'GATE-NORTH-A',
+    source: 'demo_sample',
   },
   {
     id: 'TKT_BK_DEMO_02',
@@ -78,6 +87,7 @@ export const DEMO_CUSTOMER_TICKETS: Ticket[] = [
     stadiumCode: 'NMS-AHM',
     venueName: 'Narendra Modi Stadium',
     gateCode: 'GATE-SOUTH-1',
+    source: 'demo_sample',
   },
   {
     id: 'TKT_BK_DEMO_03',
@@ -97,6 +107,7 @@ export const DEMO_CUSTOMER_TICKETS: Ticket[] = [
     status: 'used',
     createdAt: new Date(Date.now() - 604800000),
     venueName: 'Melbourne Cricket Ground',
+    source: 'demo_sample',
   },
 ];
 
@@ -108,17 +119,33 @@ export default function MyTickets() {
   const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
   const addToast = useAppStore((state) => state.addToast);
 
-  const [tickets] = useState<Ticket[]>(DEMO_CUSTOMER_TICKETS);
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(
-    DEMO_CUSTOMER_TICKETS[0]?.id ?? null,
-  );
+  const [useDemoPreview, setUseDemoPreview] = useState(false);
+  const [page, setPage] = useState(0);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
   const [passActionFeedback, setPassActionFeedback] = useState<string | null>(null);
 
+  const backendStatusFilter = toBackendTicketStatusFilter(statusFilter);
+  const walletQuery = useMyTicketWallet(
+    {
+      status: backendStatusFilter,
+      page,
+      size: 20,
+    },
+    { enabled: !useDemoPreview },
+  );
+
+  const backendTickets = useMemo(
+    () => (walletQuery.data?.items ?? []).map(mapCustomerTicketDtoToTicket),
+    [walletQuery.data?.items],
+  );
+
+  const activeSourceTickets = useDemoPreview ? DEMO_CUSTOMER_TICKETS : backendTickets;
+
   const filteredTickets = useMemo(
-    () => filterTickets(tickets, { searchTerm, status: statusFilter }),
-    [tickets, searchTerm, statusFilter],
+    () => filterTickets(activeSourceTickets, { searchTerm, status: statusFilter }),
+    [activeSourceTickets, searchTerm, statusFilter],
   );
 
   const selectedTicket =
@@ -188,7 +215,7 @@ export default function MyTickets() {
       initialViewMode,
       highlightGateCode: eligibility.gateCode,
       companionTicketId: selectedTicket?.id ?? null,
-      companionSeatLabel: selectedTicket
+      companionSeatLabel: selectedTicket?.seatNumber
         ? `${selectedTicket.seatNumber} (${selectedTicket.tier})`
         : null,
       sourceScreen: 'tickets',
@@ -198,10 +225,13 @@ export default function MyTickets() {
 
   const handleSavePass = () => {
     if (!selectedTicket) return;
-    const msg = `Sample pass ${selectedTicket.id} prepared for offline wallet inspection (demo showcase).`;
+    const msg =
+      selectedTicket.source === 'backend_wallet'
+        ? `Persisted pass ${selectedTicket.ticketCode ?? selectedTicket.id} details cached locally for offline viewing.`
+        : `Sample pass ${selectedTicket.id} prepared for offline wallet inspection (demo showcase).`;
     setPassActionFeedback(msg);
     addToast({
-      title: 'Pass Saved (Demo)',
+      title: selectedTicket.source === 'backend_wallet' ? 'Pass Summary Saved' : 'Pass Saved (Demo)',
       message: msg,
       type: 'info',
     });
@@ -211,124 +241,257 @@ export default function MyTickets() {
     eligibility.stadium || selectedTicket?.stadiumCode === 'NMS-AHM',
   );
 
+  const isWalletLoading =
+    !useDemoPreview && backendSyncStatus === 'authenticated' && walletQuery.isLoading;
+  const isWalletError =
+    !useDemoPreview && backendSyncStatus === 'authenticated' && walletQuery.isError;
+  const totalPages = walletQuery.data?.totalPages ?? 0;
+
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Matchday Companion • Pass Wallet"
         title="My Digital Tickets"
-        description="Inspect entry passes, review assigned stadium gates and seats, and jump straight into the 3D Digital Twin or indoor wayfinding."
+        description="Inspect persisted wallet passes bound to your authenticated account, review verified gates and seat status, and launch directly into the 3D Digital Twin or indoor wayfinding."
         badge={
-          <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
-            Sample Wallet Passes + Live Spring Gate Lookup
-          </StatusBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            {useDemoPreview ? (
+              <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
+                Demo Preview Active (Sample Wallet Passes Only)
+              </StatusBadge>
+            ) : (
+              <StatusBadge tone="success" icon={<ShieldCheck className="w-3 h-3" aria-hidden="true" />}>
+                Persisted Spring Ticket Wallet
+              </StatusBadge>
+            )}
+          </div>
         }
         actions={
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setCurrentScreen('events')}
-          >
-            Browse Events
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {useDemoPreview && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setUseDemoPreview(false);
+                  setSelectedTicketId(null);
+                  setPassActionFeedback(null);
+                }}
+              >
+                Return to Persisted Wallet
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCurrentScreen('events')}
+            >
+              Browse Events
+            </Button>
+          </div>
         }
       />
+
+      {useDemoPreview && (
+        <StatusBanner
+          tone="warning"
+          title="Sample Wallet Preview Mode"
+          message="Displaying illustrative sample passes only. These demo items are not backed by database inventory and never create live turnstile admission."
+        />
+      )}
 
       {/* Search & Filter Controls */}
       <SurfaceCard
         tone="default"
         padding="sm"
-        className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between"
+        className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between"
       >
         <SearchField
           id="ticket-wallet-search"
           label="Search tickets by match, seat, gate, or stadium"
-          placeholder="Search tickets by match, seat, gate, or venue..."
+          placeholder="Search tickets by match, section, seat, gate, or venue..."
           value={searchTerm}
           onChange={setSearchTerm}
-          className="sm:max-w-md"
+          className="lg:max-w-md"
         />
 
         <FilterPillGroup
           ariaLabel="Filter ticket status"
           value={statusFilter}
-          onChange={setStatusFilter}
+          onChange={(next) => {
+            setStatusFilter(next);
+            setPage(0);
+          }}
           options={[
             { id: 'all', label: 'All Passes' },
             { id: 'valid', label: 'Valid' },
             { id: 'used', label: 'Used' },
+            { id: 'expired', label: 'Expired' },
+            { id: 'cancelled', label: 'Cancelled' },
           ]}
         />
       </SurfaceCard>
 
+      {!useDemoPreview && backendSyncStatus !== 'authenticated' && (
+        <StatusBanner
+          tone="warning"
+          title="Spring Boot Identity Required"
+          message={
+            backendSyncStatus === 'loading'
+              ? 'Verifying Firebase session with Spring Boot to load your persisted ticket wallet...'
+              : 'Persisted ticket wallet requires an authenticated Spring Boot backend session. Offline demo preview remains available strictly as a sample.'
+          }
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setUseDemoPreview(true)}
+            >
+              Preview Sample Passes (Demo)
+            </Button>
+          }
+        />
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Ticket List */}
         <section className="lg:col-span-5 space-y-3" aria-label="Ticket pass list">
-          {filteredTickets.length === 0 ? (
+          {isWalletLoading ? (
+            <SkeletonBlock rows={3} />
+          ) : isWalletError ? (
+            <ErrorState
+              title="Persisted Ticket Wallet Unavailable"
+              message="Could not retrieve your persisted tickets from Spring Boot. Existing sample passes are kept separate rather than shown as live data."
+              onRetry={() => void walletQuery.refetch()}
+            />
+          ) : filteredTickets.length === 0 ? (
             <EmptyState
-              title="No Matching Tickets Found"
-              description="Try clearing your search or status filter."
+              title={
+                !useDemoPreview && backendTickets.length === 0 && !searchTerm && statusFilter === 'all'
+                  ? 'Your Ticket Wallet Is Empty'
+                  : 'No Matching Tickets Found'
+              }
+              description={
+                !useDemoPreview && backendTickets.length === 0 && !searchTerm && statusFilter === 'all'
+                  ? 'No persisted event tickets are assigned to your authenticated account yet.'
+                  : 'Try clearing your search or status filter.'
+              }
               icon={<TicketIcon className="w-5 h-5" aria-hidden="true" />}
+              action={
+                !useDemoPreview ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setUseDemoPreview(true)}
+                  >
+                    Preview Sample Passes (Demo Only)
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
-            filteredTickets.map((ticket) => {
-              const isSelected = selectedTicket?.id === ticket.id;
-              return (
-                <button
-                  key={ticket.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    setSelectedTicketId(ticket.id);
-                    setPassActionFeedback(null);
-                  }}
-                  className={cn(
-                    'w-full text-left p-5 rounded-2xl border transition-all flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
-                    isSelected
-                      ? 'sx-surface border-[#00D9FF]/55 bg-[#00D9FF]/[0.06]'
-                      : 'sx-surface-interactive',
-                  )}
-                >
-                  <div className="flex justify-between items-start gap-3">
-                    <StatusBadge tone={ticket.status === 'valid' ? 'info' : 'neutral'}>
-                      {ticket.status === 'valid' ? 'DEMO ENTRY PASS' : 'USED SAMPLE PASS'}
-                    </StatusBadge>
-                    <span className="font-mono text-xs text-text-secondary">
-                      #{ticket.bookingId}
-                    </span>
-                  </div>
+            <>
+              {filteredTickets.map((ticket) => {
+                const isSelected = selectedTicket?.id === ticket.id;
+                return (
+                  <button
+                    key={ticket.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      setSelectedTicketId(ticket.id);
+                      setPassActionFeedback(null);
+                    }}
+                    className={cn(
+                      'w-full text-left p-5 rounded-2xl border transition-all flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
+                      isSelected
+                        ? 'sx-surface border-[#00D9FF]/55 bg-[#00D9FF]/[0.06]'
+                        : 'sx-surface-interactive',
+                    )}
+                  >
+                    <div className="flex justify-between items-start gap-3">
+                      <StatusBadge
+                        tone={
+                          ticket.status === 'valid'
+                            ? ticket.source === 'backend_wallet'
+                              ? 'success'
+                              : 'info'
+                            : ticket.status === 'used' || ticket.status === 'expired'
+                              ? 'warning'
+                              : 'error'
+                        }
+                      >
+                        {ticket.source === 'backend_wallet'
+                          ? `${ticket.status.toUpperCase()} PASS`
+                          : `${ticket.status.toUpperCase()} DEMO PASS`}
+                      </StatusBadge>
+                      <span className="font-mono text-xs text-text-secondary">
+                        #{ticket.ticketCode ?? ticket.bookingId}
+                      </span>
+                    </div>
 
-                  <div>
-                    <h2 className="font-headline font-bold text-lg text-text-primary leading-tight">
-                      {ticket.eventTitle}
-                    </h2>
-                    <div className="flex flex-wrap gap-3 text-xs font-mono text-text-secondary mt-1.5">
-                      <span>
-                        Seat: <strong className="text-text-primary">{ticket.seatNumber}</strong>
-                      </span>
-                      <span>
-                        Tier: <strong className="text-[#00D9FF]">{ticket.tier}</strong>
-                      </span>
-                      {ticket.gateCode && (
+                    <div>
+                      <h2 className="font-headline font-bold text-lg text-text-primary leading-tight">
+                        {ticket.eventTitle}
+                      </h2>
+                      <div className="flex flex-wrap gap-3 text-xs font-mono text-text-secondary mt-1.5">
                         <span>
-                          Gate: <strong className="text-[#7AE8BE]">{ticket.gateCode}</strong>
+                          Seat:{' '}
+                          <strong className="text-text-primary">
+                            {ticket.seatNumber || 'Unassigned'}
+                          </strong>
                         </span>
-                      )}
+                        <span>
+                          Tier: <strong className="text-[#00D9FF]">{ticket.tier}</strong>
+                        </span>
+                        {ticket.gateCode && (
+                          <span>
+                            Gate: <strong className="text-[#7AE8BE]">{ticket.gateCode}</strong>
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {ticket.venueName && (
-                    <div className="text-xs text-text-secondary flex items-center gap-1.5 border-t border-[rgba(130,144,168,0.16)] pt-2.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
-                      <span>{ticket.venueName}</span>
-                    </div>
-                  )}
-                </button>
-              );
-            })
+                    {(ticket.venueName || ticket.sectionLabel) && (
+                      <div className="text-xs text-text-secondary flex items-center gap-1.5 border-t border-[rgba(130,144,168,0.16)] pt-2.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                        <span>
+                          {[ticket.venueName, ticket.sectionLabel].filter(Boolean).join(' • ')}
+                        </span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+
+              {!useDemoPreview && totalPages > 1 && (
+                <div className="flex items-center justify-between pt-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={page === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <span className="font-mono text-xs text-text-secondary">
+                    Page {page + 1} of {totalPages}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={page + 1 >= totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
           )}
         </section>
 
-        {/* Right: Active Pass Details + QR + 3D & Gate Integration */}
+        {/* Right: Active Pass Details + Safe QR Reference + 3D & Gate Integration */}
         <section className="lg:col-span-7">
           {selectedTicket ? (
             <SurfaceCard tone="elevated" padding="none" className="overflow-hidden flex flex-col">
@@ -337,7 +500,9 @@ export default function MyTickets() {
                 <div>
                   <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#00D9FF] flex items-center gap-1.5 mb-1.5">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    Sample QR Digital Pass Preview
+                    {selectedTicket.source === 'backend_wallet'
+                      ? 'Persisted Ticket Wallet Record'
+                      : 'Sample QR Digital Pass Preview'}
                   </span>
                   <h2 className="font-headline font-bold text-2xl text-text-primary tracking-tight">
                     {selectedTicket.eventTitle}
@@ -353,7 +518,7 @@ export default function MyTickets() {
                 <div className="rounded-xl border border-[rgba(130,144,168,0.24)] bg-surface-primary/90 px-3.5 py-2 font-mono text-xs text-text-primary text-right">
                   <span className="text-[10px] text-text-secondary block uppercase">Seat &amp; Tier</span>
                   <strong>
-                    {selectedTicket.seatNumber} • {selectedTicket.tier}
+                    {selectedTicket.seatNumber || 'Unassigned'} • {selectedTicket.tier}
                   </strong>
                 </div>
               </div>
@@ -363,11 +528,11 @@ export default function MyTickets() {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                   <div className="md:col-span-5 flex flex-col items-center">
                     <div className="bg-white p-4 rounded-2xl border-2 border-[#00D9FF]/45 relative">
-                      <QrCode className="w-40 h-40 text-black" aria-label="Sample pass QR graphic" />
-                      {selectedTicket.status === 'used' && (
-                        <div className="absolute inset-0 bg-[#080D18]/80 backdrop-blur-xs flex items-center justify-center rounded-xl">
+                      <QrCode className="w-40 h-40 text-black" aria-label="Ticket pass reference graphic" />
+                      {selectedTicket.status !== 'valid' && (
+                        <div className="absolute inset-0 bg-[#080D18]/85 backdrop-blur-xs flex items-center justify-center rounded-xl">
                           <span className="font-mono text-base font-black text-[#FF5D73] border-2 border-[#FF5D73] px-3 py-1 -rotate-12 uppercase">
-                            USED
+                            {selectedTicket.status}
                           </span>
                         </div>
                       )}
@@ -378,7 +543,11 @@ export default function MyTickets() {
                     <DataList
                       columns={2}
                       items={[
-                        { id: 'pass-id', label: 'Pass Reference', value: selectedTicket.id },
+                        {
+                          id: 'pass-id',
+                          label: 'Pass Reference',
+                          value: selectedTicket.ticketCode ?? selectedTicket.id,
+                        },
                         { id: 'booking-ref', label: 'Booking Ref', value: selectedTicket.bookingId },
                         {
                           id: 'gate-tag',
@@ -391,14 +560,18 @@ export default function MyTickets() {
                         },
                         {
                           id: 'sig',
-                          label: 'Signature Preview',
-                          value: `${selectedTicket.qrCodeSignature.slice(0, 8)}... (Demo)`,
+                          label: 'QR Secret Protection',
+                          value: selectedTicket.qrCodeSignature
+                            ? `${selectedTicket.qrCodeSignature.slice(0, 8)}... (Demo)`
+                            : 'Protected Server-Side (Not Exposed)',
                         },
                       ]}
                     />
 
                     <p className="text-xs text-text-secondary leading-relaxed">
-                      Demo wallet passes showcase QR structure and live gate-to-wayfinding checks without exposing private signing keys or claiming live turnstile admission.
+                      {selectedTicket.source === 'backend_wallet'
+                        ? 'Persisted wallet passes never expose server QR HMAC digests or internal ownership credentials to client browser storage.'
+                        : 'Demo wallet passes showcase QR structure and live gate-to-wayfinding checks without exposing private signing keys or claiming live turnstile admission.'}
                     </p>
                   </div>
                 </div>
@@ -488,12 +661,12 @@ export default function MyTickets() {
                     {selectedTicket.status === 'valid' ? (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-[#16C784]" aria-hidden="true" />
-                        Demo Pass Active
+                        Pass Status: Valid
                       </>
                     ) : (
                       <>
-                        <AlertCircle className="w-4 h-4 text-text-secondary" aria-hidden="true" />
-                        Demo Pass Used
+                        <AlertCircle className="w-4 h-4 text-[#FFB547]" aria-hidden="true" />
+                        Pass Status: {selectedTicket.status}
                       </>
                     )}
                   </span>
@@ -512,7 +685,7 @@ export default function MyTickets() {
           ) : (
             <EmptyState
               title="No Pass Selected"
-              description="Select a ticket from the list to inspect its QR pass and gate eligibility."
+              description="Select a ticket from your wallet list to inspect gate access, 3D Digital Twin context, and wayfinding eligibility."
             />
           )}
         </section>

@@ -117,8 +117,10 @@ export function filterTickets(
     }
     return (
       ticket.eventTitle.toLowerCase().includes(query) ||
-      ticket.seatNumber.toLowerCase().includes(query) ||
+      (ticket.seatNumber ?? '').toLowerCase().includes(query) ||
       ticket.bookingId.toLowerCase().includes(query) ||
+      (ticket.ticketCode ?? '').toLowerCase().includes(query) ||
+      (ticket.sectionLabel ?? '').toLowerCase().includes(query) ||
       (ticket.stadiumCode ?? '').toLowerCase().includes(query) ||
       (ticket.gateCode ?? '').toLowerCase().includes(query) ||
       (ticket.venueName ?? '').toLowerCase().includes(query)

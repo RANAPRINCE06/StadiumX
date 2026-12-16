@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/shared/lib/queryClient';
+import { venueKeys } from '@/features/venues/venueKeys';
 import { useAppStore } from '@/shared/store/useAppStore';
 import { onAuthStateChange, signOut } from '@/shared/lib/firebase';
 import { createAuthSessionCoordinator, defaultResolveFirestoreRole } from '@/shared/lib/authSync';
@@ -121,6 +122,7 @@ export default function App() {
 
   const handleCheckoutSuccess = (_booking: Booking, _ticketIds: string[]) => {
     setCheckoutSeats(null);
+    void queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
     setCurrentScreen('tickets');
   };
 

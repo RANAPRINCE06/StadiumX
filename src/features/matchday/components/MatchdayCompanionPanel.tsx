@@ -238,9 +238,19 @@ export function MatchdayCompanionPanel({
               )}
               <StatusBadge
                 tone={
+                  ticket.source === 'backend_wallet' ? 'success' : 'warning'
+                }
+                className="font-mono text-[10px]"
+              >
+                {ticket.source === 'backend_wallet'
+                  ? 'Persisted Wallet Pass'
+                  : 'Demo Sample Pass'}
+              </StatusBadge>
+              <StatusBadge
+                tone={
                   ticket.status === 'valid'
                     ? 'success'
-                    : ticket.status === 'used'
+                    : ticket.status === 'used' || ticket.status === 'expired'
                       ? 'warning'
                       : 'error'
                 }
