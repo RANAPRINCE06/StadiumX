@@ -397,7 +397,7 @@ export default function ModelGovernance({
 
           <Button
             variant="secondary"
-            leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+            leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
             onClick={() => setCurrentScreen('venues')}
           >
             Return to Venue Explorer
@@ -418,7 +418,7 @@ export default function ModelGovernance({
           description="Register, technically validate, verify provenance, publish, withdraw, and audit stadium 3D Digital Twin asset manifests. Technical validation never auto-promotes provenance."
           badge={
             <div className="flex flex-wrap items-center gap-2">
-              <StadiumXLogo variant="icon" size="sm" decorative />
+              <StadiumXLogo variant="icon" size="xs" decorative />
               <StatusBadge tone="info" icon={<Box className="w-3.5 h-3.5" aria-hidden="true" />}>
                 3D Model Governance
               </StatusBadge>
@@ -431,7 +431,7 @@ export default function ModelGovernance({
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Button
                 variant="secondary"
-                leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                 onClick={() => {
                   void historyQuery.refetch();
                   void publishedQuery.refetch();

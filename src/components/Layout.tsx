@@ -5,7 +5,6 @@ import {
   Box,
   Building2,
   Calendar,
-  ChevronRight,
   Compass,
   CreditCard,
   Database,
@@ -15,8 +14,6 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   QrCode,
   ShieldAlert,
   Ticket as TicketIcon,
@@ -78,7 +75,7 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
   {
     id: 'map',
     label: 'Stadium Directory',
-    shortLabel: 'Stadiums',
+    shortLabel: 'Directory',
     icon: Globe2,
     activeScreens: ['map'],
     group: 'discover',
@@ -214,6 +211,7 @@ const TOP_BAR_NAV_ITEMS: ReadonlyArray<{
   { id: 'home', label: 'Home', activeScreens: ['home'] },
   { id: 'venues', label: '3D Twin', activeScreens: ['venues'] },
   { id: 'nav', label: 'Navigation', activeScreens: ['nav'] },
+  { id: 'map', label: 'Directory', activeScreens: ['map'] },
   { id: 'events', label: 'Matches', activeScreens: ['events', 'booking'] },
   { id: 'tickets', label: 'Tickets', activeScreens: ['tickets'] },
 ];
@@ -238,7 +236,7 @@ const SCREEN_CONTEXT_META: Readonly<
   nav: { group: 'Venue & Twin', title: 'Indoor Stadium Wayfinding' },
   map: { group: 'Venue & Twin', title: 'Stadium Directory' },
   events: { group: 'Matchday Companion', title: 'Cricket Matches & Seat Map' },
-  booking: { group: 'Matchday Companion', title: 'Seat Selection & Preview' },
+  booking: { group: 'Matchday Companion', title: 'Seat Selection & Checkout' },
   tickets: { group: 'Matchday Companion', title: 'My Tickets & Gate Pass' },
   canteen: { group: 'Matchday Companion', title: 'Digital Canteen' },
   live: { group: 'Matchday Companion', title: 'Matchday Alerts' },
@@ -250,13 +248,6 @@ const SCREEN_CONTEXT_META: Readonly<
   'model-governance': { group: 'Operations', title: '3D Model Governance' },
   onboarding: { group: 'Operations', title: 'Stadium Data Onboarding' },
   'spatial-review': { group: 'Operations', title: 'Spatial Quality Review' },
-};
-
-const ROLE_DISPLAY_LABEL: Readonly<Record<BackendUserRole, string>> = {
-  FAN: 'FAN',
-  STAFF: 'STAFF',
-  INCIDENT_RESPONDER: 'INCIDENT_RESPONDER',
-  COMMAND_ADMIN: 'COMMAND_ADMIN',
 };
 
 interface LayoutProps {
@@ -277,434 +268,352 @@ export default function Layout({ children, onLogout }: LayoutProps) {
     triggerSimulatedAlert,
   } = useAppStore();
 
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-
-  useEffect(() => {
-    if (!isMobileMenuOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsMobileMenuOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMobileMenuOpen]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const visibleNavItems = useMemo(
     () => getVisibleSidebarItems(activeRole, backendRole, backendSyncStatus),
     [activeRole, backendRole, backendSyncStatus],
   );
 
-  const groupOrder: readonly NavGroupId[] = ['discover', 'matchday', 'operations'];
+  const operationsItems = useMemo(
+    () => visibleNavItems.filter((item) => item.group === 'operations'),
+    [visibleNavItems],
+  );
 
-  const handleNavigate = (screen: string) => {
-    setCurrentScreen(screen);
-    setIsMobileMenuOpen(false);
+  const isStaffCapable = operationsItems.length > 0;
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [currentScreen]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen]);
+
+  const navigateToScreen = (screenId: string) => {
+    setCurrentScreen(screenId);
+    setDrawerOpen(false);
   };
-
-  const isBackendAuthenticated = backendSyncStatus === 'authenticated' && backendRole != null;
-  const isStaffOrCommand = isBackendAuthenticated
-    ? backendRole === 'STAFF' || backendRole === 'COMMAND_ADMIN'
-    : activeRole === 'staff' || activeRole === 'admin';
-  const canViewResponderControls =
-    isStaffOrCommand || (isBackendAuthenticated && backendRole === 'INCIDENT_RESPONDER');
-
-  const sessionBadgeLabel =
-    isBackendAuthenticated && backendRole
-      ? `BACKEND: ${ROLE_DISPLAY_LABEL[backendRole]}`
-      : `ROLE: ${activeRole.toUpperCase()}`;
 
   const screenMeta = SCREEN_CONTEXT_META[currentScreen] ?? {
     group: 'StadiumX',
-    title: 'Smart Stadium Ecosystem',
+    title: currentScreen,
   };
 
-  return (
-    <div className="flex h-screen w-full bg-midnight sx-floodlight-bg overflow-hidden relative text-text-primary">
-      {/* Subtle architectural stadium grid texture */}
-      <div
-        className="pointer-events-none fixed inset-0 sx-grid-backdrop opacity-40 z-0"
-        aria-hidden="true"
-      />
+  const quickUtilityItems = [
+    {
+      id: 'canteen',
+      label: 'Digital Canteen',
+      description: 'Order concourse refreshments',
+      icon: <CreditCard className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />,
+      onSelect: () => navigateToScreen('canteen'),
+    },
+    {
+      id: 'live',
+      label: 'Matchday Alerts',
+      description: 'Venue advisories & live feed',
+      icon: <Bell className="w-4 h-4 text-[#34D399]" aria-hidden="true" />,
+      onSelect: () => navigateToScreen('live'),
+    },
+    {
+      id: 'support',
+      label: 'Help & Support',
+      description: 'Supporter helpdesk',
+      icon: <LifeBuoy className="w-4 h-4 text-text-secondary" aria-hidden="true" />,
+      onSelect: () => navigateToScreen('support'),
+    },
+    {
+      id: 'profile',
+      label: 'Profile & Session',
+      description: 'Identity & role status',
+      icon: <UserCircle2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />,
+      onSelect: () => navigateToScreen('profile'),
+    },
+    ...(isStaffCapable
+      ? [
+          {
+            id: 'drill',
+            label: 'Trigger Local Drill Preview',
+            description: 'Non-live local alert drill overlay',
+            icon: <AlertOctagon className="w-4 h-4 text-[#F43F5E]" aria-hidden="true" />,
+            onSelect: () => triggerSimulatedAlert(),
+          },
+        ]
+      : []),
+    ...(onLogout
+      ? [
+          {
+            id: 'logout',
+            label: 'Sign Out',
+            icon: <LogOut className="w-4 h-4 text-[#FDA4AF]" aria-hidden="true" />,
+            danger: true,
+            onSelect: onLogout,
+          },
+        ]
+      : []),
+  ];
 
-      {/* Global Security Alert System Overlay */}
+  const groupedNav = useMemo(() => {
+    const groups: NavGroupId[] = ['discover', 'matchday', 'operations'];
+    return groups
+      .map((groupId) => ({
+        id: groupId,
+        label: NAV_GROUP_LABELS[groupId],
+        items: visibleNavItems.filter((item) => item.group === groupId),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [visibleNavItems]);
+
+  const userInitial = (user?.displayName?.[0] || 'S').toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-[#050608] text-text-primary flex flex-col relative overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#10B981] focus:text-[#03140D] focus:font-semibold"
+      >
+        Skip to content
+      </a>
+
       <GlobalAlert />
 
-      {/* Toast Notification Overlay */}
-      <ToastStack toasts={toasts} onDismiss={removeToast} />
-
-      {/* Top Application Header */}
-      <header
-        className={cn(
-          'fixed top-0 left-0 w-full z-40 flex justify-between items-center gap-3 px-4 sm:px-6 lg:px-8 h-16 bg-[#080D18]/88 backdrop-blur-xl border-b border-[rgba(130,144,168,0.16)] transition-[padding] duration-200',
-          isSidebarCollapsed ? 'md:pl-24' : 'md:pl-[17.5rem]',
-        )}
-      >
-        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+      {/* Top Architectural Studio Command Bar (Subtle Small Brand Mark Only) */}
+      <header className="sticky top-0 z-40 h-16 bg-[#050608]/88 backdrop-blur-2xl border-b border-white/[0.08] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => setIsMobileMenuOpen((open) => !open)}
-            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={isMobileMenuOpen}
-            className="md:hidden p-2 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary text-text-primary hover:text-[#00D9FF] hover:border-[#00D9FF]/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={drawerOpen}
+            className="w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.1] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
           >
-            {isMobileMenuOpen ? (
-              <X className="w-5 h-5" aria-hidden="true" />
-            ) : (
-              <Menu className="w-5 h-5" aria-hidden="true" />
-            )}
+            <Menu className="w-4 h-4" aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            onClick={() => handleNavigate('home')}
+            onClick={() => navigateToScreen('home')}
+            className="inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] rounded-lg px-1 cursor-pointer"
             aria-label="StadiumX Home"
-            className="md:hidden flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] rounded-lg px-1"
           >
             <StadiumXLogo variant="compact" size="xs" decorative />
-            <span className="sr-only">STADIUMX</span>
           </button>
 
-          {/* Contextual Breadcrumb */}
-          <div className="hidden sm:flex md:flex items-center gap-1.5 text-xs min-w-0 truncate">
-            {currentScreen !== 'home' ? (
-              <button
-                type="button"
-                onClick={() => handleNavigate('home')}
-                className="text-text-secondary hover:text-[#00D9FF] transition-colors font-medium truncate focus:outline-none focus-visible:underline"
-              >
-                {screenMeta.group}
-              </button>
-            ) : (
-              <span className="text-text-secondary font-medium truncate">
-                {screenMeta.group}
-              </span>
-            )}
-            <ChevronRight
-              className="w-3.5 h-3.5 text-text-secondary/60 shrink-0"
-              aria-hidden="true"
-            />
-            <span className="font-headline font-semibold text-text-primary truncate">
-              {screenMeta.title}
+          <span className="hidden xl:inline-flex items-center gap-2 pl-3 ml-1 border-l border-white/[0.1] text-xs text-text-secondary truncate">
+            <span className="font-mono uppercase tracking-wider text-[10px] text-[#34D399]">
+              {screenMeta.group}
             </span>
-          </div>
-
-          {/* Desktop Quick Jump Links */}
-          <nav
-            aria-label="Primary quick navigation"
-            className="hidden xl:flex items-center gap-4 pl-4 ml-2 border-l border-[rgba(130,144,168,0.18)] font-headline tracking-tight font-semibold text-xs"
-          >
-            {TOP_BAR_NAV_ITEMS.map((item) => {
-              const isActive = item.activeScreens.includes(currentScreen);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNavigate(item.id)}
-                  className={cn(
-                    'transition-colors relative pb-1.5 pt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] rounded-sm cursor-pointer',
-                    isActive
-                      ? 'text-[#00D9FF] border-b-2 border-cyan-400'
-                      : 'text-text-secondary hover:text-text-primary',
-                  )}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+            <span aria-hidden="true" className="text-white/20">/</span>
+            <span className="font-medium text-text-primary truncate">{screenMeta.title}</span>
+          </span>
         </div>
 
-        {/* Right Header Utilities */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleNavigate('live')}
-            aria-label="Open matchday alerts"
-            className="p-2 rounded-xl border border-transparent hover:border-[rgba(130,144,168,0.24)] hover:bg-surface-secondary text-text-secondary hover:text-[#00D9FF] transition-colors relative focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
-          >
-            <span
-              className="w-2 h-2 rounded-full bg-[#00D9FF] absolute top-2 right-2"
-              aria-hidden="true"
-            />
-            <Bell className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-          </button>
-
-          {canViewResponderControls && (
-            <button
-              type="button"
-              onClick={() => triggerSimulatedAlert()}
-              title="Trigger Simulated Security Alert Demo"
-              aria-label="Trigger Simulated Security Alert Demo"
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 text-[#FFD796] hover:bg-[#FFB547]/20 transition-colors font-mono text-[11px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFB547]"
-            >
-              <AlertOctagon className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Alert Drill</span>
-            </button>
-          )}
-
-          <DropdownMenu
-            triggerLabel="Account menu"
-            triggerContent={
-              <span className="flex items-center gap-2.5 text-left">
-                <span className="hidden sm:flex flex-col items-end leading-tight">
-                  <span className="text-xs font-semibold text-text-primary max-w-28 truncate">
-                    {user?.displayName || 'Supporter'}
-                  </span>
-                  <span className="text-[10px] font-mono text-[#00D9FF] tracking-wide">
-                    {sessionBadgeLabel}
-                  </span>
-                </span>
-                <span className="w-7 h-7 rounded-lg bg-surface-secondary border border-[rgba(130,144,168,0.26)] flex items-center justify-center text-[#00D9FF]">
-                  <UserCircle2 className="w-4 h-4" aria-hidden="true" />
-                </span>
-              </span>
-            }
-            items={[
-              {
-                id: 'profile',
-                label: 'Profile & Session',
-                description: 'Identity & connected access level',
-                icon: <UserCircle2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />,
-                onSelect: () => handleNavigate('profile'),
-              },
-              {
-                id: 'tickets',
-                label: 'My Tickets & Passes',
-                description: 'QR entry codes and stand routes',
-                icon: <TicketIcon className="w-4 h-4 text-[#16C784]" aria-hidden="true" />,
-                onSelect: () => handleNavigate('tickets'),
-              },
-              {
-                id: 'support',
-                label: 'Help & Support',
-                description: 'Matchday assistance and feedback',
-                icon: <LifeBuoy className="w-4 h-4 text-[#A78BFA]" aria-hidden="true" />,
-                onSelect: () => handleNavigate('support'),
-              },
-              ...(onLogout
-                ? [
-                    {
-                      id: 'logout',
-                      label: 'Log Out',
-                      description: 'Close current StadiumX session',
-                      icon: <LogOut className="w-4 h-4" aria-hidden="true" />,
-                      danger: true,
-                      onSelect: onLogout,
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </div>
-      </header>
-
-      {/* Mobile Navigation Drawer */}
-      {isMobileMenuOpen && (
-        <div
-          className="md:hidden fixed inset-x-0 top-16 bottom-0 z-50 bg-[#080D18]/96 backdrop-blur-2xl border-t border-[rgba(130,144,168,0.18)] overflow-y-auto shadow-2xl"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile menu"
-        >
-          <div className="px-5 py-4 border-b border-[rgba(130,144,168,0.16)] flex items-center justify-between gap-3 bg-surface-primary/60">
-            <StadiumXLogo
-              variant="compact"
-              size="sm"
-              subtitle="Beyond the Stadium. Into the Experience."
-            />
-          </div>
-
-          <nav aria-label="Mobile navigation" className="flex flex-col py-3">
-            {groupOrder.map((groupId) => {
-              const items = visibleNavItems.filter((item) => item.group === groupId);
-              if (items.length === 0) return null;
-              return (
-                <div key={groupId} className="py-1.5">
-                  <div className="px-5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-text-secondary">
-                    {NAV_GROUP_LABELS[groupId]}
-                  </div>
-                  {items.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = item.activeScreens.includes(currentScreen);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleNavigate(item.id)}
-                        className={cn(
-                          'w-full px-5 py-3 flex items-center gap-3 text-left text-sm font-medium transition-colors',
-                          isActive
-                            ? 'bg-[#00D9FF]/12 text-[#00D9FF] border-l-4 border-cyan-400'
-                            : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.04]',
-                        )}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-
-            {onLogout && (
-              <div className="px-5 py-4 mt-2 border-t border-[rgba(130,144,168,0.16)]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    onLogout();
-                  }}
-                  className="w-full py-2.5 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary text-text-primary hover:bg-surface-secondary flex items-center justify-center gap-2 text-sm font-medium"
-                >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
-                  <span>Log Out</span>
-                </button>
-              </div>
-            )}
-          </nav>
-        </div>
-      )}
-
-      {/* Desktop Sidebar Navigation Shell */}
-      <aside
-        className={cn(
-          'hidden md:flex fixed left-0 top-0 h-screen flex-col bg-[#080D18]/95 backdrop-blur-2xl border-r border-[rgba(130,144,168,0.16)] z-40 transition-[width] duration-200',
-          isSidebarCollapsed ? 'w-20' : 'w-64',
-        )}
-      >
-        <div
-          className={cn(
-            'px-4 py-4 border-b border-[rgba(130,144,168,0.14)] flex items-center',
-            isSidebarCollapsed ? 'justify-center flex-col gap-2' : 'justify-between gap-2',
-          )}
-        >
-          <button
-            type="button"
-            onClick={() => handleNavigate('home')}
-            aria-label="StadiumX Beyond the Stadium Home"
-            className="text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] rounded-xl p-1 flex flex-col items-start min-w-0"
-          >
-            {isSidebarCollapsed ? (
-              <StadiumXLogo variant="icon" size="sm" decorative />
-            ) : (
-              <>
-                <StadiumXLogo
-                  variant="full"
-                  size="sm"
-                  showWordmark={false}
-                  imageClassName="w-full max-w-[164px] h-auto transition-transform duration-200 group-hover:scale-[1.02]"
-                />
-                <span className="text-[10px] text-text-secondary font-mono tracking-wider mt-1.5 truncate max-w-full">
-                  3D STADIUM DIGITAL TWIN
-                </span>
-              </>
-            )}
-            <span className="sr-only">STADIUMX</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsSidebarCollapsed((prev) => !prev)}
-            aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/[0.06] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
-          >
-            {isSidebarCollapsed ? (
-              <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
+        {/* Center Segmented Experience Rail */}
         <nav
-          aria-label="Sidebar navigation"
-          className="flex-1 overflow-y-auto no-scrollbar flex flex-col py-3"
+          aria-label="Primary navigation"
+          className="hidden lg:flex items-center gap-1 rounded-full bg-[#0C0F16] border border-white/[0.08] p-1"
         >
-          {groupOrder.map((groupId) => {
-            const items = visibleNavItems.filter((item) => item.group === groupId);
-            if (items.length === 0) return null;
+          {TOP_BAR_NAV_ITEMS.map((item) => {
+            const isActive = item.activeScreens.includes(currentScreen);
             return (
-              <div key={groupId} className="mb-3">
-                {!isSidebarCollapsed && (
-                  <div className="px-5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-text-secondary/80">
-                    {NAV_GROUP_LABELS[groupId]}
-                  </div>
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => navigateToScreen(item.id)}
+                className={cn(
+                  'px-3.5 py-1.5 rounded-full text-xs font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
+                  isActive
+                    ? 'bg-[#10B981]/18 text-[#6EE7B7] border border-[#10B981]/40 shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05] border border-transparent',
                 )}
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = item.activeScreens.includes(currentScreen);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleNavigate(item.id)}
-                      title={isSidebarCollapsed ? item.label : undefined}
-                      className={cn(
-                        'w-full py-2.5 flex items-center gap-3 transition-colors duration-150 text-left text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#00D9FF] cursor-pointer',
-                        isSidebarCollapsed ? 'justify-center px-2' : 'px-5',
-                        isActive
-                          ? 'bg-[#00D9FF]/10 text-[#00D9FF] border-r-4 border-cyan-400'
-                          : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.04]',
-                      )}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      {!isSidebarCollapsed && (
-                        <span className="truncate">{item.label}</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              >
+                {item.label}
+              </button>
             );
           })}
         </nav>
 
-        <div className="p-3.5 border-t border-[rgba(130,144,168,0.14)]">
-          <button
-            type="button"
-            onClick={onLogout}
-            title={isSidebarCollapsed ? 'Log Out' : undefined}
-            className={cn(
-              'w-full py-2.5 rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary hover:bg-surface-secondary text-text-secondary hover:text-text-primary flex items-center justify-center gap-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]',
-              isSidebarCollapsed && 'px-2',
-            )}
-          >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {!isSidebarCollapsed && <span>Log Out</span>}
-          </button>
-        </div>
-      </aside>
+        {/* Right Controls: Operations Menu (Role-Gated) + Profile Menu */}
+        <div className="flex items-center gap-2 shrink-0">
+          {operationsItems.length > 0 && (
+            <DropdownMenu
+              triggerLabel="Operations"
+              align="right"
+              className="hidden sm:inline-block"
+              triggerContent={
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FCD34D]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" aria-hidden="true" />
+                  <span>Operations</span>
+                </span>
+              }
+              items={operationsItems.map((op) => {
+                const Icon = op.icon;
+                return {
+                  id: op.id,
+                  label: op.label,
+                  icon: <Icon className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />,
+                  onSelect: () => navigateToScreen(op.id),
+                };
+              })}
+            />
+          )}
 
-      {/* Main Content Workspace */}
-      <main
+          <DropdownMenu
+            triggerLabel="Account and utility menu"
+            align="right"
+            triggerContent={
+              <span className="inline-flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#6EE7B7] flex items-center justify-center font-headline text-[11px] font-bold">
+                  {userInitial}
+                </span>
+                <span className="hidden sm:inline text-xs font-medium text-text-primary max-w-28 truncate">
+                  {user?.displayName || 'Supporter'}
+                </span>
+              </span>
+            }
+            items={quickUtilityItems}
+          />
+        </div>
+      </header>
+
+      {/* Slide-Over Full Directory Drawer (Keyboard + Role-Aware Access to Every Screen) */}
+      <div
         className={cn(
-          'flex-1 ml-0 h-full relative z-10 overflow-y-auto overflow-x-hidden pt-16 pb-20 md:pb-0 flex flex-col justify-between transition-[margin] duration-200',
-          isSidebarCollapsed ? 'md:ml-20' : 'md:ml-64',
+          'fixed inset-0 z-50 transition-opacity duration-200',
+          drawerOpen
+            ? 'opacity-100 pointer-events-auto'
+            : 'opacity-0 pointer-events-none',
         )}
       >
-        <div className="flex-1 w-full">{children}</div>
+        <div
+          className="absolute inset-0 bg-[#030406]/80 backdrop-blur-md"
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
 
-        <footer className="border-t border-[rgba(130,144,168,0.14)] bg-[#060A13]/85 px-4 sm:px-8 py-4 mt-10">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-            <StadiumXLogo
-              variant="compact"
-              size="xs"
-              subtitle="Beyond the Stadium. Into the Experience."
-            />
-            <span className="text-xs text-text-secondary">
-              Cricket-First Interactive 3D Digital Twin &amp; Smart Stadium Ecosystem
-            </span>
+        <aside
+          aria-label="Sidebar navigation"
+          className={cn(
+            'relative z-10 w-80 max-w-[86vw] h-full bg-[#090B10] border-r border-white/[0.1] flex flex-col transition-transform duration-200 shadow-2xl',
+            drawerOpen ? 'translate-x-0' : '-translate-x-full',
+          )}
+        >
+          <div className="h-16 px-5 border-b border-white/[0.08] flex items-center justify-between gap-3">
+            <StadiumXLogo variant="compact" size="xs" subtitle="Smart Stadium Ecosystem" />
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close navigation menu"
+              className="p-2 rounded-full text-text-secondary hover:text-text-primary hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
-        </footer>
+
+          <div className="flex-1 overflow-y-auto px-4 py-5 space-y-6">
+            {groupedNav.map((group) => (
+              <div key={group.id} className="space-y-1.5">
+                <p className="px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-text-secondary/80">
+                  {group.label}
+                </p>
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = item.activeScreens.includes(currentScreen);
+                    const isOps = item.group === 'operations';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => navigateToScreen(item.id)}
+                        className={cn(
+                          'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
+                          isActive
+                            ? isOps
+                              ? 'bg-[#F59E0B]/15 text-[#FDE68A] border border-[#F59E0B]/40 font-semibold'
+                              : 'bg-[#10B981]/16 text-[#6EE7B7] border border-[#10B981]/40 font-semibold'
+                            : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05] border border-transparent',
+                        )}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-4 border-t border-white/[0.08] bg-[#06070A] space-y-2.5">
+            <button
+              type="button"
+              onClick={() => navigateToScreen('profile')}
+              className="w-full flex items-center gap-3 p-2.5 rounded-2xl bg-[#11151E] border border-white/[0.08] hover:border-[#10B981]/40 transition-colors text-left cursor-pointer"
+            >
+              <span className="w-9 h-9 rounded-full bg-[#10B981]/18 border border-[#10B981]/40 text-[#6EE7B7] flex items-center justify-center font-headline font-bold text-xs shrink-0">
+                {userInitial}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-semibold text-text-primary truncate">
+                  {user?.displayName || 'Supporter'}
+                </span>
+                <span className="block font-mono text-[10px] uppercase tracking-wider text-text-secondary truncate">
+                  {backendRole ? `BACKEND: ${backendRole}` : `LOCAL: ${activeRole.toUpperCase()}`}
+                </span>
+              </span>
+            </button>
+
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-full text-xs font-medium text-[#FDA4AF] bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 border border-[#F43F5E]/25 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Main Fluid Architectural Content Canvas */}
+      <main
+        id="main-content"
+        className="flex-1 w-full pb-24 lg:pb-12 sx-floodlight-bg"
+      >
+        <div className="w-full max-w-[1440px] mx-auto sx-animate-enter">
+          {children}
+        </div>
       </main>
 
-      {/* Mobile Touch Bottom Quick-Nav Bar */}
+      {/* Whisper-Thin Editorial Footer */}
+      <footer className="hidden lg:block border-t border-white/[0.06] bg-[#050608] px-8 py-4">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4 text-[11px] text-text-secondary">
+          <div className="flex items-center gap-2">
+            <StadiumXLogo variant="icon" size="xs" decorative />
+            <span>StadiumX Digital Twin &amp; Smart Venue Ecosystem</span>
+          </div>
+          <span className="font-mono text-text-secondary/75">
+            Reference 3D Geometry Clearly Separated From Official Seat Inventory
+          </span>
+        </div>
+      </footer>
+
+      {/* Floating Capsule Mobile Bottom Bar */}
       <nav
-        aria-label="Mobile quick actions"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#080D18]/94 backdrop-blur-xl border-t border-[rgba(130,144,168,0.18)] grid grid-cols-4 px-2"
+        aria-label="Mobile quick navigation"
+        className="lg:hidden fixed bottom-3 inset-x-3 z-40 h-15 rounded-full bg-[#0C0F16]/95 backdrop-blur-2xl border border-white/[0.12] px-2 flex items-center justify-around shadow-2xl"
       >
         {MOBILE_BOTTOM_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -713,18 +622,29 @@ export default function Layout({ children, onLogout }: LayoutProps) {
             <button
               key={item.id}
               type="button"
-              onClick={() => handleNavigate(item.id)}
+              onClick={() => navigateToScreen(item.id)}
               className={cn(
-                'flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]',
-                isActive ? 'text-[#00D9FF]' : 'text-text-secondary hover:text-text-primary',
+                'flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-full transition-all cursor-pointer',
+                isActive ? 'text-[#34D399]' : 'text-text-secondary hover:text-text-primary',
               )}
             >
               <Icon className="w-4 h-4" aria-hidden="true" />
-              <span>{item.label}</span>
+              <span className="text-[10px] font-medium">{item.label}</span>
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open all screens menu"
+          className="flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-full text-text-secondary hover:text-text-primary cursor-pointer"
+        >
+          <Menu className="w-4 h-4" aria-hidden="true" />
+          <span className="text-[10px] font-medium">More</span>
+        </button>
       </nav>
+
+      <ToastStack toasts={toasts} onDismiss={removeToast} />
     </div>
   );
 }

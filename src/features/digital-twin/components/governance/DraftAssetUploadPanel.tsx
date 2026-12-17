@@ -104,7 +104,7 @@ export function DraftAssetUploadPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <HardDrive className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <HardDrive className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
           <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
             Stored 3D Binary Asset Pipeline
           </h3>
@@ -113,9 +113,9 @@ export function DraftAssetUploadPanel({
       </div>
 
       {manifest.activeAsset ? (
-        <div className="rounded-lg border border-cyan-400/20 bg-cyan-500/5 p-3 space-y-2">
+        <div className="rounded-lg border border-[#10B981]/20 bg-[#10B981]/5 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold text-cyan-200">
+            <span className="font-mono text-[11px] font-semibold text-[#A7F3D0]">
               Attached File: {manifest.activeAsset.originalFilename} (
               {manifest.activeAsset.detectedFormat})
             </span>
@@ -144,7 +144,7 @@ export function DraftAssetUploadPanel({
                 type="button"
                 disabled={isValidatePending || isUploadPending}
                 onClick={() => onValidateStoredAsset(manifest)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-40 px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 hover:bg-[#10B981]/25 disabled:opacity-40 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-[#A7F3D0]"
               >
                 <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
                 Validate Stored Asset Integrity
@@ -171,7 +171,7 @@ export function DraftAssetUploadPanel({
               accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
               disabled={isUploadPending}
               onChange={handleFileChange}
-              className="block w-full text-xs font-mono text-text-secondary file:mr-3 file:rounded-lg file:border file:border-[rgba(130,144,168,0.24)] file:bg-surface-secondary file:px-3 file:py-1.5 file:font-mono file:text-[11px] file:uppercase file:tracking-wider file:text-[#8CEEFF] hover:file:bg-surface-elevated"
+              className="block w-full text-xs font-mono text-text-secondary file:mr-3 file:rounded-full file:border file:border-white/[0.15] file:bg-surface-secondary file:px-3.5 file:py-1.5 file:font-mono file:text-[11px] file:uppercase file:tracking-wider file:text-[#6EE7B7] hover:file:bg-surface-elevated"
             />
             <button
               type="button"
@@ -179,7 +179,7 @@ export function DraftAssetUploadPanel({
               onClick={() => {
                 void handleUploadSubmit();
               }}
-              className="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-40 disabled:cursor-not-allowed px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-cyan-200"
+              className="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 hover:bg-[#10B981]/25 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2 font-mono text-xs uppercase tracking-wider text-[#A7F3D0]"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
               {isUploadPending ? 'Uploading...' : 'Upload GLB/GLTF Asset'}
@@ -200,7 +200,7 @@ export function DraftAssetUploadPanel({
                   setReplaceExisting(e.target.checked);
                   setClientError(null);
                 }}
-                className="rounded border-amber-400/50 bg-black/60 text-cyan-400 focus-visible:ring-cyan-400"
+                className="rounded border-amber-400/50 bg-black/60 text-[#34D399] focus-visible:ring-[#10B981]"
               />
               <span>
                 Replace stored draft asset (creates a new asset record without overwriting prior disk files)
@@ -210,7 +210,7 @@ export function DraftAssetUploadPanel({
 
           {isUploadPending && uploadProgress !== null && (
             <div className="space-y-1">
-              <div className="flex items-center justify-between font-mono text-[10px] text-cyan-300">
+              <div className="flex items-center justify-between font-mono text-[10px] text-[#6EE7B7]">
                 <span>Uploading binary to secure staging storage...</span>
                 <span>{uploadProgress}%</span>
               </div>
@@ -223,7 +223,7 @@ export function DraftAssetUploadPanel({
                 className="h-2 w-full rounded-full bg-white/10 overflow-hidden"
               >
                 <div
-                  className="h-full bg-cyan-400 transition-all duration-150"
+                  className="h-full bg-[#10B981] transition-all duration-150"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>

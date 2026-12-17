@@ -22,7 +22,7 @@ export function StadiumSelector({
     <section className="sx-surface rounded-2xl p-5 border border-[rgba(130,144,168,0.2)] space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+          <div className="w-8 h-8 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 flex items-center justify-center text-[#34D399]">
             <Building2 className="w-4 h-4" />
           </div>
           <div>
@@ -35,7 +35,7 @@ export function StadiumSelector({
           </div>
         </div>
         {stadiums.length > 0 && (
-          <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2.5 py-1 rounded-full">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-[#34D399] bg-[#10B981]/10 border border-[#10B981]/20 px-2.5 py-1 rounded-full">
             {stadiums.length} {stadiums.length === 1 ? 'Venue' : 'Venues'}
           </span>
         )}
@@ -67,7 +67,7 @@ export function StadiumSelector({
               aria-label="Select stadium venue"
               value={selectedStadiumId ?? ''}
               onChange={(e) => onSelectStadium(e.target.value)}
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400 transition-colors"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#10B981] transition-colors"
             >
               <option value="" disabled>
                 Choose a stadium...
@@ -91,7 +91,7 @@ export function StadiumSelector({
                   className={cn(
                     'w-full text-left rounded-xl border p-3.5 transition-all flex items-start justify-between gap-3',
                     isSelected
-                      ? 'bg-cyan-500/15 border-cyan-400/60 shadow-[0_0_20px_rgba(0,210,255,0.12)]'
+                      ? 'bg-[#10B981]/15 border-[#10B981]/60 shadow-[0_0_20px_rgba(16,185,129,0.14)]'
                       : 'bg-black/40 border-white/10 hover:border-white/25 hover:bg-white/5',
                   )}
                 >
@@ -100,18 +100,18 @@ export function StadiumSelector({
                       <span className="font-semibold text-sm text-white truncate">
                         {stadium.name}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono uppercase text-cyan-300">
+                      <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono uppercase text-[#6EE7B7]">
                         {stadium.code}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400 font-mono">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-cyan-400/70" />
+                        <MapPin className="w-3 h-3 text-[#34D399]/70" />
                         {stadium.city}
                         {stadium.country ? `, ${stadium.country}` : ''}
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <Users className="w-3 h-3 text-cyan-400/70" />
+                        <Users className="w-3 h-3 text-[#34D399]/70" />
                         {stadium.totalCapacity.toLocaleString()} cap
                       </span>
                     </div>

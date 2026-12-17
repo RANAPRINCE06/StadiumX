@@ -7,27 +7,27 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   primary:
-    'bg-[#00D9FF] text-[#080D18] font-semibold hover:bg-[#33E1FF] active:bg-[#00C4E6] shadow-sm border border-[#00D9FF]/60',
+    'bg-[#10B981] text-[#03140D] font-semibold hover:bg-[#34D399] active:bg-[#059669] shadow-[0_8px_24px_-8px_rgba(16,185,129,0.5)] border border-[#34D399]/50',
   secondary:
-    'bg-surface-secondary text-text-primary border border-[rgba(130,144,168,0.28)] hover:border-[#00D9FF]/45 hover:bg-surface-elevated',
+    'bg-[#141923] text-[#F4F7FB] border border-white/[0.12] hover:border-[#10B981]/50 hover:bg-[#1B2230]',
   ghost:
-    'bg-transparent text-text-secondary border border-transparent hover:text-text-primary hover:bg-white/[0.05] hover:border-[rgba(130,144,168,0.18)]',
+    'bg-transparent text-text-secondary border border-transparent hover:text-text-primary hover:bg-white/[0.06] hover:border-white/[0.1]',
   danger:
-    'bg-[#FF5D73]/15 text-[#FFB4BE] border border-[#FF5D73]/40 hover:bg-[#FF5D73]/25 hover:text-white',
+    'bg-[#F43F5E]/15 text-[#FDA4AF] border border-[#F43F5E]/40 hover:bg-[#F43F5E]/25 hover:text-white',
   violet:
-    'bg-[#A78BFA]/15 text-[#DDD2FE] border border-[#A78BFA]/40 hover:bg-[#A78BFA]/25 hover:text-white',
+    'bg-[#F59E0B]/15 text-[#FDE68A] border border-[#F59E0B]/40 hover:bg-[#F59E0B]/25 hover:text-white',
 };
 
 const SIZE_CLASSES: Readonly<Record<ButtonSize, string>> = {
-  sm: 'min-h-8 px-3 py-1.5 text-xs rounded-lg gap-1.5',
-  md: 'min-h-10 px-4 py-2 text-sm rounded-xl gap-2',
-  lg: 'min-h-11 px-5 py-2.5 text-sm sm:text-base rounded-xl gap-2.5',
+  sm: 'min-h-8 px-3.5 py-1.5 text-xs rounded-full gap-1.5',
+  md: 'min-h-10 px-4.5 py-2 text-sm rounded-full gap-2',
+  lg: 'min-h-11 px-6 py-2.5 text-sm sm:text-base rounded-full gap-2.5',
 };
 
 const ICON_SIZE_CLASSES: Readonly<Record<ButtonSize, string>> = {
-  sm: 'h-8 w-8 rounded-lg',
-  md: 'h-10 w-10 rounded-xl',
-  lg: 'h-11 w-11 rounded-xl',
+  sm: 'h-8 w-8 rounded-full',
+  md: 'h-10 w-10 rounded-full',
+  lg: 'h-11 w-11 rounded-full',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -40,7 +40,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
- * Primary action button aligned with StadiumX surface contrast and focus visibility rules.
+ * StadiumX broadcast-grade capsule button aligned with dark-obsidian contrast rules.
  */
 export function Button({
   variant = 'primary',
@@ -63,7 +63,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center font-headline tracking-tight transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] focus-visible:ring-offset-2 focus-visible:ring-offset-midnight disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer',
+        'inline-flex items-center justify-center font-headline tracking-tight transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-midnight disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         fullWidth && 'w-full',
@@ -91,9 +91,6 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
   loading?: boolean;
 }
 
-/**
- * Square touch-friendly icon button requiring an accessible label.
- */
 export function IconButton({
   variant = 'ghost',
   size = 'md',
@@ -104,15 +101,13 @@ export function IconButton({
   children,
   ...props
 }: IconButtonProps) {
-  const isDisabled = Boolean(disabled || loading);
-
   return (
     <button
       type={type}
-      disabled={isDisabled}
+      disabled={Boolean(disabled || loading)}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] focus-visible:ring-offset-2 focus-visible:ring-offset-midnight disabled:opacity-50 disabled:pointer-events-none select-none cursor-pointer shrink-0',
+        'inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-midnight disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
         VARIANT_CLASSES[variant],
         ICON_SIZE_CLASSES[size],
         className,

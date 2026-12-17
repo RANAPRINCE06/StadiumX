@@ -136,12 +136,12 @@ export default function GlobalMap() {
   return (
     <div
       data-testid="global-venue-discovery"
-      className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6"
+      className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6"
     >
       <PageHeader
-        eyebrow="Stadium Discovery • Spatial Directory"
+        eyebrow="Stadium Discovery • Spatial Atlas"
         title="Global Venue Map & Stadium Directory"
-        description="Discover registered cricket stadiums alongside global reference arenas. Launch a stadium into Venue Explorer or enter its interactive 3D Digital Twin directly."
+        description="Discover registered cricket stadiums alongside global reference arenas. Launch any venue into Venue Explorer or enter its interactive 3D Digital Twin directly."
         badge={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone="info" icon={<Globe2 className="w-3 h-3" aria-hidden="true" />}>
@@ -200,15 +200,15 @@ export default function GlobalMap() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-headline text-xs sm:text-sm font-semibold text-text-primary flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
+                <MapPin className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
                 Global WGS84 Coordinate Reference Plot
               </span>
               <span className="text-[11px] font-mono text-text-secondary">
-                Cyan = Selected • Green = Backend Registered
+                Amber = Selected • Emerald = Backend Registered
               </span>
             </div>
 
-            <div className="relative w-full aspect-[2.15/1] rounded-xl border border-[rgba(130,144,168,0.2)] bg-[#060B15] overflow-hidden">
+            <div className="relative w-full aspect-[2.15/1] rounded-2xl border border-white/[0.1] bg-[#06080D] overflow-hidden">
               <svg
                 viewBox="0 0 360 180"
                 aria-hidden="true"
@@ -275,24 +275,24 @@ export default function GlobalMap() {
                       left: `${coords.xPercent}%`,
                       top: `${coords.yPercent}%`,
                     }}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] rounded-full p-1 cursor-pointer"
+                    className="absolute -translate-x-1/2 -translate-y-1/2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] rounded-full p-1 cursor-pointer"
                   >
                     <span
                       className={cn(
                         'block rounded-full transition-all',
                         isSelected
-                          ? 'w-4 h-4 bg-[#00D9FF] ring-4 ring-[#00D9FF]/30'
+                          ? 'w-4 h-4 bg-[#F59E0B] ring-4 ring-[#F59E0B]/35'
                           : venue.isBackendRegistered
-                            ? 'w-3 h-3 bg-[#16C784] ring-2 ring-[#16C784]/25 group-hover:scale-125'
-                            : 'w-2.5 h-2.5 bg-[#8290A8] ring-2 ring-white/15 group-hover:bg-white group-hover:scale-125',
+                            ? 'w-3 h-3 bg-[#10B981] ring-2 ring-[#10B981]/30 group-hover:scale-125'
+                            : 'w-2.5 h-2.5 bg-[#94A3B8] ring-2 ring-white/15 group-hover:bg-white group-hover:scale-125',
                       )}
                     />
                     <span
                       className={cn(
-                        'pointer-events-none absolute left-1/2 -translate-x-1/2 top-5 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[10px] shadow-lg transition-opacity',
+                        'pointer-events-none absolute left-1/2 -translate-x-1/2 top-5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-[10px] shadow-lg transition-opacity',
                         isSelected
-                          ? 'opacity-100 border-[#00D9FF]/50 bg-surface-elevated text-[#8CEEFF] z-20'
-                          : 'opacity-0 group-hover:opacity-100 border-[rgba(130,144,168,0.28)] bg-surface-elevated text-text-primary z-10',
+                          ? 'opacity-100 border-[#F59E0B]/55 bg-[#171D2A] text-[#FDE68A] z-20'
+                          : 'opacity-0 group-hover:opacity-100 border-white/[0.14] bg-[#121721] text-text-primary z-10',
                       )}
                     >
                       {venue.code}
@@ -327,8 +327,8 @@ export default function GlobalMap() {
                     onClick={() => setSelectedVenueId(venue.id)}
                     aria-pressed={isSelected}
                     className={cn(
-                      'sx-surface-interactive text-left rounded-2xl p-4 space-y-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
-                      isSelected && 'border-[#00D9FF]/55 bg-[#00D9FF]/[0.08]',
+                      'sx-surface-interactive text-left rounded-3xl p-4.5 space-y-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
+                      isSelected && 'border-[#10B981]/55 bg-[#10B981]/[0.08]',
                     )}
                   >
                     <div className="space-y-1.5 min-w-0">
@@ -347,7 +347,7 @@ export default function GlobalMap() {
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
                       <span className="flex items-center gap-1.5 truncate">
-                        <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                        <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                         <span className="truncate">{venue.locationLabel}</span>
                       </span>
                       {venue.capacity !== null && (
@@ -374,14 +374,20 @@ export default function GlobalMap() {
           ) : (
             <SurfaceCard
               tone="elevated"
-              padding="md"
+              padding="none"
               aria-label={`Selected stadium overview for ${activeVenue.name}`}
               data-testid="global-map-selected-panel"
-              className="space-y-5"
+              className="overflow-hidden"
             >
-              <div className="space-y-2 border-b border-[rgba(130,144,168,0.16)] pb-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <StatusBadge tone="info">{activeVenue.code}</StatusBadge>
+              <div className="relative h-40 overflow-hidden border-b border-white/[0.08]">
+                <img
+                  src="/assets/stadium-bowl-aerial.jpg"
+                  alt={`${activeVenue.name} stadium visual`}
+                  className="w-full h-full object-cover opacity-70"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#111620] via-[#111620]/40 to-transparent" />
+                <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge tone="success">{activeVenue.code}</StatusBadge>
                   <StatusBadge
                     tone={activeVenue.isBackendRegistered ? 'success' : 'neutral'}
                   >
@@ -390,12 +396,15 @@ export default function GlobalMap() {
                       : 'Reference Directory Entry'}
                   </StatusBadge>
                 </div>
+              </div>
 
+              <div className="p-5 sm:p-6 space-y-5">
+              <div className="space-y-1.5 border-b border-white/[0.08] pb-4">
                 <h2 className="font-headline font-bold text-2xl tracking-tight text-text-primary">
                   {activeVenue.name}
                 </h2>
                 <p className="text-xs sm:text-sm text-text-secondary flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                  <MapPin className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                   <span>{activeVenue.locationLabel}</span>
                 </p>
               </div>
@@ -426,7 +435,7 @@ export default function GlobalMap() {
 
               <div className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 p-3.5 space-y-1.5">
                 <div className="text-xs font-medium text-text-secondary flex items-center gap-1.5">
-                  <Box className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                  <Box className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                   3D Digital Twin Publication Status
                 </div>
                 {!matchedBackendStadium ? (
@@ -486,7 +495,7 @@ export default function GlobalMap() {
                     aria-label="Indoor navigation integration"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-headline text-xs font-semibold text-[#00D9FF] flex items-center gap-1.5">
+                      <span className="font-headline text-xs font-semibold text-[#34D399] flex items-center gap-1.5">
                         <Compass className="w-3.5 h-3.5" aria-hidden="true" />
                         Indoor Wayfinding
                       </span>
@@ -582,10 +591,11 @@ export default function GlobalMap() {
                 size="sm"
                 fullWidth
                 onClick={() => setCurrentScreen('events')}
-                leftIcon={<Calendar className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<Calendar className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
               >
                 View Scheduled Match Events
               </Button>
+              </div>
             </SurfaceCard>
           )}
         </div>

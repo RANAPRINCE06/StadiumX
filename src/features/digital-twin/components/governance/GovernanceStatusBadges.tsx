@@ -48,7 +48,7 @@ export function LifecycleStateBadges({
   return (
     <div className="inline-flex flex-wrap items-center gap-1.5">
       {active && !withdrawn && (
-        <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/50 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+        <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/50 bg-[#10B981]/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#A7F3D0]">
           <Radio className="w-3 h-3 shrink-0" aria-hidden="true" />
           ACTIVE
         </span>
@@ -80,7 +80,7 @@ export function AssetIntegrityBadge({
     normalized === 'VERIFIED_INTEGRITY'
       ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
       : normalized === 'STORED'
-        ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+        ? 'bg-[#10B981]/15 border-[#10B981]/40 text-[#A7F3D0]'
         : normalized === 'CORRUPTED' || normalized === 'MISSING'
           ? 'bg-red-500/15 border-red-400/40 text-red-300'
           : 'bg-zinc-800 border-white/15 text-zinc-400';

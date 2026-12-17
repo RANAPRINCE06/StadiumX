@@ -113,7 +113,7 @@ export function VenueSpatialCanvas({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs text-zinc-300">
-          <Compass className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
           <span className="font-mono font-bold uppercase tracking-wider text-white">
             Verified Spatial Plot — {plotData.levelName}
           </span>
@@ -256,7 +256,7 @@ export function VenueSpatialCanvas({
 
           <div className="rounded-2xl border border-white/10 bg-black/40 p-4 space-y-3">
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+              <MapPin className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
               Selected Verified Marker
             </h3>
             {selectedMarker ? (
@@ -265,7 +265,7 @@ export function VenueSpatialCanvas({
                   <span className="font-semibold text-white">{selectedMarker.label}</span>
                   <VenueProvenanceBadge status={selectedMarker.provenanceStatus} compact />
                 </div>
-                <p className="font-mono text-[11px] text-cyan-300">
+                <p className="font-mono text-[11px] text-[#6EE7B7]">
                   {selectedMarker.kind.toUpperCase()} • {selectedMarker.codeOrType}
                 </p>
                 <p className="text-[11px] text-zinc-400">{selectedMarker.detailText}</p>
@@ -294,7 +294,7 @@ export function VenueSpatialCanvas({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-white flex items-center gap-1.5">
-              <Crosshair className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+              <Crosshair className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
               Coordinate Reference Transform Check
             </h3>
             <p className="text-[11px] text-zinc-400">
@@ -324,7 +324,7 @@ export function VenueSpatialCanvas({
               value={lonInput}
               onChange={(e) => setLonInput(e.target.value)}
               placeholder="72.5975"
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
             />
           </div>
           <div>
@@ -341,15 +341,15 @@ export function VenueSpatialCanvas({
               value={latInput}
               onChange={(e) => setLatInput(e.target.value)}
               placeholder="23.0917"
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
             />
           </div>
           <button
             type="submit"
             disabled={transformQuery.isFetching}
             className={cn(
-              'rounded-xl px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
-              'bg-cyan-500/15 border border-cyan-400/50 text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50',
+              'rounded-full px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
+              'bg-[#10B981]/15 border border-[#10B981]/50 text-[#A7F3D0] hover:bg-[#10B981]/25 disabled:opacity-50',
             )}
           >
             {transformQuery.isFetching ? 'Transforming...' : 'Transform Point'}

@@ -411,16 +411,16 @@ export default function DigitalTwinViewer({
       aria-label={`3D Digital Twin Viewer for ${stadium.name}`}
       className="space-y-4"
     >
-      {/* Top 3D Stage Header Strip */}
-      <div className="sx-surface rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      {/* Top 3D Stage Header Strip (Subtle Compact Icon Mark Only) */}
+      <div className="sx-surface rounded-3xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <StadiumXLogo variant="icon" size="xs" decorative />
-          <Box className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
+          <Box className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
           <span className="font-headline font-semibold text-sm text-text-primary">
             3D Digital Twin — {stadium.code}
           </span>
           {activeLevel && (
-            <span className="inline-flex items-center gap-1 rounded-lg border border-[rgba(130,144,168,0.2)] bg-surface-secondary px-2 py-0.5 font-mono text-[11px] text-[#8CEEFF]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.12] bg-[#0B0E14] px-2.5 py-0.5 font-mono text-[11px] text-[#6EE7B7]">
               <Layers className="w-3 h-3" aria-hidden="true" />
               L{activeLevel.levelIndex}: {activeLevel.name} ({activeLevel.elevationMeters}m)
             </span>
@@ -499,11 +499,11 @@ export default function DigitalTwinViewer({
           {showInteractiveReferenceCanvas && (
             <div
               data-testid="nms-reference-active-banner"
-              className="rounded-2xl border border-[#FFB547]/40 bg-[#FFB547]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="rounded-3xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#FFD796]">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#FDE68A]">
                     APPROXIMATE VISUAL REFERENCE MODEL (ESTIMATED)
                   </span>
                   <VenueProvenanceBadge status="ESTIMATED" compact />
@@ -519,7 +519,7 @@ export default function DigitalTwinViewer({
                   setSelectedBlockName(null);
                   onExitReferencePreview?.();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[rgba(130,144,168,0.28)] bg-surface-primary hover:bg-surface-secondary px-3.5 py-2 text-xs font-medium text-text-primary shrink-0 self-start sm:self-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-[#0B0E14] hover:bg-[#151B26] px-4 py-2 text-xs font-medium text-text-primary shrink-0 self-start sm:self-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 Exit Reference Preview
@@ -624,10 +624,10 @@ export default function DigitalTwinViewer({
                         [layer.key]: !prev[layer.key],
                       }))
                     }
-                    className={
+                      className={
                       active
-                        ? 'inline-flex items-center gap-1.5 rounded-xl border border-[#00D9FF]/45 bg-[#00D9FF]/12 px-3 py-1.5 text-xs font-medium text-[#8CEEFF] cursor-pointer transition-colors'
-                        : 'inline-flex items-center gap-1.5 rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer transition-colors'
+                        ? 'inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/50 bg-[#10B981]/14 px-3.5 py-1.5 text-xs font-medium text-[#6EE7B7] cursor-pointer transition-colors'
+                        : 'inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#0B0E14] px-3.5 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary cursor-pointer transition-colors'
                     }
                   >
                     <Eye className="w-3.5 h-3.5" aria-hidden="true" />
@@ -654,7 +654,7 @@ export default function DigitalTwinViewer({
                       Choose a stand tier sector or click individual seats directly in the 3D bowl to inspect spectator sightlines toward the pitch.
                     </p>
                   </div>
-                  <div className="flex rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-1 text-xs">
+                  <div className="flex rounded-full border border-white/[0.12] bg-[#0B0E14] p-1 text-xs">
                     {(['LOWER', 'UPPER'] as const).map((tier) => (
                       <button
                         key={tier}
@@ -663,8 +663,8 @@ export default function DigitalTwinViewer({
                         onClick={() => setReferenceTierTab(tier)}
                         className={
                           referenceTierTab === tier
-                            ? 'px-3 py-1 rounded-lg bg-[#00D9FF] text-[#080D18] font-semibold uppercase cursor-pointer'
-                            : 'px-3 py-1 rounded-lg text-text-secondary hover:text-text-primary uppercase cursor-pointer'
+                            ? 'px-3.5 py-1 rounded-full bg-[#10B981] text-[#03140D] font-semibold uppercase cursor-pointer'
+                            : 'px-3.5 py-1 rounded-full text-text-secondary hover:text-text-primary uppercase cursor-pointer'
                         }
                       >
                         {tier} TIER
@@ -688,8 +688,8 @@ export default function DigitalTwinViewer({
                         }
                         className={
                           active
-                            ? 'rounded-lg border border-[#00D9FF]/60 bg-[#00D9FF]/18 px-3 py-1.5 font-mono text-xs font-semibold text-[#8CEEFF] cursor-pointer transition-colors'
-                            : 'rounded-lg border border-[rgba(130,144,168,0.2)] bg-surface-primary px-3 py-1.5 font-mono text-xs text-text-secondary hover:text-text-primary hover:border-[#00D9FF]/40 cursor-pointer transition-colors'
+                            ? 'rounded-full border border-[#10B981]/60 bg-[#10B981]/18 px-3.5 py-1.5 font-mono text-xs font-semibold text-[#6EE7B7] cursor-pointer transition-colors'
+                            : 'rounded-full border border-white/[0.1] bg-[#0B0E14] px-3.5 py-1.5 font-mono text-xs text-text-secondary hover:text-text-primary hover:border-[#10B981]/40 cursor-pointer transition-colors'
                         }
                       >
                         {sec.code} ({referenceTierTab === 'LOWER' ? 'L' : 'U'})

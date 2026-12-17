@@ -223,7 +223,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Matchday Companion • Refreshments"
         title="Digital Canteen"
@@ -233,7 +233,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
             <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
               Sample Menu • Orders Persist to Firestore (/orders)
             </StatusBadge>
-            <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#00D9FF]" aria-hidden="true" />}>
+            <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#34D399]" aria-hidden="true" />}>
               Sample Concourse Menu (No live POS payment processed)
             </StatusBadge>
           </div>
@@ -322,7 +322,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
                         alt={item.name}
                         className="w-full h-full object-cover opacity-55 group-hover:opacity-75 transition-opacity duration-500"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#080D18] via-[#080D18]/65 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#050608] via-[#050608]/65 to-transparent" />
                     </div>
 
                     <div className="relative z-10 p-5 md:p-6 flex flex-col justify-between h-full gap-6">
@@ -338,7 +338,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
                           type="button"
                           onClick={() => updateQuantity(item.id, 1)}
                           aria-label={`Add ${item.name} to order`}
-                          className="w-10 h-10 rounded-full bg-[#080D18]/80 backdrop-blur-md border border-[rgba(130,144,168,0.3)] flex items-center justify-center text-text-primary hover:bg-[#00D9FF] hover:text-[#080D18] hover:border-[#00D9FF] transition-colors cursor-pointer"
+                          className="w-10 h-10 rounded-full bg-[#050608]/80 backdrop-blur-md border border-white/[0.15] flex items-center justify-center text-text-primary hover:bg-[#10B981] hover:text-[#050608] hover:border-[#10B981] transition-colors cursor-pointer"
                         >
                           <Plus className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -355,7 +355,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
                           </p>
                         </div>
 
-                        <div className="font-mono text-lg font-bold text-text-primary bg-[#080D18]/85 border border-[rgba(130,144,168,0.28)] px-3.5 py-1.5 rounded-xl backdrop-blur-md shrink-0">
+                        <div className="font-mono text-lg font-bold text-text-primary bg-[#050608]/85 border border-white/[0.14] px-3.5 py-1.5 rounded-full backdrop-blur-md shrink-0">
                           ${item.price.toFixed(2)}
                         </div>
                       </div>
@@ -370,7 +370,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
           <SurfaceCard tone="default" padding="md" className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(130,144,168,0.16)] pb-3.5">
               <div className="flex items-center gap-2">
-                <PackageCheck className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+                <PackageCheck className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
                 <h2 className="font-headline font-bold text-base text-text-primary">
                   Firestore Order History &amp; Fulfillment Status
                 </h2>
@@ -419,7 +419,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
                             .join(', ')}
                         </p>
                       </div>
-                      <div className="font-mono text-sm font-bold text-[#00D9FF] shrink-0">
+                      <div className="font-mono text-sm font-bold text-[#34D399] shrink-0">
                         ${Number(order.total ?? 0).toFixed(2)}
                       </div>
                     </div>
@@ -436,9 +436,9 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
           padding="md"
           className="lg:col-span-4 space-y-5 lg:sticky lg:top-24"
         >
-          <div className="flex items-center justify-between border-b border-[rgba(130,144,168,0.16)] pb-4">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
             <h2 className="text-lg font-headline font-bold text-text-primary flex items-center gap-2">
-              <ShoppingCart className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+              <ShoppingCart className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
               Active Order
             </h2>
             <StatusBadge tone="info">{totals.itemCount} ITEMS</StatusBadge>
@@ -492,7 +492,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
                       <h3 className="text-xs font-semibold text-text-primary truncate">
                         {item.name}
                       </h3>
-                      <p className="text-xs font-mono text-[#00D9FF] mt-0.5">
+                      <p className="text-xs font-mono text-[#34D399] mt-0.5">
                         ${item.price.toFixed(2)}
                       </p>
                     </div>
@@ -512,7 +512,7 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
                         type="button"
                         aria-label={`Increase quantity of ${item.name}`}
                         onClick={() => updateQuantity(item.id, 1)}
-                        className="w-6 h-6 rounded flex items-center justify-center text-[#00D9FF] hover:bg-[#00D9FF] hover:text-[#080D18]"
+                        className="w-6 h-6 rounded flex items-center justify-center text-[#34D399] hover:bg-[#10B981] hover:text-[#050608]"
                       >
                         <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -532,9 +532,9 @@ export default function DigitalCanteen({ user: propUser }: DigitalCanteenProps) 
               <span>Sample Runner Fee</span>
               <span>${totals.deliveryFee.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between text-text-primary text-base font-bold pt-2 border-t border-[rgba(130,144,168,0.14)]">
+            <div className="flex justify-between text-text-primary text-base font-bold pt-2 border-t border-white/[0.08]">
               <span>Order Total</span>
-              <span className="text-[#00D9FF]">${totals.total.toFixed(2)}</span>
+              <span className="text-[#34D399]">${totals.total.toFixed(2)}</span>
             </div>
           </div>
 

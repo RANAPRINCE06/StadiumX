@@ -42,8 +42,7 @@ export const MOCK_CATALOG_EVENTS: StadiumEvent[] = [
     time: '19:30 IST',
     status: 'scheduled',
     ticketPriceMin: 55,
-    imageUrl:
-      'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=1000',
+    imageUrl: '/assets/stadium-hero-night.jpg',
     capacityMax: 132000,
     capacityCurrent: 98400,
   },
@@ -51,7 +50,7 @@ export const MOCK_CATALOG_EVENTS: StadiumEvent[] = [
     id: 'evt_zenith_final',
     title: 'Champions Final: Zenith Edition (Sample)',
     description:
-      'Sample tournament final demonstrating VIP and Concourse seating tiers and Express demo checkout.',
+      'Sample tournament final demonstrating VIP and Concourse seating tiers and verified backend checkout.',
     venueId: 'stadium_zenith',
     venueName: 'Zenith Arena',
     location: 'Metropolis',
@@ -59,8 +58,7 @@ export const MOCK_CATALOG_EVENTS: StadiumEvent[] = [
     time: '19:45 UTC',
     status: 'live',
     ticketPriceMin: 85,
-    imageUrl:
-      'https://images.unsplash.com/photo-1518605368461-1ee7e1611743?auto=format&fit=crop&q=80&w=1000',
+    imageUrl: '/assets/stadium-bowl-aerial.jpg',
     capacityMax: 80000,
     capacityCurrent: 76400,
   },
@@ -76,8 +74,7 @@ export const MOCK_CATALOG_EVENTS: StadiumEvent[] = [
     time: '20:00 JST',
     status: 'scheduled',
     ticketPriceMin: 120,
-    imageUrl:
-      'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?auto=format&fit=crop&q=80&w=1000',
+    imageUrl: '/assets/stadium-hero-night.jpg',
     capacityMax: 65000,
     capacityCurrent: 45200,
   },
@@ -131,7 +128,7 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Matchday Companion • Cricket & Venue Fixtures"
         title="Match & Event Discovery"
@@ -147,7 +144,7 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
               variant="secondary"
               size="sm"
               onClick={() => setCurrentScreen('tickets')}
-              leftIcon={<Ticket className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+              leftIcon={<Ticket className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
             >
               My Tickets
             </Button>
@@ -155,7 +152,7 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
               variant="secondary"
               size="sm"
               onClick={() => setCurrentScreen('canteen')}
-              leftIcon={<UtensilsCrossed className="w-4 h-4 text-[#FFB547]" aria-hidden="true" />}
+              leftIcon={<UtensilsCrossed className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />}
             >
               Digital Canteen
             </Button>
@@ -193,7 +190,7 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
             aria-label="Filter by fixture status"
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value as 'all' | EventStatus)}
-            className="min-h-8 rounded-xl border border-[rgba(130,144,168,0.24)] bg-surface-primary px-3 py-1.5 text-xs font-medium text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+            className="min-h-8 rounded-full border border-white/[0.12] bg-[#0B0E14] px-3.5 py-1.5 text-xs font-medium text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <option value="all">All Statuses</option>
             <option value="live">Live Demo Tag</option>
@@ -243,13 +240,13 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
                       alt={event.title}
                       className="w-full h-full object-cover opacity-80"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#080D18] via-[#080D18]/35 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E14] via-[#0B0E14]/35 to-transparent" />
                     <div className="absolute top-3.5 left-3.5 flex items-center gap-2">
                       <StatusBadge tone={event.status === 'live' ? 'error' : 'info'} dot={event.status === 'live'}>
                         {event.status === 'live' ? 'Sample Live Tag' : 'Scheduled Sample'}
                       </StatusBadge>
                     </div>
-                    <div className="absolute top-3.5 right-3.5 rounded-xl border border-[rgba(130,144,168,0.28)] bg-[#080D18]/85 px-3 py-1 font-mono text-xs font-semibold text-text-primary backdrop-blur-md">
+                    <div className="absolute top-3.5 right-3.5 rounded-full border border-white/[0.16] bg-[#050608]/85 px-3 py-1 font-mono text-xs font-semibold text-text-primary backdrop-blur-md">
                       From ${event.ticketPriceMin} (Demo)
                     </div>
                   </div>
@@ -266,13 +263,13 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
 
                     <div className="space-y-1.5 text-xs text-text-secondary">
                       <div className="flex items-center gap-2">
-                        <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                        <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                         <span>
                           {event.venueName} • {event.location}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Calendar className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                        <Calendar className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                         <span className="font-mono">
                           {event.date} • {event.time}
                         </span>
@@ -285,11 +282,11 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
                           <Users className="w-3 h-3" aria-hidden="true" />
                           Sample Fixture Capacity
                         </span>
-                        <span className="text-[#00D9FF] font-semibold">{sampleAttendancePct}%</span>
+                        <span className="text-[#34D399] font-semibold">{sampleAttendancePct}%</span>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                         <div
-                          className="h-full bg-[#00D9FF] rounded-full"
+                          className="h-full bg-[#10B981] rounded-full"
                           style={{ width: `${sampleAttendancePct}%` }}
                         />
                       </div>
@@ -343,7 +340,7 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
                       onClick={() =>
                         handleOpenVenueExplorer(matchedStadium.id, matchedStadium.code, '3d')
                       }
-                      leftIcon={<Compass className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                      leftIcon={<Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                     >
                       Check 3D Digital Twin
                     </Button>

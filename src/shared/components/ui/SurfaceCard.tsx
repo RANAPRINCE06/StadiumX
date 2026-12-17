@@ -8,10 +8,10 @@ export type SurfacePadding = 'none' | 'sm' | 'md' | 'lg';
 const TONE_CLASSES: Readonly<Record<SurfaceTone, string>> = {
   default: 'sx-surface',
   secondary:
-    'bg-surface-secondary/85 border border-[rgba(130,144,168,0.2)] shadow-[0_8px_24px_-12px_rgba(4,8,16,0.55)]',
+    'bg-[#10141D]/90 border border-white/[0.08] shadow-[0_14px_36px_-18px_rgba(0,0,0,0.85)]',
   elevated: 'sx-surface-elevated',
   interactive: 'sx-surface-interactive',
-  subtle: 'bg-[#0C1424]/75 border border-[rgba(130,144,168,0.14)]',
+  subtle: 'bg-[#090C11]/85 border border-white/[0.06]',
 };
 
 const PADDING_CLASSES: Readonly<Record<SurfacePadding, string>> = {
@@ -26,9 +26,6 @@ export interface SurfaceCardProps extends HTMLAttributes<HTMLDivElement> {
   padding?: SurfacePadding;
 }
 
-/**
- * Layered StadiumX surface container with restrained border contrast and optional elevation.
- */
 export function SurfaceCard({
   tone = 'default',
   padding = 'md',
@@ -38,7 +35,7 @@ export function SurfaceCard({
 }: SurfaceCardProps) {
   return (
     <div
-      className={cn('rounded-2xl', TONE_CLASSES[tone], PADDING_CLASSES[padding], className)}
+      className={cn('rounded-3xl', TONE_CLASSES[tone], PADDING_CLASSES[padding], className)}
       {...props}
     >
       {children}
@@ -61,9 +58,6 @@ export interface PageHeaderProps {
   className?: string;
 }
 
-/**
- * Consistent screen header supporting contextual breadcrumbs, status badge, and primary actions.
- */
 export function PageHeader({
   eyebrow,
   title,
@@ -76,11 +70,11 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[rgba(130,144,168,0.16)]',
+        'flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-6 border-b border-white/[0.08]',
         className,
       )}
     >
-      <div className="space-y-2 min-w-0">
+      <div className="space-y-2.5 min-w-0">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
             {breadcrumbs.map((crumb, index) => {
@@ -88,13 +82,13 @@ export function PageHeader({
               return (
                 <span key={`${crumb.label}-${index}`} className="inline-flex items-center gap-1.5">
                   {index > 0 && (
-                    <ChevronRight className="w-3.5 h-3.5 text-text-secondary/60" aria-hidden="true" />
+                    <ChevronRight className="w-3.5 h-3.5 text-text-secondary/50" aria-hidden="true" />
                   )}
                   {crumb.onClick && !isLast ? (
                     <button
                       type="button"
                       onClick={crumb.onClick}
-                      className="hover:text-[#00D9FF] transition-colors focus:outline-none focus-visible:underline"
+                      className="hover:text-[#34D399] transition-colors focus:outline-none focus-visible:underline"
                     >
                       {crumb.label}
                     </button>
@@ -112,7 +106,8 @@ export function PageHeader({
         {(eyebrow || badge) && (
           <div className="flex flex-wrap items-center gap-2.5">
             {eyebrow && (
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#00D9FF]">
+              <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#34D399]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
                 {eyebrow}
               </span>
             )}
@@ -120,7 +115,7 @@ export function PageHeader({
           </div>
         )}
 
-        <h1 className="font-headline text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-text-primary">
+        <h1 className="font-headline text-2xl sm:text-3xl lg:text-[2.35rem] font-bold tracking-[-0.03em] text-text-primary leading-tight">
           {title}
         </h1>
         {description && (
@@ -145,9 +140,6 @@ export interface SectionHeaderProps {
   className?: string;
 }
 
-/**
- * Clean content section header separating feature areas without visual noise.
- */
 export function SectionHeader({
   title,
   subtitle,
@@ -164,11 +156,11 @@ export function SectionHeader({
     >
       <div className="space-y-1 min-w-0">
         {eyebrow && (
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#00D9FF]">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#34D399]">
             {eyebrow}
           </p>
         )}
-        <h2 className="font-headline text-lg sm:text-xl font-bold tracking-tight text-text-primary">
+        <h2 className="font-headline text-lg sm:text-xl font-bold tracking-[-0.02em] text-text-primary">
           {title}
         </h2>
         {subtitle && (

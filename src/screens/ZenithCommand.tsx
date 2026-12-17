@@ -245,7 +245,7 @@ export default function ZenithCommand({
             </Button>
             <Button
               variant="secondary"
-              leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+              leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
               onClick={() => setCurrentScreen('venues')}
             >
               Return to Venue Explorer
@@ -341,7 +341,7 @@ export default function ZenithCommand({
               <div className="space-y-4">
                 <div className="flex items-start justify-between gap-2 text-xs text-text-secondary">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                    <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                     {effectiveStadium.city}, {effectiveStadium.country}
                   </span>
                   <span className="font-mono text-[11px]">
@@ -396,7 +396,7 @@ export default function ZenithCommand({
                     variant="secondary"
                     size="sm"
                     fullWidth
-                    leftIcon={<Layers className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                    leftIcon={<Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                     onClick={() => setCurrentScreen('venues')}
                   >
                     Explorer
@@ -468,7 +468,7 @@ export default function ZenithCommand({
                         ? 'border-[#FF5D73]/45 bg-[#FF5D73]/10'
                         : alert.priority === 'high'
                           ? 'border-[#FFB547]/45 bg-[#FFB547]/10'
-                          : 'border-[#00D9FF]/30 bg-[#00D9FF]/8'
+                          : 'border-[#10B981]/30 bg-[#10B981]/8'
                     }
                   >
                     <div className="flex items-start gap-3">
@@ -478,7 +478,7 @@ export default function ZenithCommand({
                             ? 'w-5 h-5 shrink-0 mt-0.5 text-[#FFA8B4]'
                             : alert.priority === 'high'
                               ? 'w-5 h-5 shrink-0 mt-0.5 text-[#FFD796]'
-                              : 'w-5 h-5 shrink-0 mt-0.5 text-[#8CEEFF]'
+                              : 'w-5 h-5 shrink-0 mt-0.5 text-[#6EE7B7]'
                         }
                         aria-hidden="true"
                       />
@@ -531,7 +531,7 @@ export default function ZenithCommand({
                       placeholder="Alert title (e.g. Gate South Inspection)"
                       value={alertTitle}
                       onChange={(e) => setAlertTitle(e.target.value)}
-                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.22)] px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
+                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#10B981]/60"
                     />
                   </FormField>
                   <FormField id="cmd-alert-priority" label="Priority">
@@ -540,7 +540,7 @@ export default function ZenithCommand({
                       aria-label="Incident alert priority"
                       value={alertPriority}
                       onChange={(e) => setAlertPriority(e.target.value as AlertPriority)}
-                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.22)] px-3 py-2 text-xs font-mono text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3 py-2 text-xs font-mono text-text-primary focus:outline-none focus:border-[#10B981]/60"
                     >
                       <option value="low">Low Priority</option>
                       <option value="medium">Medium Priority</option>
@@ -560,14 +560,14 @@ export default function ZenithCommand({
                       placeholder="Operational details or concourse advisory..."
                       value={alertMessage}
                       onChange={(e) => setAlertMessage(e.target.value)}
-                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.22)] px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
+                      className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#10B981]/60"
                     />
                   </FormField>
                   <Button
                     type="submit"
                     variant="secondary"
                     disabled={isCreatingAlert}
-                    leftIcon={<Send className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                    leftIcon={<Send className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                     className="shrink-0"
                   >
                     {isCreatingAlert ? 'Writing...' : 'Broadcast Alert'}
@@ -593,7 +593,7 @@ export default function ZenithCommand({
                 <Button
                   variant="secondary"
                   size="sm"
-                  leftIcon={<Utensils className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                  leftIcon={<Utensils className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                   onClick={() => setCurrentScreen('canteen')}
                 >
                   Digital Canteen
@@ -635,7 +635,7 @@ export default function ZenithCommand({
                           {order.items.map((item) => `${item.quantity}× ${item.name}`).join(', ')}
                         </p>
                       </div>
-                      <span className="font-mono text-sm font-semibold text-[#00D9FF]">
+                      <span className="font-mono text-sm font-semibold text-[#34D399]">
                         ${Number(order.total ?? 0).toFixed(2)}
                       </span>
                     </SurfaceCard>

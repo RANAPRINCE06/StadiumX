@@ -327,7 +327,7 @@ export default function CheckoutModal({
               id: 'total',
               label: 'Checkout Total',
               value: (
-                <span className="font-mono text-lg font-bold text-[#00D9FF]">
+                <span className="font-mono text-lg font-bold text-[#34D399]">
                   ${totalAmount.toFixed(2)}
                 </span>
               ),
@@ -385,7 +385,7 @@ export default function CheckoutModal({
 
         {lifecycleState === 'submitting' && (
           <div className="py-8 flex flex-col items-center justify-center text-center gap-3">
-            <span className="w-10 h-10 rounded-full border-4 border-[#00D9FF] border-t-transparent animate-spin" />
+            <span className="w-10 h-10 rounded-full border-4 border-[#10B981] border-t-transparent animate-spin" />
             <p className="font-headline font-semibold text-base text-text-primary">
               Creating Idempotent Checkout Session...
             </p>
@@ -404,7 +404,7 @@ export default function CheckoutModal({
             />
             <div className="rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/80 p-3.5 text-xs font-mono text-text-secondary space-y-1">
               <div className="flex items-center gap-2 text-text-primary font-semibold">
-                <Clock className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                <Clock className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                 <span>Reconciliation Status: {checkoutStatus.issuanceStatus}</span>
               </div>
               <p>Checkout ID: {checkoutStatus.checkoutId}</p>
@@ -508,7 +508,7 @@ export default function CheckoutModal({
                 {checkoutStatus.issuedTickets.map((ticket) => (
                   <li key={ticket.id} className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5">
-                      <TicketIcon className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                      <TicketIcon className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                       {ticket.ticketCode}
                     </span>
                     <span className="text-text-secondary">

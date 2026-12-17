@@ -53,7 +53,7 @@ export function FloorplanNodeDetails({
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-bold text-white flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+              <MapPin className="w-3.5 h-3.5 text-[#34D399]" />
               {node.nodeCode}
             </span>
             <span
@@ -67,7 +67,7 @@ export function FloorplanNodeDetails({
               {node.provenanceStatus}
             </span>
             {correspondingStepNumber !== null && (
-              <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 font-mono text-[9px] uppercase">
+              <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-[#A7F3D0] font-mono text-[9px] uppercase">
                 Route Step {correspondingStepNumber}
               </span>
             )}
@@ -100,7 +100,7 @@ export function FloorplanNodeDetails({
         <div className="rounded-lg bg-white/5 px-3 py-2">
           <span className="text-zinc-400 block text-[9px] uppercase">Level</span>
           <span className="text-white inline-flex items-center gap-1">
-            <Layers className="w-3 h-3 text-cyan-400" />
+            <Layers className="w-3 h-3 text-[#34D399]" />
             {level ? `L${level.levelIndex} · ${level.name}` : 'Unassigned'}
           </span>
         </div>

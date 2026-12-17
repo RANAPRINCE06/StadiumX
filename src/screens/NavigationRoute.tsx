@@ -333,9 +333,9 @@ export default function NavigationRoute() {
   const selectedStadium = stadiums.find((s) => s.id === effectiveStadiumId) ?? null;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
-        eyebrow="StadiumX • Indoor Wayfinding"
+        eyebrow="Concourse Wayfinding"
         title="INDOOR NAVIGATION"
         description="Find clear gate-to-seat and facility walking routes across stadium levels using verified corridor geometry."
         badge={
@@ -345,7 +345,7 @@ export default function NavigationRoute() {
                 variant="secondary"
                 size="sm"
                 onClick={() => setCurrentScreen(contextSource)}
-                leftIcon={<ArrowLeft className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
               >
                 {contextSource === 'map'
                   ? 'Back to Global Map'
@@ -354,11 +354,11 @@ export default function NavigationRoute() {
                     : 'Back to My Tickets'}
               </Button>
             )}
-            <StatusBadge tone="info" icon={<Compass className="w-3 h-3" aria-hidden="true" />}>
+            <StatusBadge tone="success" icon={<Compass className="w-3 h-3" aria-hidden="true" />}>
               Indoor Wayfinding Engine
             </StatusBadge>
             {selectedStadium && (
-              <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#00D9FF]" aria-hidden="true" />}>
+              <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#34D399]" aria-hidden="true" />}>
                 {selectedStadium.name} ({selectedStadium.code})
               </StatusBadge>
             )}
@@ -366,8 +366,8 @@ export default function NavigationRoute() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <SurfaceCard tone="secondary" padding="sm" className="px-3.5 py-2 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
+            <SurfaceCard tone="secondary" padding="sm" className="px-4 py-2 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
               <div className="text-xs">
                 <span className="text-text-secondary block text-[10px] font-mono uppercase">
                   Levels
@@ -378,8 +378,8 @@ export default function NavigationRoute() {
               </div>
             </SurfaceCard>
 
-            <SurfaceCard tone="secondary" padding="sm" className="px-3.5 py-2 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#16C784]" aria-hidden="true" />
+            <SurfaceCard tone="secondary" padding="sm" className="px-4 py-2 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
               <div className="text-xs">
                 <span className="text-text-secondary block text-[10px] font-mono uppercase">
                   Graph Access
@@ -473,8 +473,8 @@ export default function NavigationRoute() {
           />
 
           {isCalculating && (
-            <SurfaceCard tone="default" padding="md" className="border-[#00D9FF]/35 space-y-4">
-              <p className="font-mono text-xs uppercase tracking-widest text-[#00D9FF]">
+            <SurfaceCard tone="default" padding="md" className="border-[#10B981]/35 space-y-4">
+              <p className="font-mono text-xs uppercase tracking-widest text-[#34D399]">
                 Computing shortest path via Spring Boot routing engine...
               </p>
               <NavigationSkeletonBlock rows={4} />
@@ -506,7 +506,7 @@ export default function NavigationRoute() {
               </h2>
               <p className="text-sm text-text-secondary leading-relaxed max-w-xl">
                 Choose a stadium venue, select distinct origin and destination waypoints, pick your travel mode, and click{' '}
-                <span className="text-[#00D9FF] font-mono">Calculate Route</span>{' '}
+                <span className="text-[#34D399] font-mono">Calculate Route</span>{' '}
                 to inspect verified distance metrics and step-by-step guidance.
               </p>
               {structure.gates.length > 0 && (

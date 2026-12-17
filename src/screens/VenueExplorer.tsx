@@ -173,11 +173,11 @@ export default function VenueExplorer() {
   const is3DStageDominant = viewMode === '3d' || isStandaloneReferenceOpen;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
-        eyebrow="StadiumX • Spatial Explorer"
+        eyebrow="Venue Atlas • 2D & 3D Explorer"
         title="Interactive Venue Explorer"
-        description="Step inside registered cricket stadiums in 3D or inspect verified levels, gates, seating stands, and facilities backed by Spring Boot and PostGIS."
+        description="Step inside registered cricket stadiums in 3D or inspect verified levels, gates, seating stands, and facilities backed by PostGIS spatial geometry."
         badge={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone="info" icon={<Building2 className="w-3 h-3" aria-hidden="true" />}>
@@ -224,7 +224,7 @@ export default function VenueExplorer() {
                 variant="secondary"
                 size="sm"
                 onClick={() => handleOpenNavigation(false)}
-                leftIcon={<Compass className="w-4 h-4 text-[#16C784]" aria-hidden="true" />}
+                leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
               >
                 {navEligibility.primaryActionLabel}
               </Button>
@@ -285,11 +285,11 @@ export default function VenueExplorer() {
             padding="md"
             aria-label="Approximate Visual Reference 3D Model"
             data-testid="nms-standalone-reference-card"
-            className="border-[#FFB547]/40 bg-[#FFB547]/[0.06] space-y-3"
+            className="border-[#F59E0B]/40 bg-[#F59E0B]/[0.06] space-y-3"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFD796] block">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FDE68A] block">
                   APPROXIMATE VISUAL REFERENCE MODEL — ESTIMATED
                 </span>
                 <h2 className="font-headline font-bold text-base text-text-primary">
@@ -344,12 +344,12 @@ export default function VenueExplorer() {
               className={cn(
                 'space-y-2.5',
                 navEligibility.canOpenPublicNavigation
-                  ? 'border-[#00D9FF]/35'
+                  ? 'border-[#10B981]/35'
                   : '',
               )}
             >
               <h2 className="font-headline text-sm font-semibold text-text-primary flex items-center gap-1.5">
-                <Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />
+                <Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
                 Indoor Navigation Readiness
               </h2>
               <p className="text-xs text-text-secondary leading-relaxed">

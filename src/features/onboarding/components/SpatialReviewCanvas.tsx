@@ -131,7 +131,7 @@ export function SpatialReviewCanvas({
       {/* Canvas Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/45 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-zinc-400">
-          <span className="text-cyan-300 font-bold uppercase tracking-wider">
+          <span className="text-[#6EE7B7] font-bold uppercase tracking-wider">
             2D Spatial Review Canvas
           </span>
           <span>• {projected.length} features</span>
@@ -148,7 +148,7 @@ export function SpatialReviewCanvas({
             type="button"
             aria-label="Zoom in spatial review canvas"
             onClick={() => handleZoom(FLOORPLAN_ZOOM_STEP)}
-            className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-zinc-300 hover:border-cyan-400/40 hover:text-white"
+            className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-zinc-300 hover:border-[#10B981]/40 hover:text-white"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -156,7 +156,7 @@ export function SpatialReviewCanvas({
             type="button"
             aria-label="Zoom out spatial review canvas"
             onClick={() => handleZoom(1 / FLOORPLAN_ZOOM_STEP)}
-            className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-zinc-300 hover:border-cyan-400/40 hover:text-white"
+            className="rounded-lg border border-white/15 bg-white/5 p-1.5 text-zinc-300 hover:border-[#10B981]/40 hover:text-white"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -164,7 +164,7 @@ export function SpatialReviewCanvas({
             type="button"
             aria-label="Fit all spatial features to content"
             onClick={handleFitToContent}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 hover:border-cyan-400/40"
+            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 hover:border-[#10B981]/40"
           >
             <Maximize2 className="w-3 h-3" />
             Fit

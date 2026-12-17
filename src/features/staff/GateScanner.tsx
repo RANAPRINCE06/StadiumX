@@ -324,7 +324,7 @@ export default function GateScanner({
             </Button>
             <Button
               variant="secondary"
-              leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+              leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
               onClick={() => setCurrentScreen('venues')}
             >
               Return to Venue Explorer
@@ -346,7 +346,7 @@ export default function GateScanner({
           description="Inspect decoded QR payloads and submit them explicitly to the backend validation endpoint. Locally decoded QR text is never treated as valid turnstile authorization."
           badge={
             <div className="flex flex-wrap items-center gap-2">
-              <StadiumXLogo variant="icon" size="sm" decorative />
+              <StadiumXLogo variant="icon" size="xs" decorative />
               <StatusBadge tone="info" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
                 Staff Operations • Gate Scanner
               </StatusBadge>
@@ -360,7 +360,7 @@ export default function GateScanner({
               <span className="text-[10px] font-mono text-text-secondary block uppercase tracking-wider">
                 Selected Gate Context
               </span>
-              <span className="text-[#00D9FF] font-mono font-semibold text-sm">
+              <span className="text-[#34D399] font-mono font-semibold text-sm">
                 {effectiveStadium?.code ?? 'NO VENUE'} //{' '}
                 {selectedGateCode || 'NO VERIFIED GATE ASSIGNED'}
               </span>
@@ -390,7 +390,7 @@ export default function GateScanner({
                   id="scanner-gate-select"
                   value={selectedGateCode}
                   onChange={(e) => setSelectedGateCode(e.target.value)}
-                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-xs font-mono text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2 text-xs font-mono text-text-primary focus:outline-none focus:border-[#10B981]/60"
                 >
                   {verifiedGates.map((g) => (
                     <option key={g.id} value={g.gateCode}>
@@ -437,7 +437,7 @@ export default function GateScanner({
                   playsInline
                   muted
                   aria-label="Live QR camera feed"
-                  className="w-full h-48 rounded-2xl bg-midnight border border-[#00D9FF]/40 object-cover"
+                  className="w-full h-48 rounded-2xl bg-surface-primary border border-[#10B981]/40 object-cover"
                 />
                 <Button
                   variant="danger"
@@ -504,7 +504,7 @@ export default function GateScanner({
                     setValidationError(null);
                   }}
                   placeholder='{"tId":"TKT_VIP_89021","sig":"<hmac_sha256>"}'
-                  className="w-full rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] p-3.5 text-[#8CEEFF] font-mono text-xs focus:outline-none focus:border-[#00D9FF]/60 resize-none"
+                  className="w-full rounded-xl bg-surface-primary border border-white/[0.12] p-3.5 text-[#6EE7B7] font-mono text-xs focus:outline-none focus:border-[#10B981]/60 resize-none"
                 />
               </FormField>
 
@@ -518,7 +518,7 @@ export default function GateScanner({
                     •{' '}
                     <span
                       className={
-                        parsedInput.hasExplicitSignature ? 'text-[#00D9FF]' : 'text-[#FFD796]'
+                        parsedInput.hasExplicitSignature ? 'text-[#34D399]' : 'text-[#FFD796]'
                       }
                     >
                       {parsedInput.hasExplicitSignature ? 'Signature Present' : 'No Signature'}

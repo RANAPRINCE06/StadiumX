@@ -103,17 +103,17 @@ export function TravelModeSelector({
                   'opacity-45 cursor-not-allowed bg-surface-primary/50 border-[rgba(130,144,168,0.12)]',
                 allowed &&
                   selected &&
-                  'bg-[#00D9FF]/12 border-[#00D9FF]/50',
+                  'bg-[#10B981]/12 border-[#10B981]/50',
                 allowed &&
                   !selected &&
-                  'bg-surface-primary/80 border-[rgba(130,144,168,0.2)] hover:border-[#00D9FF]/35 hover:bg-surface-secondary/70 cursor-pointer',
+                  'bg-surface-primary/80 border-white/[0.1] hover:border-[#10B981]/35 hover:bg-surface-secondary/70 cursor-pointer',
               )}
             >
               <div
                 className={cn(
                   'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border',
                   selected
-                    ? 'bg-cyan-500/20 border-cyan-400/40 text-cyan-300'
+                    ? 'bg-[#10B981]/20 border-[#10B981]/40 text-[#6EE7B7]'
                     : 'bg-white/5 border-white/10 text-zinc-400',
                 )}
               >

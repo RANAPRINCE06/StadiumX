@@ -166,12 +166,12 @@ export function ExternalImportPanel({
     <section
       aria-label="External spatial data import interoperability"
       data-testid="external-spatial-import-panel"
-      className="sx-surface rounded-2xl border border-cyan-400/25 p-5 space-y-4"
+      className="sx-surface rounded-3xl border border-[#10B981]/25 p-5 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <FileUp className="w-4 h-4 text-cyan-300" />
+            <FileUp className="w-4 h-4 text-[#34D399]" />
             <h2 className="font-headline text-base font-bold text-white">
               Import External GeoJSON / CSV Spatial Dataset
             </h2>
@@ -184,7 +184,7 @@ export function ExternalImportPanel({
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5 font-mono text-[10px] uppercase">
-          <span className="rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 text-cyan-200">
+          <span className="rounded-full border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-0.5 text-[#A7F3D0]">
             .geojson / .json (RFC 7946)
           </span>
           <span className="rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-200">
@@ -207,7 +207,7 @@ export function ExternalImportPanel({
             type="file"
             accept=".geojson,.json,.csv"
             onChange={(e) => void handleFileChange(e)}
-            className="block w-full rounded-xl border border-white/15 bg-black/50 p-2 text-xs text-zinc-200 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-400/20 file:px-3 file:py-1 file:font-mono file:text-[11px] file:font-bold file:text-cyan-200"
+            className="block w-full rounded-xl border border-white/15 bg-black/50 p-2 text-xs text-zinc-200 file:mr-3 file:rounded-full file:border-0 file:bg-[#10B981]/20 file:px-3.5 file:py-1 file:font-mono file:text-[11px] file:font-bold file:text-[#A7F3D0]"
           />
           {selectedFile && detectedFormat && (
             <div className="font-mono text-[11px] text-emerald-300">
@@ -381,7 +381,7 @@ export function ExternalImportPanel({
             className="rounded border-white/30 bg-black"
           />
           <span>
-            I confirm source CRS is <strong className="font-mono text-cyan-300">{sourceCrs}</strong>{' '}
+            I confirm source CRS is <strong className="font-mono text-[#6EE7B7]">{sourceCrs}</strong>{' '}
             (never guessed automatically).
           </span>
         </label>
@@ -390,7 +390,7 @@ export function ExternalImportPanel({
           type="button"
           disabled={!selectedFile || !crsConfirmed || previewMutation.isPending}
           onClick={() => void handlePreview()}
-          className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#A7F3D0] hover:bg-[#10B981]/25 disabled:opacity-50"
         >
           Preview &amp; Validate Import
         </button>
@@ -471,7 +471,7 @@ export function ExternalImportPanel({
               .map(([k, cnt]) => (
                 <span
                   key={k}
-                  className="rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2 py-0.5 text-cyan-200"
+                  className="rounded-full border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-0.5 text-[#A7F3D0]"
                 >
                   {k}: {cnt}
                 </span>
@@ -495,7 +495,7 @@ export function ExternalImportPanel({
               <div className="space-y-1 max-h-32 overflow-y-auto font-mono text-[11px]">
                 {previewData.coordinateSamples.slice(0, 5).map((s, idx) => (
                   <div key={`${s.identifier}-${idx}`} className="text-zinc-300">
-                    <span className="text-cyan-300">{s.identifier}</span> [{s.sourceCrs}]{' '}
+                    <span className="text-[#6EE7B7]">{s.identifier}</span> [{s.sourceCrs}]{' '}
                     {s.originalCoordinates} →{' '}
                     <span className="text-emerald-300">
                       [{s.normalizedFrame}] {s.normalizedCoordinates}
@@ -551,7 +551,7 @@ export function ExternalImportPanel({
                 type="button"
                 disabled={!stagingConfirmed || submitMutation.isPending}
                 onClick={() => void handleSubmit()}
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-black hover:bg-cyan-300 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full bg-[#10B981] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#03140D] hover:bg-[#34D399] disabled:opacity-50"
               >
                 <Upload className="w-4 h-4" />
                 Stage Dataset (Pending Verification)

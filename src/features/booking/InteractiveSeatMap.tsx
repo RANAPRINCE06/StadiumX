@@ -203,7 +203,7 @@ export default function InteractiveSeatMap({
   const totalAmount = selectedSeats.reduce((acc, s) => acc + s.price, 0);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Seat Selection • 2D Complementary Grid"
         title={event.title}
@@ -244,11 +244,11 @@ export default function InteractiveSeatMap({
 
       <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-text-secondary">
         <span className="inline-flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+          <MapPin className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
           {event.venueName} — {event.location}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <Calendar className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+          <Calendar className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
           {event.date} • {event.time}
         </span>
       </div>
@@ -267,8 +267,8 @@ export default function InteractiveSeatMap({
         {/* Bowl & Grid Panel */}
         <SurfaceCard tone="default" padding="md" className="flex-1 w-full flex flex-col items-center">
           <div className="w-full max-w-2xl mb-6 flex flex-col items-center">
-            <div className="w-3/4 h-2 bg-gradient-to-r from-transparent via-[#00D9FF] to-transparent rounded-full opacity-75" />
-            <span className="font-mono text-[11px] tracking-[0.22em] text-[#8CEEFF] uppercase mt-2 text-center">
+            <div className="w-3/4 h-2 bg-gradient-to-r from-transparent via-[#10B981] to-transparent rounded-full opacity-80" />
+            <span className="font-mono text-[11px] tracking-[0.22em] text-[#6EE7B7] uppercase mt-2 text-center">
               Center Pitch / Bowl Orientation (Diagrammatic Grid)
             </span>
           </div>
@@ -285,7 +285,7 @@ export default function InteractiveSeatMap({
           />
 
           {/* Interactive Seating Matrix */}
-          <div className="bg-[#060B15] p-4 md:p-6 rounded-2xl border border-[rgba(130,144,168,0.18)] w-full max-w-2xl overflow-x-auto no-scrollbar">
+          <div className="bg-[#050608] p-4 md:p-6 rounded-3xl border border-white/[0.08] w-full max-w-2xl overflow-x-auto no-scrollbar">
             <div className="flex flex-col gap-3 min-w-[500px]">
               {SEAT_ROWS.map((row) => {
                 const rowSeats = filteredSeats.filter((s) => s.row === row);
@@ -312,14 +312,14 @@ export default function InteractiveSeatMap({
                             onClick={() => toggleSeatSelection(seat)}
                             title={`${seat.seatNumber} — ${seat.tier} ($${seat.price})`}
                             className={cn(
-                              'h-8 rounded-md flex items-center justify-center font-mono text-[10px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]',
+                              'h-8 rounded-lg flex items-center justify-center font-mono text-[10px] font-bold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                               isBooked
-                                ? 'bg-surface-secondary/50 border border-[rgba(130,144,168,0.15)] text-text-secondary/50 cursor-not-allowed'
+                                ? 'bg-surface-secondary/50 border border-white/[0.06] text-text-secondary/50 cursor-not-allowed'
                                 : isSelected
-                                  ? 'bg-[#00D9FF] border border-white/60 text-[#080D18]'
+                                  ? 'bg-[#10B981] border border-white/60 text-[#050608] shadow-[0_0_16px_rgba(16,185,129,0.4)]'
                                   : isVIP
-                                    ? 'bg-[#FFB547]/18 border border-[#FFB547]/45 text-[#FFD796] hover:bg-[#FFB547] hover:text-[#080D18] cursor-pointer'
-                                    : 'bg-surface-secondary border border-[rgba(130,144,168,0.25)] text-text-primary hover:bg-[#00D9FF]/20 hover:border-[#00D9FF] cursor-pointer',
+                                    ? 'bg-[#F59E0B]/16 border border-[#F59E0B]/45 text-[#FDE68A] hover:bg-[#F59E0B] hover:text-[#050608] cursor-pointer'
+                                    : 'bg-surface-secondary border border-white/[0.12] text-text-primary hover:bg-[#10B981]/20 hover:border-[#10B981] cursor-pointer',
                             )}
                           >
                             {seat.seatNumber}
@@ -343,7 +343,7 @@ export default function InteractiveSeatMap({
               VIP Tier
             </span>
             <span className="inline-flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded bg-[#00D9FF]" />
+              <span className="w-3.5 h-3.5 rounded bg-[#10B981]" />
               Selected
             </span>
             <span className="inline-flex items-center gap-2">
@@ -357,7 +357,7 @@ export default function InteractiveSeatMap({
         <SurfaceCard tone="elevated" padding="md" className="w-full xl:w-96 flex flex-col justify-between gap-6">
           <div>
             <h2 className="font-headline font-bold text-lg text-text-primary mb-1 flex items-center gap-2">
-              <ShoppingBag className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+              <ShoppingBag className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
               Selection Summary
             </h2>
             <p className="text-xs font-mono text-text-secondary mb-5">
@@ -374,7 +374,7 @@ export default function InteractiveSeatMap({
                     <span className="font-mono text-sm font-bold text-text-primary block">
                       Seat {seat.seatNumber}
                     </span>
-                    <span className="text-[11px] font-mono text-[#00D9FF] uppercase">
+                    <span className="text-[11px] font-mono text-[#34D399] uppercase">
                       {seat.section} • {seat.tier}
                     </span>
                   </div>
@@ -410,7 +410,7 @@ export default function InteractiveSeatMap({
               </div>
               <div className="flex justify-between text-text-primary font-bold text-base">
                 <span>Sample Total</span>
-                <span className="text-[#00D9FF]">${totalAmount.toFixed(2)}</span>
+                <span className="text-[#34D399]">${totalAmount.toFixed(2)}</span>
               </div>
             </div>
 

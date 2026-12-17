@@ -5,9 +5,11 @@ import {
   BadgeInfo,
   Box,
   CheckCircle2,
+  Compass,
   Eye,
   EyeOff,
   Key,
+  Sparkles,
 } from 'lucide-react';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { Button, StatusBadge, SurfaceCard } from '@/shared/components/ui';
@@ -48,7 +50,6 @@ export default function Login({ onLogin }: LoginProps) {
       onLogin();
     } catch (err: unknown) {
       console.error('[StadiumX Auth] Google Sign-In failed:', err);
-      // Explicit error display - never fall back to silent anonymous auth
       setError(getAuthErrorMessage(err));
     } finally {
       setIsLoading(false);
@@ -79,7 +80,6 @@ export default function Login({ onLogin }: LoginProps) {
       }
     } catch (err: unknown) {
       console.error('[StadiumX Auth] Manual auth failed:', err);
-      // Explicit error display - never fall back to silent anonymous auth
       setError(getAuthErrorMessage(err));
     } finally {
       setIsLoading(false);
@@ -101,93 +101,112 @@ export default function Login({ onLogin }: LoginProps) {
   };
 
   return (
-    <div className="flex w-full min-h-screen relative overflow-hidden bg-midnight text-text-primary">
-      {/* Left Brand Showcase: Interactive 3D Stadium Identity */}
-      <div className="hidden lg:flex lg:w-7/12 lg:min-h-screen lg:flex-col lg:justify-between p-10 xl:p-14 relative z-10 overflow-hidden bg-midnight sx-floodlight-bg border-r border-[rgba(130,144,168,0.16)]">
-        <div
-          className="pointer-events-none absolute inset-0 sx-grid-backdrop opacity-40"
+    <div className="flex w-full min-h-screen relative overflow-hidden bg-[#050608] text-text-primary">
+      {/* Left Architectural Stadium Showcase — Dedicated Home for the Large StadiumX Logo */}
+      <div className="hidden lg:flex lg:w-7/12 lg:min-h-screen lg:flex-col lg:justify-between p-12 xl:p-16 relative z-10 overflow-hidden border-r border-white/[0.08]">
+        <img
+          src="/assets/stadium-hero-night.jpg"
+          alt=""
           aria-hidden="true"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-25 scale-105"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#050608] via-[#050608]/85 to-[#061812]/80"
         />
 
         <div className="relative z-10 flex items-center justify-between gap-4">
-          <StadiumXLogo
-            variant="compact"
-            size="md"
-            subtitle="Beyond the Stadium. Into the Experience."
-          />
-          <StatusBadge tone="info" icon={<Box className="w-3 h-3" aria-hidden="true" />}>
-            3D Stadium Digital Twin
+          <StatusBadge tone="success" dot icon={<Box className="w-3 h-3" aria-hidden="true" />}>
+            Interactive 3D Stadium Ecosystem
           </StatusBadge>
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-text-secondary">
+            Cricket-First Architecture
+          </span>
         </div>
 
-        <div className="relative z-10 flex flex-col items-center justify-center my-auto py-8 space-y-6">
+        <div className="relative z-10 flex flex-col items-center justify-center my-auto py-8 space-y-8 text-center">
           <StadiumXLogo
             variant="full"
             size="xl"
             showWordmark={false}
-            imageClassName="w-full max-w-[500px] h-auto drop-shadow-[0_24px_48px_rgba(0,217,255,0.18)]"
+            imageClassName="w-full max-w-[460px] h-auto drop-shadow-[0_30px_60px_rgba(16,185,129,0.25)]"
           />
-          <div className="text-center max-w-xl space-y-2">
-            <h1 className="font-headline text-3xl xl:text-4xl font-bold tracking-tight text-text-primary">
-              Step inside real cricket stadiums before matchday
+
+          <div className="max-w-xl space-y-3">
+            <h1 className="font-headline text-3xl xl:text-5xl font-bold tracking-[-0.03em] text-text-primary leading-[1.08]">
+              Step inside real cricket arenas before first ball
             </h1>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              Explore 3D stadium architecture, preview spectator-eye sightlines from individual seats, and follow verified gate-to-seat indoor wayfinding.
+            <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
+              Orbit full 3D stadium bowls, inspect spectator-eye sightlines from individual seats, and navigate verified gate-to-seat concourse routes.
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-text-secondary">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.09] px-3.5 py-1.5">
+              <Eye className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+              Spectator Eye View
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.09] px-3.5 py-1.5">
+              <Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+              Gate Wayfinding
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] border border-white/[0.09] px-3.5 py-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+              Matchday Wallet
+            </span>
           </div>
         </div>
 
-        <SurfaceCard tone="default" padding="sm" className="relative z-10 max-w-lg">
-          <div className="flex items-center gap-3">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#16C784] shrink-0" aria-hidden="true" />
-            <span className="font-mono text-xs text-text-secondary">
-              Firebase Authentication • Spring Boot Role Authority
-            </span>
-          </div>
-        </SurfaceCard>
+        <div className="relative z-10 flex items-center justify-between text-xs text-text-secondary border-t border-white/[0.08] pt-5">
+          <span>Firebase Auth &amp; Verified Spring Role Authority</span>
+          <span className="font-mono text-[#6EE7B7]">v2.0 Obsidian Engine</span>
+        </div>
       </div>
 
-      {/* Right Authentication Panel */}
-      <div className="relative w-full lg:w-5/12 flex flex-col justify-center items-center p-6 sm:p-10 z-20 min-h-screen bg-[#080D18] overflow-y-auto">
-        <div className="mb-6 flex flex-col items-center text-center lg:hidden space-y-2">
+      {/* Right Authentication Console */}
+      <div className="relative w-full lg:w-5/12 flex flex-col justify-center items-center p-6 sm:p-10 z-20 min-h-screen bg-[#050608] overflow-y-auto">
+        <div className="mb-8 flex flex-col items-center text-center lg:hidden space-y-3">
           <StadiumXLogo
             variant="full"
             size="lg"
             showWordmark={false}
-            imageClassName="w-52 h-auto"
+            imageClassName="w-56 h-auto"
           />
-          <p className="text-text-secondary font-mono text-[11px] uppercase tracking-[0.16em]">
+          <p className="text-text-secondary font-mono text-[11px] uppercase tracking-[0.18em]">
             Beyond the Stadium. Into the Experience.
           </p>
         </div>
 
         <SurfaceCard tone="elevated" padding="lg" className="w-full max-w-md space-y-5">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-3">
-              <StadiumXLogo variant="icon" size="sm" decorative />
-              <h2 className="font-headline text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
-                {authMode === 'login'
-                  ? 'Sign in to StadiumX'
-                  : authMode === 'register'
-                    ? 'Create Account'
-                    : 'Reset Password'}
-              </h2>
+            <div className="flex items-center gap-2.5">
+              <StadiumXLogo variant="icon" size="xs" decorative />
+              <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#34D399] font-semibold">
+                StadiumX Access
+              </span>
             </div>
+            <h2 className="font-headline text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
+              {authMode === 'login'
+                ? 'Sign in to StadiumX'
+                : authMode === 'register'
+                  ? 'Create supporter profile'
+                  : 'Reset password'}
+            </h2>
             <p className="text-xs sm:text-sm text-text-secondary">
               {authMode === 'login'
-                ? 'Access 3D stadium bowls, seat views, and matchday passes.'
+                ? 'Sign in to open the 3D stadium viewer, seat sightlines, and your ticket wallet.'
                 : authMode === 'register'
-                  ? 'Register your supporter profile to save passes and orders.'
-                  : 'Enter your email address to receive a reset link.'}
+                  ? 'Register your StadiumX account for persisted match passes and matchday navigation.'
+                  : 'Enter your email address to receive a password reset link.'}
             </p>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="p-3.5 bg-[#FF5D73]/12 border border-[#FF5D73]/40 rounded-xl text-[#FFD7DD] text-xs sm:text-sm flex items-start gap-2.5"
+              className="p-3.5 bg-[#F43F5E]/12 border border-[#F43F5E]/40 rounded-2xl text-[#FFE4E6] text-xs sm:text-sm flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-[#FF5D73]" aria-hidden="true" />
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-[#F43F5E]" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
@@ -195,29 +214,28 @@ export default function Login({ onLogin }: LoginProps) {
           {successMessage && (
             <div
               role="status"
-              className="p-3.5 bg-[#16C784]/12 border border-[#16C784]/40 rounded-xl text-[#D6FAEC] text-xs sm:text-sm flex items-start gap-2.5"
+              className="p-3.5 bg-[#10B981]/12 border border-[#10B981]/40 rounded-2xl text-[#D1FAE5] text-xs sm:text-sm flex items-start gap-2.5"
             >
-              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-[#16C784]" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-[#34D399]" aria-hidden="true" />
               <span>{successMessage}</span>
             </div>
           )}
 
-          {/* Development Quick-Fill Credentials (Strictly hidden in production) */}
           {isDev && authMode === 'login' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold uppercase tracking-wider text-text-secondary">
                   Dev Quick-Fill
                 </span>
-                <span className="font-mono text-[#00D9FF]">Local Only</span>
+                <span className="font-mono text-[#34D399]">Local Only</span>
               </div>
-              <div className="flex p-1 bg-surface-primary rounded-xl border border-[rgba(130,144,168,0.18)] gap-1">
+              <div className="flex p-1 bg-[#080A0F] rounded-full border border-white/[0.08] gap-1">
                 <button
                   type="button"
                   onClick={() => setDemoCredentials('admin')}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
                     activeTab === 'admin'
-                      ? 'bg-[#00D9FF] text-[#080D18]'
+                      ? 'bg-[#10B981] text-[#03140D]'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -226,9 +244,9 @@ export default function Login({ onLogin }: LoginProps) {
                 <button
                   type="button"
                   onClick={() => setDemoCredentials('vip')}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
                     activeTab === 'vip'
-                      ? 'bg-[#FFB547] text-[#080D18]'
+                      ? 'bg-[#F59E0B] text-[#1A1002]'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -237,9 +255,9 @@ export default function Login({ onLogin }: LoginProps) {
                 <button
                   type="button"
                   onClick={() => setDemoCredentials('user')}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  className={`flex-1 py-1.5 text-xs font-semibold rounded-full transition-colors cursor-pointer ${
                     activeTab === 'user'
-                      ? 'bg-text-primary text-[#080D18]'
+                      ? 'bg-text-primary text-[#050608]'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -264,7 +282,7 @@ export default function Login({ onLogin }: LoginProps) {
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="Supporter Name"
-                  className="w-full min-h-10 bg-surface-primary border border-[rgba(130,144,168,0.24)] text-text-primary rounded-xl py-2.5 px-3.5 text-sm focus:border-[#00D9FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]/50"
+                  className="w-full min-h-10 bg-[#080A0F] border border-white/[0.12] text-text-primary rounded-2xl py-2.5 px-4 text-sm focus:border-[#10B981] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/50"
                 />
               </div>
             )}
@@ -277,7 +295,7 @@ export default function Login({ onLogin }: LoginProps) {
                 Email Address
               </label>
               <div className="relative group">
-                <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-secondary group-focus-within:text-[#00D9FF] transition-colors">
+                <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-text-secondary group-focus-within:text-[#34D399] transition-colors">
                   <BadgeInfo className="w-4 h-4" aria-hidden="true" />
                 </span>
                 <input
@@ -287,7 +305,7 @@ export default function Login({ onLogin }: LoginProps) {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@stadiumx.com"
                   required
-                  className="w-full min-h-10 bg-surface-primary border border-[rgba(130,144,168,0.24)] text-text-primary rounded-xl py-2.5 pl-10 pr-4 text-sm focus:border-[#00D9FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]/50"
+                  className="w-full min-h-10 bg-[#080A0F] border border-white/[0.12] text-text-primary rounded-2xl py-2.5 pl-11 pr-4 text-sm focus:border-[#10B981] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/50"
                 />
               </div>
             </div>
@@ -309,14 +327,14 @@ export default function Login({ onLogin }: LoginProps) {
                         setError('');
                         setSuccessMessage('');
                       }}
-                      className="text-xs text-[#00D9FF] hover:underline font-medium"
+                      className="text-xs text-[#34D399] hover:underline font-medium"
                     >
                       Forgot password?
                     </button>
                   )}
                 </div>
                 <div className="relative group">
-                  <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 text-text-secondary group-focus-within:text-[#00D9FF] transition-colors">
+                  <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-text-secondary group-focus-within:text-[#34D399] transition-colors">
                     <Key className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <input
@@ -327,13 +345,13 @@ export default function Login({ onLogin }: LoginProps) {
                     placeholder="••••••••"
                     required
                     minLength={6}
-                    className="w-full min-h-10 bg-surface-primary border border-[rgba(130,144,168,0.24)] text-text-primary rounded-xl py-2.5 pl-10 pr-10 text-sm focus:border-[#00D9FF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]/50"
+                    className="w-full min-h-10 bg-[#080A0F] border border-white/[0.12] text-text-primary rounded-2xl py-2.5 pl-11 pr-11 text-sm focus:border-[#10B981] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/50"
                   />
                   <button
                     type="button"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((p) => !p)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-text-secondary hover:text-text-primary transition-colors focus:outline-none focus-visible:text-[#00D9FF]"
+                    className="absolute inset-y-0 right-0 flex items-center pr-4 text-text-secondary hover:text-text-primary transition-colors focus:outline-none focus-visible:text-[#34D399]"
                   >
                     {showPassword ? (
                       <Eye className="w-4 h-4" aria-hidden="true" />
@@ -363,11 +381,10 @@ export default function Login({ onLogin }: LoginProps) {
             </Button>
           </form>
 
-          {/* Mode Switcher */}
           <div className="text-center text-xs text-text-secondary">
             {authMode === 'login' && (
               <p>
-                Don&apos;t have an account?{' '}
+                New to StadiumX?{' '}
                 <button
                   type="button"
                   onClick={() => {
@@ -375,9 +392,9 @@ export default function Login({ onLogin }: LoginProps) {
                     setError('');
                     setSuccessMessage('');
                   }}
-                  className="text-[#00D9FF] font-semibold hover:underline"
+                  className="text-[#34D399] font-semibold hover:underline"
                 >
-                  Create one now
+                  Create an account
                 </button>
               </p>
             )}
@@ -391,9 +408,9 @@ export default function Login({ onLogin }: LoginProps) {
                     setError('');
                     setSuccessMessage('');
                   }}
-                  className="text-[#00D9FF] font-semibold hover:underline"
+                  className="text-[#34D399] font-semibold hover:underline"
                 >
-                  Sign in here
+                  Sign in
                 </button>
               </p>
             )}
@@ -407,7 +424,7 @@ export default function Login({ onLogin }: LoginProps) {
                     setError('');
                     setSuccessMessage('');
                   }}
-                  className="text-[#00D9FF] font-semibold hover:underline"
+                  className="text-[#34D399] font-semibold hover:underline"
                 >
                   Return to login
                 </button>
@@ -416,11 +433,11 @@ export default function Login({ onLogin }: LoginProps) {
           </div>
 
           <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-[rgba(130,144,168,0.18)]" />
+            <div className="flex-grow border-t border-white/[0.1]" />
             <span className="flex-shrink-0 mx-3 font-mono text-[10px] uppercase tracking-widest text-text-secondary">
               Or Continue With
             </span>
-            <div className="flex-grow border-t border-[rgba(130,144,168,0.18)]" />
+            <div className="flex-grow border-t border-white/[0.1]" />
           </div>
 
           <Button
@@ -431,7 +448,7 @@ export default function Login({ onLogin }: LoginProps) {
             disabled={isLoading}
             onClick={handleGoogleLogin}
             leftIcon={
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-[#00D9FF]" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-[#34D399]" aria-hidden="true">
                 <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z" />
               </svg>
             }

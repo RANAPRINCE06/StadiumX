@@ -61,7 +61,7 @@ export function DigitalTwinModelInfoPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
         <div className="flex items-center gap-2">
-          <Box className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <Box className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
           <div>
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
               {validation.modelName ?? 'Published 3D Model'}
@@ -74,7 +74,7 @@ export function DigitalTwinModelInfoPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <VenueProvenanceBadge status={validation.provenanceStatus} compact />
-          <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/40 bg-[#10B981]/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#A7F3D0]">
             <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
             {publicationStatusLabel}
           </span>
@@ -83,7 +83,7 @@ export function DigitalTwinModelInfoPanel({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px] font-mono">
         <div className="space-y-2 rounded-lg border border-white/10 bg-black/30 p-3">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-cyan-300">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#6EE7B7]">
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Asset Integrity &amp; Delivery Contract</span>
           </div>

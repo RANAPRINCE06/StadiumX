@@ -13,9 +13,6 @@ export interface DialogPanelProps {
   maxWidthClassName?: string;
 }
 
-/**
- * Accessible modal / mobile-friendly confirmation sheet supporting Escape dismissal.
- */
 export function DialogPanel({
   open,
   onClose,
@@ -43,7 +40,7 @@ export function DialogPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#040812]/80 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#030406]/85 backdrop-blur-lg"
       onClick={onClose}
     >
       <div
@@ -53,11 +50,11 @@ export function DialogPanel({
         aria-describedby={description ? descriptionId : undefined}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'w-full rounded-t-2xl sm:rounded-2xl bg-surface-elevated border border-[rgba(130,144,168,0.28)] shadow-2xl overflow-hidden',
+          'w-full rounded-t-3xl sm:rounded-3xl bg-[#111620] border border-white/[0.14] shadow-2xl overflow-hidden',
           maxWidthClassName,
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-[rgba(130,144,168,0.16)]">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-white/[0.08]">
           <div className="space-y-1">
             <h2 id={titleId} className="font-headline text-lg font-bold text-text-primary">
               {title}
@@ -72,16 +69,16 @@ export function DialogPanel({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+            className="p-2 rounded-full text-text-secondary hover:text-text-primary hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="p-5 max-h-[70vh] overflow-y-auto">{children}</div>
+        <div className="p-6 max-h-[72vh] overflow-y-auto">{children}</div>
 
         {footer && (
-          <div className="px-5 py-4 border-t border-[rgba(130,144,168,0.16)] bg-surface-primary/80 flex flex-wrap justify-end gap-2.5">
+          <div className="px-6 py-4 border-t border-white/[0.08] bg-[#0B0E14]/90 flex flex-wrap justify-end gap-2.5">
             {footer}
           </div>
         )}
@@ -95,9 +92,6 @@ export interface SkeletonBlockProps {
   className?: string;
 }
 
-/**
- * Calm shimmer skeleton aligned with StadiumX primary and secondary surface tones.
- */
 export function SkeletonBlock({ rows = 3, className }: SkeletonBlockProps) {
   return (
     <div
@@ -108,7 +102,7 @@ export function SkeletonBlock({ rows = 3, className }: SkeletonBlockProps) {
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="h-12 rounded-xl bg-surface-secondary/75 border border-[rgba(130,144,168,0.1)]"
+          className="h-12 rounded-2xl bg-[#121721]/90 border border-white/[0.06]"
         />
       ))}
     </div>
@@ -123,9 +117,6 @@ export interface EmptyStateProps {
   className?: string;
 }
 
-/**
- * Deliberate, clear empty state when data is unavailable or unpublished.
- */
 export function EmptyState({
   title,
   description,
@@ -136,11 +127,11 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/80 p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3',
+        'rounded-3xl border border-white/[0.08] bg-[#0B0E14]/90 p-7 sm:p-9 text-center flex flex-col items-center justify-center gap-3',
         className,
       )}
     >
-      <div className="w-11 h-11 rounded-xl bg-surface-secondary border border-[rgba(130,144,168,0.2)] flex items-center justify-center text-[#00D9FF]">
+      <div className="w-11 h-11 rounded-2xl bg-[#141A24] border border-white/[0.1] flex items-center justify-center text-[#34D399]">
         {icon ?? <Inbox className="w-5 h-5" aria-hidden="true" />}
       </div>
       <div className="space-y-1 max-w-md">
@@ -160,9 +151,6 @@ export interface ErrorStateProps {
   className?: string;
 }
 
-/**
- * Honest error surface preserving context and offering optional recovery.
- */
 export function ErrorState({
   title = 'Service Temporarily Unavailable',
   message,
@@ -174,12 +162,12 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'rounded-2xl border border-[#FFB547]/35 bg-[#FFB547]/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4',
+        'rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4',
         className,
       )}
     >
       <div className="flex items-start gap-3">
-        <AlertTriangle className="w-5 h-5 text-[#FFB547] shrink-0 mt-0.5" aria-hidden="true" />
+        <AlertTriangle className="w-5 h-5 text-[#FBBF24] shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-1">
           <h3 className="font-headline text-sm font-semibold text-text-primary">{title}</h3>
           <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">{message}</p>
@@ -212,9 +200,6 @@ export interface DataListProps {
   className?: string;
 }
 
-/**
- * Responsive key-value data list usable cleanly on mobile stacks and desktop grids.
- */
 export function DataList({ items, columns = 2, className }: DataListProps) {
   const columnClasses =
     columns === 1
@@ -228,14 +213,16 @@ export function DataList({ items, columns = 2, className }: DataListProps) {
       {items.map((item) => (
         <div
           key={item.id}
-          className="rounded-xl bg-surface-primary/90 border border-[rgba(130,144,168,0.16)] px-3.5 py-3 min-w-0"
+          className="rounded-2xl bg-[#0B0E14]/95 border border-white/[0.08] px-4 py-3.5 min-w-0"
         >
-          <dt className="text-xs font-medium text-text-secondary">{item.label}</dt>
-          <dd className="mt-1 text-sm font-semibold text-text-primary break-words">
+          <dt className="text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+            {item.label}
+          </dt>
+          <dd className="mt-1.5 text-sm font-semibold text-text-primary break-words">
             {item.value}
           </dd>
           {item.hint && (
-            <p className="mt-0.5 font-mono text-[11px] text-text-secondary/80">{item.hint}</p>
+            <p className="mt-1 font-mono text-[11px] text-text-secondary/80">{item.hint}</p>
           )}
         </div>
       ))}
@@ -252,9 +239,6 @@ export interface FormFieldProps {
   className?: string;
 }
 
-/**
- * Accessible form control wrapper linking label, optional helper text, and validation error.
- */
 export function FormField({
   id,
   label,
@@ -274,7 +258,7 @@ export function FormField({
       {children}
       {hint && !error && <p className="text-xs text-text-secondary/80">{hint}</p>}
       {error && (
-        <p role="alert" className="text-xs text-[#FF5D73]">
+        <p role="alert" className="text-xs text-[#FDA4AF]">
           {error}
         </p>
       )}

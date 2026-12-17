@@ -27,7 +27,7 @@ export function FloorplanEmptyState({
   if (!stadiumId) {
     return (
       <div className="rounded-xl border border-dashed border-white/15 bg-black/40 p-8 text-center space-y-3">
-        <Compass className="w-8 h-8 text-cyan-400/70 mx-auto" />
+        <Compass className="w-8 h-8 text-[#34D399]/70 mx-auto" />
         <p className="font-headline font-bold text-sm uppercase tracking-wider text-white">
           No Venue Selected
         </p>
@@ -41,7 +41,7 @@ export function FloorplanEmptyState({
   if (isLoading) {
     return (
       <div className="rounded-xl border border-white/10 bg-black/40 p-6 space-y-3">
-        <p className="font-mono text-xs uppercase tracking-widest text-cyan-300">
+        <p className="font-mono text-xs uppercase tracking-widest text-[#6EE7B7]">
           Loading venue spatial graph...
         </p>
         <NavigationSkeletonBlock rows={4} />

@@ -14,15 +14,12 @@ export interface ToastStackProps {
 }
 
 const TOAST_STYLES: Readonly<Record<ToastItem['type'], string>> = {
-  error: 'bg-[#1D121E]/95 border-[#FF5D73]/45 text-[#FFD7DD]',
-  success: 'bg-[#0E2424]/95 border-[#16C784]/45 text-[#D6FAEC]',
-  warning: 'bg-[#251D12]/95 border-[#FFB547]/45 text-[#FFE8C2]',
-  info: 'bg-surface-elevated/95 border-[#00D9FF]/40 text-text-primary',
+  error: 'bg-[#1D1016]/95 border-[#F43F5E]/40 text-[#FFE4E6]',
+  success: 'bg-[#091F18]/95 border-[#10B981]/45 text-[#D1FAE5]',
+  warning: 'bg-[#201809]/95 border-[#F59E0B]/40 text-[#FEF3C7]',
+  info: 'bg-[#121721]/95 border-white/[0.16] text-text-primary',
 };
 
-/**
- * Accessible live-region notification stack for transient StadiumX feedback.
- */
 export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
   return (
     <div
@@ -44,7 +41,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
             key={toast.id}
             role={toast.type === 'error' ? 'alert' : 'status'}
             className={cn(
-              'pointer-events-auto rounded-2xl border p-4 backdrop-blur-xl shadow-2xl flex items-start gap-3 transition-all duration-150',
+              'pointer-events-auto rounded-2xl border p-4 backdrop-blur-2xl shadow-2xl flex items-start gap-3 transition-all duration-150',
               TOAST_STYLES[toast.type],
             )}
           >
@@ -61,7 +58,7 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               type="button"
               onClick={() => onDismiss(toast.id)}
               aria-label={`Dismiss ${toast.title}`}
-              className="p-1 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]"
+              className="p-1 rounded-full text-text-secondary hover:text-text-primary hover:bg-white/[0.08] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>

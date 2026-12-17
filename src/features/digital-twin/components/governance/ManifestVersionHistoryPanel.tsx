@@ -34,7 +34,7 @@ export function ManifestVersionHistoryPanel({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <History className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <History className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
           <h2 className="font-headline font-bold text-sm uppercase tracking-wider text-white">
             Model Version History — {stadium.code}
           </h2>
@@ -72,10 +72,10 @@ export function ManifestVersionHistoryPanel({
                     onClick={() => onSelectModel(versionRow.id)}
                     className={cn(
                       'cursor-pointer transition-colors hover:bg-white/5',
-                      isSelected && 'bg-cyan-500/10',
+                      isSelected && 'bg-[#10B981]/10',
                     )}
                   >
-                    <td className="py-2.5 px-3 font-mono font-bold text-cyan-300">
+                    <td className="py-2.5 px-3 font-mono font-bold text-[#6EE7B7]">
                       <button
                         type="button"
                         onClick={() => onSelectModel(versionRow.id)}

@@ -279,7 +279,7 @@ export function IndoorFloorplanSvg({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+          <div className="w-8 h-8 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 flex items-center justify-center text-[#34D399]">
             <Compass className="w-4 h-4" />
           </div>
           <div>
@@ -354,7 +354,7 @@ export function IndoorFloorplanSvg({
       ) : (
         <div className="space-y-4">
           <div className="relative rounded-xl border border-white/10 bg-[#06090e] overflow-hidden touch-none">
-            <div className="absolute top-3 left-3 z-10 pointer-events-none px-2.5 py-1 rounded bg-black/75 border border-white/10 font-mono text-[10px] uppercase tracking-wider text-cyan-300">
+            <div className="absolute top-3 left-3 z-10 pointer-events-none px-2.5 py-1 rounded bg-black/75 border border-white/10 font-mono text-[10px] uppercase tracking-wider text-[#6EE7B7]">
               N ↑ · SRID 0 Meters
             </div>
 

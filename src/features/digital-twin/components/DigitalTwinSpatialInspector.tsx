@@ -49,7 +49,7 @@ export function DigitalTwinSpatialInspector({
             type="button"
             onClick={onClearSelection}
             aria-label="Clear spatial object selection"
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/60 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <X className="w-3 h-3" aria-hidden="true" />
             Clear Selection
@@ -112,7 +112,7 @@ export function DigitalTwinSpatialInspector({
           type="button"
           onClick={onClearSelection}
           aria-label="Clear spatial object selection"
-          className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/60 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
         >
           <X className="w-3 h-3" aria-hidden="true" />
           Clear Selection
@@ -137,7 +137,7 @@ export function DigitalTwinSpatialInspector({
         </div>
         <div>
           <dt className="text-zinc-500">Local SRID 0 (Meters)</dt>
-          <dd className="text-cyan-200">
+          <dd className="text-[#6EE7B7]">
             {selectedOverlay.localCoordinates
               ? `(${selectedOverlay.localCoordinates.x}, ${selectedOverlay.localCoordinates.y}, ${selectedOverlay.localCoordinates.z})`
               : 'Unavailable'}

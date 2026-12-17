@@ -112,7 +112,7 @@ export function RegisterManifestModal({
 
   const formattedServerError = serverError ? formatNavigationError(serverError) : null;
   const inputClass =
-    'w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400';
+    'w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]';
 
   return (
     <div
@@ -211,7 +211,7 @@ export function RegisterManifestModal({
                 className={inputClass}
               />
               {hasStoredAsset && (
-                <p className="text-[10px] font-mono text-cyan-300 mt-1">
+                <p className="text-[10px] font-mono text-[#6EE7B7] mt-1">
                   Locked to controlled delivery path by attached binary asset.
                 </p>
               )}
@@ -260,7 +260,7 @@ export function RegisterManifestModal({
                 className={inputClass}
               />
               {hasStoredAsset && (
-                <p className="text-[10px] font-mono text-cyan-300 mt-1">
+                <p className="text-[10px] font-mono text-[#6EE7B7] mt-1">
                   Authoritative SHA-256 and byte size are computed server-side from uploaded binary.
                 </p>
               )}
@@ -558,7 +558,7 @@ export function RegisterManifestModal({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs uppercase tracking-wider px-5 py-2 disabled:opacity-50"
+              className="rounded-full bg-[#10B981] hover:bg-[#34D399] text-[#03140D] font-headline font-bold text-xs uppercase tracking-wider px-5 py-2 disabled:opacity-50"
             >
               {isSubmitting
                 ? 'Saving...'

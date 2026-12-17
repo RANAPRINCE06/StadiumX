@@ -78,7 +78,7 @@ export function OperationsSubNav({
   return (
     <nav
       aria-label="Staff operations workspaces"
-      className="sx-surface rounded-2xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5 border border-[rgba(130,144,168,0.2)]"
+      className="sx-surface rounded-3xl p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-2.5 border border-white/[0.08]"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-text-secondary px-2">
@@ -95,10 +95,10 @@ export function OperationsSubNav({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => handleSwitch(item.id)}
               className={cn(
-                'px-3 py-1.5 rounded-xl font-mono text-xs font-semibold tracking-tight transition-colors inline-flex items-center gap-1.5 border cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF]',
+                'px-3.5 py-1.5 rounded-full font-mono text-xs font-semibold tracking-tight transition-colors inline-flex items-center gap-1.5 border cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                 isActive
-                  ? 'border-[#00D9FF] bg-[#00D9FF] text-[#080D18]'
-                  : 'border-[rgba(130,144,168,0.22)] bg-surface-primary/80 text-text-secondary hover:text-text-primary hover:border-[#00D9FF]/45',
+                  ? 'border-[#10B981] bg-[#10B981] text-[#050608] shadow-[0_0_16px_rgba(16,185,129,0.3)]'
+                  : 'border-white/[0.1] bg-surface-primary/80 text-text-secondary hover:text-text-primary hover:border-[#10B981]/45',
               )}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

@@ -101,8 +101,8 @@ describe('Layout navigation integration', () => {
 
     expect(html).toContain('aria-label="Sidebar navigation"');
     expect(html).toContain('aria-label="Open navigation menu"');
-    expect(html).toContain('border-r-4 border-cyan-400">');
-    expect(html).toContain('border-b-2 border-cyan-400">Navigation</button>');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('#10B981');
     expect(html).toContain('Navigation Body');
   });
 

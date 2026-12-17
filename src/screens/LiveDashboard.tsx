@@ -78,7 +78,7 @@ export default function LiveDashboard() {
   const sortedAlerts = useMemo(() => sortAlertsByPriority(alerts), [alerts]);
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Matchday Companion • Venue Updates"
         title="Stadium Alerts & Telemetry"
@@ -119,7 +119,7 @@ export default function LiveDashboard() {
               variant="secondary"
               size="sm"
               onClick={() => setCurrentScreen('venues')}
-              leftIcon={<Building2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+              leftIcon={<Building2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
             >
               Venue Explorer
             </Button>
@@ -129,11 +129,11 @@ export default function LiveDashboard() {
 
       {!isOperatorAuthorized && (
         <SurfaceCard tone="default" padding="sm" className="flex items-start gap-3 text-xs text-text-secondary">
-          <ShieldAlert className="w-4 h-4 text-[#00D9FF] shrink-0 mt-0.5" aria-hidden="true" />
+          <ShieldAlert className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             Operational alert drills and incident dispatch tools require an authenticated Spring Boot{' '}
-            <code className="font-mono text-[#00D9FF]">STAFF</code> or{' '}
-            <code className="font-mono text-[#00D9FF]">COMMAND_ADMIN</code> role.
+            <code className="font-mono text-[#34D399]">STAFF</code> or{' '}
+            <code className="font-mono text-[#34D399]">COMMAND_ADMIN</code> role.
           </span>
         </SurfaceCard>
       )}
@@ -205,7 +205,7 @@ export default function LiveDashboard() {
                     ? 'border-[#FF5D73]/45 bg-[#FF5D73]/12'
                     : alert.priority === 'high'
                       ? 'border-[#FFB547]/45 bg-[#FFB547]/12'
-                      : 'border-[#00D9FF]/35 bg-[#00D9FF]/10',
+                      : 'border-[#10B981]/35 bg-[#10B981]/10',
                 )}
               >
                 <div className="flex items-start gap-3.5">
@@ -216,7 +216,7 @@ export default function LiveDashboard() {
                         ? 'text-[#FF5D73]'
                         : alert.priority === 'high'
                           ? 'text-[#FFB547]'
-                          : 'text-[#00D9FF]',
+                          : 'text-[#34D399]',
                     )}
                     aria-hidden="true"
                   />
@@ -271,7 +271,7 @@ export default function LiveDashboard() {
                 isPreviewRunning ? (
                   <Pause className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />
                 ) : (
-                  <Play className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                  <Play className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                 )
               }
             >
@@ -345,10 +345,10 @@ export default function LiveDashboard() {
                     className={cn(
                       'w-full transition-all duration-300',
                       val > 80
-                        ? 'bg-[#FFB547]'
+                        ? 'bg-[#F59E0B]'
                         : val > 50
-                          ? 'bg-[#00D9FF]'
-                          : 'bg-[#00D9FF]/40',
+                          ? 'bg-[#10B981]'
+                          : 'bg-[#10B981]/35',
                     )}
                     style={{ height: `${val}%` }}
                   />
@@ -386,7 +386,7 @@ export default function LiveDashboard() {
                         ? 'text-[#FF5D73]'
                         : row.tone === 'amber'
                           ? 'text-[#FFB547]'
-                          : 'text-[#00D9FF]',
+                          : 'text-[#34D399]',
                     )}
                   >
                     {row.waitLabel}

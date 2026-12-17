@@ -34,12 +34,12 @@ export function DigitalTwinEmptyState({
       tone="default"
       padding="md"
       data-testid="digital-twin-empty-state"
-      className="border-dashed border-[rgba(130,144,168,0.28)] space-y-5"
+      className="border-dashed border-white/[0.16] space-y-5"
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#00D9FF]/12 border border-[#00D9FF]/30 flex items-center justify-center shrink-0">
-            <StadiumXLogo variant="icon" size="sm" decorative />
+          <div className="w-10 h-10 rounded-2xl bg-[#10B981]/12 border border-[#10B981]/30 flex items-center justify-center shrink-0">
+            <StadiumXLogo variant="icon" size="xs" decorative />
           </div>
           <div>
             <h3 className="font-headline font-bold text-base sm:text-lg text-text-primary">
@@ -66,19 +66,19 @@ export function DigitalTwinEmptyState({
       {supportsEstimatedReference && (
         <div
           data-testid="nms-reference-preview-card"
-          className="rounded-2xl border border-[#FFB547]/40 bg-[#FFB547]/10 p-4 sm:p-5 space-y-3"
+          className="rounded-3xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-5 space-y-3"
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Box className="w-4 h-4 text-[#FFB547] shrink-0" aria-hidden="true" />
-              <span className="font-headline text-sm font-semibold text-[#FFD796]">
+              <Box className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+              <span className="font-headline text-sm font-semibold text-[#FEF3C7]">
                 Approximate Visual Reference Available (ESTIMATED)
               </span>
             </div>
             <VenueProvenanceBadge status="ESTIMATED" compact />
           </div>
           <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-            An approximate 3D model reconstructed from Populous, Walter P Moore, and Wikimedia Commons visual references (<code className="font-mono text-text-primary">v{NMS_ESTIMATED_REFERENCE_MANIFEST.modelVersion}</code>, {(NMS_ESTIMATED_REFERENCE_MANIFEST.fileSizeBytes / 1024).toFixed(0)} KB GLB) is available strictly as an <strong className="text-[#FFD796]">ESTIMATED reference visualization</strong>—not a surveyed operational digital twin.
+            An approximate 3D model reconstructed from Populous, Walter P Moore, and Wikimedia Commons visual references (<code className="font-mono text-text-primary">v{NMS_ESTIMATED_REFERENCE_MANIFEST.modelVersion}</code>, {(NMS_ESTIMATED_REFERENCE_MANIFEST.fileSizeBytes / 1024).toFixed(0)} KB GLB) is available strictly as an <strong className="text-[#FDE68A]">ESTIMATED reference visualization</strong>—not a surveyed operational digital twin.
           </p>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-mono text-[11px] text-text-secondary">
@@ -98,12 +98,11 @@ export function DigitalTwinEmptyState({
         </div>
       )}
 
-      {/* Coordinate & Contract Readiness Summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="rounded-xl bg-surface-primary/80 border border-[rgba(130,144,168,0.18)] p-4 space-y-2">
+        <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-text-secondary flex items-center gap-1.5">
-              <Globe2 className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+              <Globe2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
               Coordinate Reference Readiness
             </span>
             <VenueProvenanceBadge
@@ -112,11 +111,11 @@ export function DigitalTwinEmptyState({
             />
           </div>
           {spatialFrame.crsVerified ? (
-            <p className="text-xs font-mono text-[#7AE8BE]">
+            <p className="text-xs font-mono text-[#6EE7B7]">
               EPSG:{spatialFrame.projectedSrid ?? spatialFrame.geographicSrid} ({spatialFrame.unitOfMeasure}) • v{spatialFrame.coordinateVersion}
             </p>
           ) : (
-            <p className="text-xs font-mono text-[#FFD796]">
+            <p className="text-xs font-mono text-[#FDE68A]">
               No VERIFIED public coordinate reference frame available.
             </p>
           )}
@@ -125,14 +124,14 @@ export function DigitalTwinEmptyState({
           </p>
         </div>
 
-        <div className="rounded-xl bg-surface-primary/80 border border-[rgba(130,144,168,0.18)] p-4 space-y-2">
+        <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wider text-text-secondary flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+              <Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
               3D Asset Contract Status
             </span>
             {validation.dracoVersion && (
-              <span className="font-mono text-[11px] text-text-primary bg-surface-secondary border border-[rgba(130,144,168,0.2)] px-2 py-0.5 rounded">
+              <span className="font-mono text-[11px] text-text-primary bg-[#141923] border border-white/[0.12] px-2.5 py-0.5 rounded-full">
                 Draco v{validation.dracoVersion}
               </span>
             )}
@@ -147,7 +146,7 @@ export function DigitalTwinEmptyState({
       </div>
 
       {!webglSupported && (
-        <div className="rounded-xl border border-[#FFB547]/35 bg-[#FFB547]/10 p-3 flex items-center gap-2 text-xs text-[#FFD796]">
+        <div className="rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-3.5 flex items-center gap-2 text-xs text-[#FEF3C7]">
           <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>
             WebGL rendering context is unavailable in this environment; 2D Venue Explorer remains active.

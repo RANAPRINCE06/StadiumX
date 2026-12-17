@@ -19,7 +19,7 @@ export function RoutePreferencesPanel({
   return (
     <section className="sx-surface rounded-2xl p-5 border border-[rgba(130,144,168,0.2)] space-y-4">
       <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+        <div className="w-8 h-8 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30 flex items-center justify-center text-[#34D399]">
           <SlidersHorizontal className="w-4 h-4" />
         </div>
         <div>
@@ -46,7 +46,7 @@ export function RoutePreferencesPanel({
             checked={avoidStairs}
             disabled={isWheelchair}
             onChange={(e) => onChange({ ...preferences, avoidStairs: e.target.checked })}
-            className="mt-1 h-4 w-4 accent-cyan-400"
+            className="mt-1 h-4 w-4 accent-[#10B981]"
           />
         </label>
 
@@ -61,7 +61,7 @@ export function RoutePreferencesPanel({
             type="checkbox"
             checked={preferElevator}
             onChange={(e) => onChange({ ...preferences, preferElevator: e.target.checked })}
-            className="mt-1 h-4 w-4 accent-cyan-400"
+            className="mt-1 h-4 w-4 accent-[#10B981]"
           />
         </label>
 
@@ -78,7 +78,7 @@ export function RoutePreferencesPanel({
             checked={accessibleOnly}
             disabled={isWheelchair}
             onChange={(e) => onChange({ ...preferences, accessibleOnly: e.target.checked })}
-            className="mt-1 h-4 w-4 accent-cyan-400"
+            className="mt-1 h-4 w-4 accent-[#10B981]"
           />
         </label>
       </div>
@@ -99,7 +99,7 @@ export function RoutePreferencesPanel({
               algorithm: e.target.value as RoutingAlgorithm,
             })
           }
-          className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+          className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#10B981]"
         >
           <option value="ASTAR">ASTAR (Admissible Heuristic Shortest Path)</option>
           <option value="DIJKSTRA">DIJKSTRA (Exact Uniform-Cost Search)</option>

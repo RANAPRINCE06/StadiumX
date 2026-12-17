@@ -113,7 +113,7 @@ export default function EventScheduler({
 
           <Button
             variant="secondary"
-            leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+            leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
             onClick={() => setCurrentScreen('venues')}
           >
             Return to Venue Explorer
@@ -198,7 +198,7 @@ export default function EventScheduler({
             <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 variant="secondary"
-                leftIcon={<Compass className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
                 onClick={() => setCurrentScreen('venues')}
               >
                 Explore 3D Venues
@@ -249,7 +249,7 @@ export default function EventScheduler({
                   label: 'Stadium Venue',
                   value: (
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                      <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                      <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                       <span>
                         {evt.venueName} ({evt.location})
                       </span>
@@ -261,7 +261,7 @@ export default function EventScheduler({
                   label: 'Scheduled Window',
                   value: (
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs">
-                      <Clock className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                      <Clock className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                       <span>
                         Date: {evt.date} • Time: {evt.time}
                       </span>
@@ -289,7 +289,7 @@ export default function EventScheduler({
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="e.g. Semi-Final Sample Slot"
-              className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+              className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#10B981]/60"
             />
           </FormField>
 
@@ -304,7 +304,7 @@ export default function EventScheduler({
                   venueName: e.target.options[e.target.selectedIndex].text,
                 })
               }
-              className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+              className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#10B981]/60"
             >
               <option value="wembley">Wembley Stadium (London)</option>
               <option value="modi">Narendra Modi Stadium (Ahmedabad)</option>
@@ -320,7 +320,7 @@ export default function EventScheduler({
                 required
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#10B981]/60"
               />
             </FormField>
 
@@ -331,7 +331,7 @@ export default function EventScheduler({
                 required
                 value={formData.time}
                 onChange={(e) => setFormData({ ...formData, time: e.target.value })}
-                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#10B981]/60"
               />
             </FormField>
           </div>

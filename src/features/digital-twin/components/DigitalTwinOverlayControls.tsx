@@ -72,7 +72,7 @@ export function DigitalTwinOverlayControls({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+            <Layers className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
             <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
               Level Context &amp; Geometry Coverage
             </h3>
@@ -98,9 +98,9 @@ export function DigitalTwinOverlayControls({
               onClick={() => onSelectLevel?.(null)}
               aria-pressed={selectedLevelId === null}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-default',
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] disabled:cursor-default',
                 selectedLevelId === null
-                  ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
+                  ? 'border-[#10B981]/60 bg-[#10B981]/20 text-[#A7F3D0]'
                   : 'border-white/10 bg-black/50 text-zinc-300 hover:border-white/25',
               )}
             >
@@ -118,9 +118,9 @@ export function DigitalTwinOverlayControls({
                   onClick={() => onSelectLevel?.(isSelected ? null : lvl.levelId)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-default',
+                    'inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] disabled:cursor-default',
                     isSelected
-                      ? 'border-cyan-400/60 bg-cyan-500/20 text-white'
+                      ? 'border-[#10B981]/60 bg-[#10B981]/20 text-white'
                       : 'border-white/10 bg-black/40 text-zinc-300 hover:border-white/25',
                   )}
                 >
@@ -180,7 +180,7 @@ export function DigitalTwinOverlayControls({
                 onSelectOverlay(null);
                 onSelectSection(null);
               }}
-              className="rounded-lg border border-white/15 bg-black/60 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="rounded-full border border-white/15 bg-black/60 hover:bg-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
             >
               Clear Selection
             </button>
@@ -194,13 +194,13 @@ export function DigitalTwinOverlayControls({
             onClick={() => onToggleCategory('gates')}
             aria-pressed={overlayVisibility.gates}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
               overlayVisibility.gates
-                ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-200'
+                ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#A7F3D0]'
                 : 'border-white/10 bg-black/40 text-zinc-400',
             )}
           >
-            <span className="w-2.5 h-2.5 rotate-45 bg-cyan-400 inline-block" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rotate-45 bg-[#34D399] inline-block" aria-hidden="true" />
             <DoorOpen className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Gates ({overlays.gatesCount})</span>
           </button>
@@ -210,7 +210,7 @@ export function DigitalTwinOverlayControls({
             onClick={() => onToggleCategory('facilities')}
             aria-pressed={overlayVisibility.facilities}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
               overlayVisibility.facilities
                 ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
                 : 'border-white/10 bg-black/40 text-zinc-400',
@@ -226,7 +226,7 @@ export function DigitalTwinOverlayControls({
             onClick={() => onToggleCategory('sections')}
             aria-pressed={overlayVisibility.sections}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
               overlayVisibility.sections
                 ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
                 : 'border-white/10 bg-black/40 text-zinc-400',
@@ -272,7 +272,7 @@ export function DigitalTwinOverlayControls({
                   onClick={() => onSelectOverlay(isSelected ? null : marker.id)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'text-left rounded-lg border p-2.5 transition-colors space-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                    'text-left rounded-xl border p-2.5 transition-colors space-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                     isSelected
                       ? 'border-emerald-400/60 bg-emerald-500/15'
                       : 'border-white/10 bg-black/50 hover:border-white/25',
@@ -283,7 +283,7 @@ export function DigitalTwinOverlayControls({
                       <MapPin
                         className={cn(
                           'w-3 h-3 shrink-0',
-                          marker.category === 'gates' ? 'text-cyan-400' : 'text-amber-400',
+                          marker.category === 'gates' ? 'text-[#34D399]' : 'text-amber-400',
                         )}
                         aria-hidden="true"
                       />
@@ -319,7 +319,7 @@ export function DigitalTwinOverlayControls({
                     onClick={() => onSelectSection(isSelected ? null : section)}
                     aria-pressed={isSelected}
                     className={cn(
-                      'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                      'inline-flex items-center gap-2 rounded-full border px-2.5 py-1 font-mono text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                       isSelected
                         ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200'
                         : 'border-white/10 bg-black/40 text-zinc-300 hover:border-white/25',

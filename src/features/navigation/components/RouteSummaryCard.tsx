@@ -33,7 +33,7 @@ export function RouteSummaryCard({
         'sx-surface rounded-2xl p-6 space-y-5',
         route.isSimulation
           ? 'border-[#FFB547]/50'
-          : 'border-[#00D9FF]/35',
+          : 'border-[#10B981]/35',
       )}
       aria-label="Route summary"
     >
@@ -57,7 +57,7 @@ export function RouteSummaryCard({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-400">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-[#34D399]">
               <RouteIcon className="w-3.5 h-3.5" />
               Computed Route Summary
             </span>
@@ -72,14 +72,14 @@ export function RouteSummaryCard({
               </span>
             )}
             {route.isWheelchairAccessible && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-mono text-[10px] font-bold uppercase tracking-wider">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/30 text-[#6EE7B7] font-mono text-[10px] font-bold uppercase tracking-wider">
                 <Accessibility className="w-3 h-3" />
                 Step-Free Accessible
               </span>
             )}
           </div>
           <h2 className="font-headline font-black text-xl text-white tracking-tight">
-            {originLabel} <span className="text-cyan-400 mx-1">→</span> {destinationLabel}
+            {originLabel} <span className="text-[#34D399] mx-1">→</span> {destinationLabel}
           </h2>
         </div>
 
@@ -103,7 +103,7 @@ export function RouteSummaryCard({
 
         <div className="rounded-xl bg-black/50 border border-white/10 p-3.5">
           <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1 mb-1">
-            <Clock className="w-3 h-3 text-cyan-400" />
+            <Clock className="w-3 h-3 text-[#34D399]" />
             Est. Duration
           </span>
           <span className="font-headline font-black text-2xl text-white">
@@ -113,17 +113,17 @@ export function RouteSummaryCard({
 
         <div className="rounded-xl bg-black/50 border border-white/10 p-3.5">
           <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1 mb-1">
-            <Navigation className="w-3 h-3 text-cyan-400" />
+            <Navigation className="w-3 h-3 text-[#34D399]" />
             Travel Mode
           </span>
-          <span className="font-mono font-bold text-sm text-cyan-300 uppercase">
+          <span className="font-mono font-bold text-sm text-[#6EE7B7] uppercase">
             {route.travelMode ?? '—'}
           </span>
         </div>
 
         <div className="rounded-xl bg-black/50 border border-white/10 p-3.5">
           <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-400 flex items-center gap-1 mb-1">
-            <Cpu className="w-3 h-3 text-cyan-400" />
+            <Cpu className="w-3 h-3 text-[#34D399]" />
             Algorithm
           </span>
           <span className="font-mono font-bold text-sm text-white uppercase">

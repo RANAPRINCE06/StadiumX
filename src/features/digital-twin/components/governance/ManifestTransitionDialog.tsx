@@ -76,7 +76,7 @@ export function ManifestTransitionDialog({
     publish: {
       title: `Publish 3D Model — v${manifest.modelVersion}`,
       confirmLabel: 'Confirm Publication (PUBLISHED)',
-      toneClass: 'bg-cyan-500 hover:bg-cyan-400 text-black',
+      toneClass: 'bg-[#10B981] hover:bg-[#34D399] text-[#03140D]',
       icon: CheckCircle2,
     },
     reject: {
@@ -121,7 +121,7 @@ export function ManifestTransitionDialog({
       <div className="w-full max-w-lg rounded-2xl border border-[rgba(130,144,168,0.28)] sx-surface-elevated p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2.5">
-            <Icon className="w-5 h-5 text-cyan-300 shrink-0" aria-hidden="true" />
+            <Icon className="w-5 h-5 text-[#6EE7B7] shrink-0" aria-hidden="true" />
             <h2
               id="transition-dialog-title"
               className="font-headline font-bold text-base uppercase tracking-wider text-white"
@@ -200,7 +200,7 @@ export function ManifestTransitionDialog({
                     ? 'Explain reason for removing published model from public visibility...'
                     : 'Optional verification notes (e.g., surveyor sign-off reference)...'
               }
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
             />
             {validationError && (
               <p className="text-[11px] text-red-300 mt-1" role="alert">

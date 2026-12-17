@@ -308,7 +308,7 @@ export function MatchdayCompanionPanel({
               <Button
                 variant="ghost"
                 size="sm"
-                leftIcon={<Building2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<Building2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
                 onClick={() => handleOpenVenueExplorer('2d', 'facilities')}
               >
                 Explore Facilities
@@ -380,7 +380,7 @@ export function MatchdayCompanionPanel({
         )}
 
         <div className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 px-4 py-3 text-xs text-text-secondary flex items-start gap-2.5">
-          <DoorOpen className="w-4 h-4 text-[#00D9FF] shrink-0 mt-0.5" aria-hidden="true" />
+          <DoorOpen className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
           <span>{fullState.seat.reason}</span>
         </div>
       </SurfaceCard>
@@ -395,7 +395,7 @@ export function MatchdayCompanionPanel({
               <Button
                 variant="secondary"
                 size="sm"
-                leftIcon={<Utensils className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<Utensils className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                 onClick={() => setCurrentScreen('canteen')}
               >
                 Digital Canteen
@@ -437,7 +437,7 @@ export function MatchdayCompanionPanel({
                     </span>
                     <VenueProvenanceBadge status={facility.provenanceStatus} compact />
                   </div>
-                  <div className="font-mono text-[11px] text-[#00D9FF]">
+                  <div className="font-mono text-[11px] text-[#34D399]">
                     {facility.facilityType.replace(/_/g, ' ')} • {facility.operatingStatus}
                   </div>
                   {facility.accessibilityAttributes && (
@@ -487,7 +487,7 @@ export function MatchdayCompanionPanel({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-headline font-semibold text-xs text-text-primary inline-flex items-center gap-1.5">
-                      <Radio className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                      <Radio className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                       {alert.title}
                     </span>
                     <StatusBadge

@@ -129,7 +129,7 @@ describe('Global StadiumX Branding & Logo Component', () => {
         <div>Body</div>
       </Layout>,
     );
-    expect(layoutHtml).toContain(STADIUMX_LOGO_ASSETS.full);
+    expect(layoutHtml).not.toContain(STADIUMX_LOGO_ASSETS.full);
     expect(layoutHtml).toContain(STADIUMX_LOGO_ASSETS.mark);
 
     const loginHtml = renderToStaticMarkup(<Login onLogin={vi.fn()} />);

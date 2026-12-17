@@ -196,7 +196,7 @@ export const ORDER_STATUS_META: Record<
   },
   preparing: {
     label: 'Preparing',
-    toneClass: 'border-cyan-400/35 bg-cyan-500/10 text-cyan-200',
+    toneClass: 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200',
   },
   ready: {
     label: 'Ready for Pickup',

@@ -61,7 +61,7 @@ export interface SpatialReviewWorkspaceProps {
 }
 
 const CHANGE_BADGE_CLASS: Record<string, string> = {
-  ADDED: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
+  ADDED: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200',
   MODIFIED: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
   CONFLICT: 'border-red-400/40 bg-red-500/15 text-red-200',
   POTENTIAL_REMOVAL: 'border-purple-400/40 bg-purple-500/15 text-purple-200',
@@ -283,7 +283,7 @@ export default function SpatialReviewWorkspace({
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+              leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
               onClick={() => {
                 void packagesQuery.refetch();
                 void reviewQuery.refetch();
@@ -329,7 +329,7 @@ export default function SpatialReviewWorkspace({
               setSelectedFeatureId(null);
             }}
             disabled={packages.length === 0}
-            className="w-full min-h-10 rounded-xl border border-[rgba(130,144,168,0.24)] bg-surface-primary px-3 py-2 font-mono text-xs text-text-primary focus:border-[#00D9FF]/60 focus:outline-none disabled:opacity-50"
+            className="w-full min-h-10 rounded-xl border border-white/[0.12] bg-surface-primary px-3 py-2 font-mono text-xs text-text-primary focus:border-[#10B981]/60 focus:outline-none disabled:opacity-50"
           >
             {packages.length === 0 ? (
               <option value="">No submitted onboarding packages found for this venue</option>
@@ -422,7 +422,7 @@ export default function SpatialReviewWorkspace({
                       id="spatial-review-level-filter"
                       value={levelFilter}
                       onChange={(e) => setLevelFilter(e.target.value)}
-                      className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                      className="w-full min-h-9 rounded-xl border border-white/[0.12] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#10B981]/60"
                     >
                       <option value="ALL">All Levels ({availableLevels.length})</option>
                       {availableLevels.map(([idx, name]) => (
@@ -438,7 +438,7 @@ export default function SpatialReviewWorkspace({
                       id="spatial-review-entity-filter"
                       value={entityFilter}
                       onChange={(e) => setEntityFilter(e.target.value)}
-                      className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                      className="w-full min-h-9 rounded-xl border border-white/[0.12] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#10B981]/60"
                     >
                       <option value="ALL">All Spatial Entities</option>
                       <option value="SEATING_SECTION">Seating Sections</option>
@@ -453,7 +453,7 @@ export default function SpatialReviewWorkspace({
                       id="spatial-review-status-filter"
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                      className="w-full min-h-9 rounded-xl border border-white/[0.12] bg-surface-primary px-2.5 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-[#10B981]/60"
                     >
                       <option value="ALL">All Statuses</option>
                       <option value="HAS_ISSUES">Flagged Errors / Warnings Only</option>
@@ -490,8 +490,8 @@ export default function SpatialReviewWorkspace({
                           onClick={() => setSelectedFeatureId(feat.featureId)}
                           className={`text-left rounded-xl border p-2.5 transition-colors cursor-pointer ${
                             active
-                              ? 'border-[#00D9FF]/60 bg-[#00D9FF]/12'
-                              : 'border-[rgba(130,144,168,0.16)] bg-surface-primary/80 hover:border-[#00D9FF]/35'
+                              ? 'border-[#10B981]/60 bg-[#10B981]/12'
+                              : 'border-white/[0.08] bg-surface-primary/80 hover:border-[#10B981]/35'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -624,7 +624,7 @@ export default function SpatialReviewWorkspace({
                           onChange={(e) =>
                             setReviewDecision(e.target.value as OnboardingReviewDecision)
                           }
-                          className="w-full min-h-10 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-3 py-2 font-mono text-xs text-text-primary focus:outline-none focus:border-[#00D9FF]/60"
+                          className="w-full min-h-10 rounded-xl border border-white/[0.12] bg-surface-primary px-3 py-2 font-mono text-xs text-text-primary focus:outline-none focus:border-[#10B981]/60"
                         >
                           <option value="APPROVED_FOR_VERIFICATION">
                             APPROVED_FOR_VERIFICATION (Ready for Admin)
@@ -645,7 +645,7 @@ export default function SpatialReviewWorkspace({
                           value={reviewNotes}
                           onChange={(e) => setReviewNotes(e.target.value)}
                           placeholder="Document coordinate accuracy, overlap assessment, or resurvey requirements..."
-                          className="w-full rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-2.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
+                          className="w-full rounded-xl border border-white/[0.12] bg-surface-primary p-2.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#10B981]/60"
                         />
                       </FormField>
 
@@ -685,14 +685,14 @@ export default function SpatialReviewWorkspace({
                         onChange={(e) => setAdminReason(e.target.value)}
                         aria-label="Admin verification or rejection reason"
                         placeholder="Verification note, rejection reason, or withdrawal reason..."
-                        className="w-full min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-3 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]/60"
+                        className="w-full min-h-9 rounded-xl border border-white/[0.12] bg-surface-primary px-3 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#10B981]/60"
                       />
                       <div className="flex flex-wrap gap-2">
                         {pkg.status === 'PENDING_VERIFICATION' && (
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                            leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                             onClick={() => void handleAdminLifecycle('verify')}
                           >
                             Verify
@@ -771,7 +771,7 @@ export default function SpatialReviewWorkspace({
                           >
                             [{iss.severity}]
                           </span>
-                          <span className="text-[#00D9FF]">{iss.entityScope}</span>
+                          <span className="text-[#34D399]">{iss.entityScope}</span>
                           {iss.identifier && (
                             <span className="text-text-secondary">({iss.identifier})</span>
                           )}
@@ -827,7 +827,7 @@ export default function SpatialReviewWorkspace({
                             <span className="text-text-secondary">• {item.entityScope}</span>
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
-                            <div className="text-[#8CEEFF]">
+                            <div className="text-[#6EE7B7]">
                               Submitted: {item.submittedSummary ?? 'Not included in package'}
                             </div>
                             <div className="text-text-secondary">
@@ -863,7 +863,7 @@ export default function SpatialReviewWorkspace({
                       <SurfaceCard tone="subtle" padding="sm" className="space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-bold text-[#00D9FF]">{entry.actionType}</span>
+                            <span className="font-bold text-[#34D399]">{entry.actionType}</span>
                             {entry.decision && (
                               <StatusBadge tone="info" className="font-mono text-[10px]">
                                 {entry.decision}

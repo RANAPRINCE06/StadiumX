@@ -70,12 +70,12 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
   const syncBadge = SYNC_STATUS_META[summary.backendSyncStatus];
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       {/* Header Banner */}
       <SurfaceCard tone="default" padding="lg">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="w-16 h-16 rounded-2xl border border-[#00D9FF]/35 bg-[#00D9FF]/10 flex items-center justify-center overflow-hidden shrink-0">
+            <div className="w-16 h-16 rounded-2xl border border-[#10B981]/35 bg-[#10B981]/10 flex items-center justify-center overflow-hidden shrink-0">
               {user?.photoURL ? (
                 <img
                   src={user.photoURL}
@@ -83,13 +83,13 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <UserCircle2 className="w-8 h-8 text-[#00D9FF]" aria-hidden="true" />
+                <UserCircle2 className="w-8 h-8 text-[#34D399]" aria-hidden="true" />
               )}
             </div>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <StadiumXLogo variant="icon" size="xs" decorative />
-                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#00D9FF]">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#34D399]">
                   Identity &amp; Session Diagnostics
                 </span>
                 <StatusBadge tone={syncBadge.tone}>{syncBadge.label}</StatusBadge>
@@ -99,7 +99,7 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
               </h1>
               <div className="text-xs sm:text-sm text-text-secondary flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-1.5 font-mono text-text-primary">
-                  <Mail className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                  <Mail className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                   {summary.email}
                 </span>
                 {summary.backendStatus && (
@@ -118,7 +118,7 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
                   variant="secondary"
                   size="sm"
                   onClick={() => setCurrentScreen('tickets')}
-                  leftIcon={<TicketIcon className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                  leftIcon={<TicketIcon className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                 >
                   My Tickets
                 </Button>
@@ -126,7 +126,7 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
                   variant="secondary"
                   size="sm"
                   onClick={() => setCurrentScreen('venues')}
-                  leftIcon={<Box className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                  leftIcon={<Box className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                 >
                   Venue Explorer
                 </Button>
@@ -171,9 +171,9 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
       {/* Diagnostics Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SurfaceCard tone="default" padding="md" className="space-y-5">
-          <div className="flex items-center justify-between border-b border-[rgba(130,144,168,0.16)] pb-4">
+          <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
             <div className="flex items-center gap-2.5">
-              <UserCheck className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+              <UserCheck className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
               <h2 className="font-headline font-bold text-base text-text-primary">
                 Firebase Authentication Session
               </h2>
@@ -193,7 +193,7 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
               {
                 id: 'uid',
                 label: 'Firebase UID',
-                value: <span className="font-mono text-xs text-[#8CEEFF]">{summary.firebaseUid}</span>,
+                value: <span className="font-mono text-xs text-[#6EE7B7]">{summary.firebaseUid}</span>,
               },
               {
                 id: 'ui-role',
@@ -213,7 +213,7 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
               </h2>
             </div>
             {summary.backendSyncStatus === 'loading' ? (
-              <RefreshCw className="w-4 h-4 text-[#00D9FF] animate-spin" aria-hidden="true" />
+              <RefreshCw className="w-4 h-4 text-[#34D399] animate-spin" aria-hidden="true" />
             ) : summary.backendSyncStatus === 'authenticated' ? (
               <CheckCircle2 className="w-4 h-4 text-[#16C784]" aria-hidden="true" />
             ) : (
@@ -228,7 +228,7 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
                 id: 'role',
                 label: 'Authoritative Backend Role',
                 value: (
-                  <span className="font-mono text-[#00D9FF]">
+                  <span className="font-mono text-[#34D399]">
                     {summary.backendRole ?? 'Unavailable'}
                   </span>
                 ),
@@ -265,8 +265,8 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
             ]}
           />
 
-          <div className="rounded-xl border border-[rgba(130,144,168,0.18)] bg-surface-primary/80 p-4 flex items-start gap-3">
-            <Shield className="w-4 h-4 text-[#00D9FF] shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="rounded-xl border border-white/[0.08] bg-surface-primary/80 p-4 flex items-start gap-3">
+            <Shield className="w-4 h-4 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-xs text-text-secondary leading-relaxed">
               {summary.roleAlignmentNote}
             </p>
@@ -276,13 +276,13 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
 
       {/* Security & Token Hygiene Notice */}
       <SurfaceCard tone="default" padding="sm" className="flex items-start gap-3">
-        <KeyRound className="w-5 h-5 text-[#00D9FF] shrink-0 mt-0.5" aria-hidden="true" />
+        <KeyRound className="w-5 h-5 text-[#34D399] shrink-0 mt-0.5" aria-hidden="true" />
         <div className="space-y-1">
           <h3 className="font-headline text-xs font-bold uppercase tracking-wider text-text-primary">
             Credential &amp; Token Protection
           </h3>
           <p className="text-xs text-text-secondary leading-relaxed">
-            StadiumX never prints Firebase ID tokens, OAuth bearer strings, or service-account credentials in Session Diagnostics. Bearer authorization headers are attached automatically inside <code className="font-mono text-[#00D9FF]">springFetch()</code> during authenticated requests.
+            StadiumX never prints Firebase ID tokens, OAuth bearer strings, or service-account credentials in Session Diagnostics. Bearer authorization headers are attached automatically inside <code className="font-mono text-[#34D399]">springFetch()</code> during authenticated requests.
           </p>
         </div>
       </SurfaceCard>

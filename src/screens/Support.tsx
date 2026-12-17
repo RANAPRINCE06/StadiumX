@@ -51,7 +51,7 @@ export default function Support() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Matchday Companion • Support Desk"
         title="Support & Engineering Desk"
@@ -75,7 +75,7 @@ export default function Support() {
               variant="secondary"
               size="sm"
               onClick={() => setCurrentScreen('profile')}
-              leftIcon={<UserCircle2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+              leftIcon={<UserCircle2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
             >
               View Session Diagnostics
             </Button>
@@ -87,7 +87,7 @@ export default function Support() {
         <SurfaceCard tone="default" padding="lg" className="lg:col-span-7">
           <form onSubmit={handleSubmit} className="space-y-5">
             <div className="flex items-center gap-2.5 pb-2 border-b border-[rgba(130,144,168,0.16)]">
-              <LifeBuoy className="w-5 h-5 text-[#00D9FF]" aria-hidden="true" />
+              <LifeBuoy className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
               <h2 className="font-headline font-bold text-lg text-text-primary">
                 Submit Venue or App Feedback
               </h2>
@@ -98,7 +98,7 @@ export default function Support() {
                 id="support-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-[#00D9FF]"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-[#10B981]"
               >
                 <option value="Ticketing & QR">Ticketing &amp; QR Entry</option>
                 <option value="Indoor Wayfinding">Indoor Wayfinding &amp; Gates</option>
@@ -118,7 +118,7 @@ export default function Support() {
                   setSubject(e.target.value);
                   if (status === 'success') setStatus('idle');
                 }}
-                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF]"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#10B981]"
               />
             </FormField>
 
@@ -133,7 +133,7 @@ export default function Support() {
                   setMessage(e.target.value);
                   if (status === 'success') setStatus('idle');
                 }}
-                className="w-full rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] p-3.5 text-sm text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#00D9FF] resize-none"
+                className="w-full rounded-xl bg-surface-primary border border-white/[0.12] p-3.5 text-sm text-text-primary placeholder:text-text-secondary/75 focus:outline-none focus:border-[#10B981] resize-none"
               />
             </FormField>
 
@@ -179,7 +179,7 @@ export default function Support() {
                   id: 'sync',
                   label: 'Spring /users/me Sync',
                   value: (
-                    <span className="font-mono uppercase text-[#00D9FF]">
+                    <span className="font-mono uppercase text-[#34D399]">
                       {backendSyncStatus}
                     </span>
                   ),
@@ -187,17 +187,17 @@ export default function Support() {
               ]}
             />
 
-            <div className="space-y-3 pt-2 border-t border-[rgba(130,144,168,0.16)] text-xs text-text-secondary">
+            <div className="space-y-3 pt-2 border-t border-white/[0.08] text-xs text-text-secondary">
               <div className="flex items-center gap-3">
-                <MapPin className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                <MapPin className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                 <span>StadiumX Venue Operations Desk</span>
               </div>
               <div className="flex items-center gap-3">
-                <Phone className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                <Phone className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                 <span>Concourse Ops Extension (Sample)</span>
               </div>
               <div className="flex items-center gap-3">
-                <Mail className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                <Mail className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                 <span>support@stadiumx.example</span>
               </div>
             </div>

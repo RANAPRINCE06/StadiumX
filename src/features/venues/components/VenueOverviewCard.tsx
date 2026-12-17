@@ -78,37 +78,37 @@ export function VenueOverviewCard({
     <section
       aria-label={`Venue overview for ${stadium.name}`}
       data-testid="venue-overview-card"
-      className="sx-surface rounded-2xl p-6 space-y-5"
+      className="sx-surface rounded-3xl p-6 sm:p-7 space-y-5"
     >
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-white/10 pb-4">
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-white/[0.08] pb-5">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-2xl font-headline font-black uppercase tracking-tight text-white">
+            <h2 className="text-2xl font-headline font-bold tracking-tight text-text-primary">
               {stadium.name}
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 font-mono text-xs font-bold text-cyan-300">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 font-mono text-xs font-bold text-[#6EE7B7]">
               {stadium.code}
             </span>
             {stadium.status && (
-              <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 font-mono text-[10px] uppercase tracking-widest text-zinc-200">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.12] font-mono text-[10px] uppercase tracking-widest text-text-secondary">
                 {stadium.status}
               </span>
             )}
           </div>
           {stadium.description && (
-            <p className="text-xs text-zinc-300 leading-relaxed max-w-3xl">
+            <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-3xl">
               {stadium.description}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-400 pt-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary pt-1">
             <span className="flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+              <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
               {[stadium.address, stadium.city, stadium.state, stadium.country]
                 .filter((part): part is string => Boolean(part && part.trim()))
                 .join(', ') || 'Location details unavailable'}
             </span>
             {stadium.timezone && (
-              <span className="font-mono text-[11px] text-zinc-400">
+              <span className="font-mono text-[11px] text-text-secondary/80">
                 TZ: {stadium.timezone}
               </span>
             )}
@@ -131,9 +131,9 @@ export function VenueOverviewCard({
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            <div className="rounded-xl bg-surface-primary/90 border border-[rgba(130,144,168,0.18)] p-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
-                <Users className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+            <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-text-secondary">
+                <Users className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                 Seated Capacity
               </div>
               <p className="text-lg font-mono font-bold text-text-primary">
@@ -143,56 +143,56 @@ export function VenueOverviewCard({
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
-                <Globe2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-text-secondary">
+                <Globe2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                 Geographic Center (WGS84)
               </div>
-              <p className="text-xs font-mono font-semibold text-white">
+              <p className="text-xs font-mono font-semibold text-text-primary">
                 {hasGeoCenter
                   ? `${stadium.latitude?.toFixed(5)}°, ${stadium.longitude?.toFixed(5)}°`
                   : 'Not provided'}
               </p>
-              <p className="text-[10px] font-mono text-zinc-400">
+              <p className="text-[10px] font-mono text-text-secondary">
                 {hasGeoCenter ? 'EPSG:4326 Stadium Reference Point' : 'No centroid stored'}
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
-                <Layers className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-text-secondary">
+                <Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                 Structural Levels
               </div>
-              <p className="text-lg font-mono font-bold text-white">
+              <p className="text-lg font-mono font-bold text-text-primary">
                 {levels.length} {levels.length === 1 ? 'Level' : 'Levels'}
               </p>
-              <p className="text-[10px] font-mono text-zinc-400">
+              <p className="text-[10px] font-mono text-text-secondary">
                 {levels.length > 0
                   ? `${Math.min(...levels.map((l) => l.elevationMeters))}m to ${Math.max(...levels.map((l) => l.elevationMeters))}m`
                   : 'No levels published'}
               </p>
             </div>
 
-            <div className="rounded-xl bg-black/45 border border-white/10 p-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400">
-                <Navigation2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-text-secondary">
+                <Navigation2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                 Coordinate Reference
               </div>
               {crs && coordinateReferenceState?.isVerified ? (
                 <>
-                  <p className="text-xs font-mono font-bold text-emerald-300">
+                  <p className="text-xs font-mono font-bold text-[#6EE7B7]">
                     EPSG:{crs.projectedSrid ?? crs.geographicSrid} ({crs.unitOfMeasure})
                   </p>
-                  <p className="text-[10px] font-mono text-zinc-400">
+                  <p className="text-[10px] font-mono text-text-secondary">
                     v{crs.coordinateVersion} • Bearing {crs.trueNorthBearingDegrees}°
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="text-xs font-mono font-bold text-amber-300">
+                  <p className="text-xs font-mono font-bold text-[#FDE68A]">
                     Unavailable / Unverified
                   </p>
-                  <p className="text-[10px] font-mono text-zinc-400">
+                  <p className="text-[10px] font-mono text-text-secondary">
                     No verified public CRS published
                   </p>
                 </>
@@ -200,7 +200,6 @@ export function VenueOverviewCard({
             </div>
           </div>
 
-          {/* Verified Public Structure Counts Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {(
               [
@@ -234,15 +233,15 @@ export function VenueOverviewCard({
                   type="button"
                   disabled={!onOpenStructureTab}
                   onClick={() => onOpenStructureTab?.(entry.tab)}
-                  className="text-left rounded-xl border border-white/10 bg-black/35 hover:border-cyan-400/40 px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                  className="text-left rounded-2xl border border-white/[0.08] bg-[#0B0E14]/90 hover:border-[#10B981]/45 px-4 py-3 flex items-center justify-between gap-2 transition-colors disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
                 >
-                  <div className="flex items-center gap-2">
-                    <Icon className="w-3.5 h-3.5 text-cyan-400 shrink-0" aria-hidden="true" />
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                     <div>
-                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-text-secondary">
                         {entry.label}
                       </p>
-                      <p className="font-mono text-xs font-bold text-white">
+                      <p className="font-mono text-xs font-bold text-text-primary">
                         {entry.count > 0
                           ? `${entry.count} Published`
                           : entry.availability === 'unavailable'
@@ -252,7 +251,7 @@ export function VenueOverviewCard({
                     </div>
                   </div>
                   {onOpenStructureTab && (
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
+                    <ArrowRight className="w-3.5 h-3.5 text-text-secondary shrink-0" aria-hidden="true" />
                   )}
                 </button>
               );
@@ -260,11 +259,11 @@ export function VenueOverviewCard({
           </div>
 
           {readiness3D && (
-            <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-xs text-zinc-300">
-                <Box className="w-4 h-4 text-cyan-400 shrink-0" aria-hidden="true" />
+            <div className="rounded-2xl bg-[#0B0E14]/90 border border-white/[0.08] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-text-secondary">
+                <Box className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                 <span>
-                  <strong className="font-mono uppercase tracking-wider text-white">
+                  <strong className="font-mono uppercase tracking-wider text-text-primary">
                     3D Digital Twin Status:
                   </strong>{' '}
                   {published3DModel
@@ -278,7 +277,7 @@ export function VenueOverviewCard({
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {readiness3D.model3dDracoVersion && (
-                  <span className="font-mono text-[10px] text-zinc-400 px-2 py-0.5 rounded bg-white/5 border border-white/10 w-fit">
+                  <span className="font-mono text-[10px] text-text-secondary px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.1] w-fit">
                     Draco v{readiness3D.model3dDracoVersion}
                   </span>
                 )}
@@ -286,7 +285,7 @@ export function VenueOverviewCard({
                   <button
                     type="button"
                     onClick={onOpen3DViewer}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#00D9FF] hover:bg-[#33E1FF] px-3.5 py-2 text-xs font-semibold text-[#080D18] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] hover:bg-[#34D399] px-4 py-2 text-xs font-semibold text-[#03140D] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
                   >
                     <Box className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{published3DModel ? 'Open 3D Viewer' : 'Check 3D Readiness'}</span>

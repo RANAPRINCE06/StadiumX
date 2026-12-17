@@ -43,7 +43,7 @@ export function VenueStadiumSelector({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#00D9FF]/12 border border-[#00D9FF]/30 flex items-center justify-center text-[#00D9FF]">
+          <div className="w-9 h-9 rounded-xl bg-[#10B981]/12 border border-[#10B981]/30 flex items-center justify-center text-[#34D399]">
             <Building2 className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
@@ -56,7 +56,7 @@ export function VenueStadiumSelector({
           </div>
         </div>
         {stadiums.length > 0 && (
-          <span className="text-xs font-mono text-[#8CEEFF] bg-[#00D9FF]/12 border border-[#00D9FF]/30 px-2.5 py-0.5 rounded-full">
+          <span className="text-xs font-mono text-[#6EE7B7] bg-[#10B981]/12 border border-[#10B981]/30 px-2.5 py-0.5 rounded-full">
             {stadiums.length} {stadiums.length === 1 ? 'Venue' : 'Venues'}
           </span>
         )}
@@ -91,7 +91,7 @@ export function VenueStadiumSelector({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Filter by code or city..."
-                className="w-full rounded-xl bg-black/50 border border-white/15 pl-8 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                className="w-full rounded-xl bg-black/50 border border-white/15 pl-8 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
               />
             </div>
           )}
@@ -108,7 +108,7 @@ export function VenueStadiumSelector({
               aria-label="Select stadium venue for Venue Explorer"
               value={selectedStadiumId ?? ''}
               onChange={(event) => onSelectStadium(event.target.value)}
-              className="w-full rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] transition-colors"
+              className="w-full rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] transition-colors"
             >
               <option value="" disabled>
                 Choose a stadium...
@@ -136,10 +136,10 @@ export function VenueStadiumSelector({
                     onClick={() => onSelectStadium(stadium.id)}
                     aria-pressed={isSelected}
                     className={cn(
-                      'w-full text-left rounded-xl border p-3.5 transition-all flex items-start justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
+                      'w-full text-left rounded-2xl border p-3.5 transition-all flex items-start justify-between gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
                       isSelected
-                        ? 'bg-[#00D9FF]/12 border-[#00D9FF]/50'
-                        : 'bg-surface-primary/80 border-[rgba(130,144,168,0.18)] hover:border-[#00D9FF]/35 hover:bg-surface-secondary/70',
+                        ? 'bg-[#10B981]/12 border-[#10B981]/50'
+                        : 'bg-surface-primary/80 border-white/[0.08] hover:border-[#10B981]/35 hover:bg-surface-secondary/70',
                     )}
                   >
                     <div className="min-w-0 space-y-1">
@@ -147,7 +147,7 @@ export function VenueStadiumSelector({
                         <span className="font-semibold text-sm text-white truncate">
                           {stadium.name}
                         </span>
-                        <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-white/10 text-cyan-300">
+                        <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-white/10 text-[#6EE7B7]">
                           {stadium.code}
                         </span>
                         {stadium.status && (
@@ -158,7 +158,7 @@ export function VenueStadiumSelector({
                       </div>
                       <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-cyan-400" aria-hidden="true" />
+                          <MapPin className="w-3 h-3 text-[#34D399]" aria-hidden="true" />
                           {stadium.city}
                           {stadium.country ? `, ${stadium.country}` : ''}
                         </span>

@@ -20,7 +20,7 @@ export function NavigationStatusBanner({
   className,
 }: NavigationStatusBannerProps) {
   const toneStyles: Record<NonNullable<NavigationStatusBannerProps['tone']>, string> = {
-    info: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-200',
+    info: 'bg-[#10B981]/10 border-[#10B981]/30 text-[#D1FAE5]',
     warning: 'bg-yellow-500/10 border-yellow-500/30 text-yellow-200',
     error: 'bg-red-950/50 border-red-500/40 text-red-200',
     success: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',

@@ -87,7 +87,7 @@ export function GovernanceRegistryTable({
           <button
             type="button"
             onClick={onOpenRegister}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-headline font-black text-xs uppercase tracking-wider px-3.5 py-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] hover:bg-[#34D399] text-[#03140D] font-headline font-bold text-xs uppercase tracking-wider px-4 py-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Register Draft Manifest
@@ -114,9 +114,9 @@ export function GovernanceRegistryTable({
                 onPageChange(1);
               }}
               className={cn(
-                'rounded-lg px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                'rounded-full px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                 isSelected
-                  ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
+                  ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#A7F3D0]'
                   : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/25',
               )}
             >
@@ -145,7 +145,7 @@ export function GovernanceRegistryTable({
               onChangeFilters({ ...filters, search: e.target.value });
               onPageChange(1);
             }}
-            className="w-full rounded-xl bg-black/60 border border-white/15 pl-9 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="w-full rounded-xl bg-black/60 border border-white/15 pl-9 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           />
         </div>
 
@@ -161,7 +161,7 @@ export function GovernanceRegistryTable({
               onChangeFilters({ ...filters, provenanceStatus: e.target.value });
               onPageChange(1);
             }}
-            className="w-full rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="w-full rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <option value="ALL">All Provenance</option>
             <option value="DRAFT">DRAFT</option>
@@ -186,7 +186,7 @@ export function GovernanceRegistryTable({
               onChangeFilters({ ...filters, validationStatus: e.target.value });
               onPageChange(1);
             }}
-            className="w-full rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="w-full rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <option value="ALL">All Validation</option>
             <option value="PENDING">PENDING</option>
@@ -207,7 +207,7 @@ export function GovernanceRegistryTable({
               onChangeFilters({ ...filters, assetFormat: e.target.value });
               onPageChange(1);
             }}
-            className="w-full rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="w-full rounded-xl bg-black/60 border border-white/15 px-2.5 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <option value="ALL">All Formats</option>
             <option value="GLB">GLB</option>
@@ -227,7 +227,7 @@ export function GovernanceRegistryTable({
               });
               onPageChange(1);
             }}
-            className="w-1/2 rounded-xl bg-black/60 border border-white/15 px-2 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="w-1/2 rounded-xl bg-black/60 border border-white/15 px-2 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <option value="all">Active: Any</option>
             <option value="active">Active Only</option>
@@ -244,7 +244,7 @@ export function GovernanceRegistryTable({
               });
               onPageChange(1);
             }}
-            className="w-1/2 rounded-xl bg-black/60 border border-white/15 px-2 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="w-1/2 rounded-xl bg-black/60 border border-white/15 px-2 py-2 text-[11px] font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
           >
             <option value="all">Status: Any</option>
             <option value="non_withdrawn">Not Withdrawn</option>
@@ -297,7 +297,7 @@ export function GovernanceRegistryTable({
                       onClick={() => onSelectModel(m.id)}
                       className={cn(
                         'cursor-pointer transition-colors hover:bg-white/5',
-                        isSelected && 'bg-cyan-500/10',
+                        isSelected && 'bg-[#10B981]/10',
                       )}
                     >
                       <td className="py-3 px-3 align-top">
@@ -307,7 +307,7 @@ export function GovernanceRegistryTable({
                           className="text-left focus:outline-none focus-visible:underline"
                         >
                           <div className="font-semibold text-white">{m.modelName}</div>
-                          <div className="font-mono text-[11px] text-cyan-300">
+                          <div className="font-mono text-[11px] text-[#6EE7B7]">
                             v{m.modelVersion}
                           </div>
                         </button>

@@ -248,7 +248,7 @@ export default function MyTickets() {
   const totalPages = walletQuery.data?.totalPages ?? 0;
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
         eyebrow="Matchday Companion • Pass Wallet"
         title="My Digital Tickets"
@@ -412,9 +412,9 @@ export default function MyTickets() {
                       setPassActionFeedback(null);
                     }}
                     className={cn(
-                      'w-full text-left p-5 rounded-2xl border transition-all flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
+                      'w-full text-left p-5 rounded-3xl border transition-all flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
                       isSelected
-                        ? 'sx-surface border-[#00D9FF]/55 bg-[#00D9FF]/[0.06]'
+                        ? 'sx-surface border-[#10B981]/50 bg-[#10B981]/[0.07]'
                         : 'sx-surface-interactive',
                     )}
                   >
@@ -451,7 +451,7 @@ export default function MyTickets() {
                           </strong>
                         </span>
                         <span>
-                          Tier: <strong className="text-[#00D9FF]">{ticket.tier}</strong>
+                          Tier: <strong className="text-[#34D399]">{ticket.tier}</strong>
                         </span>
                         {ticket.gateCode && (
                           <span>
@@ -462,8 +462,8 @@ export default function MyTickets() {
                     </div>
 
                     {(ticket.venueName || ticket.sectionLabel) && (
-                      <div className="text-xs text-text-secondary flex items-center gap-1.5 border-t border-[rgba(130,144,168,0.16)] pt-2.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                      <div className="text-xs text-text-secondary flex items-center gap-1.5 border-t border-white/[0.08] pt-2.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#34D399] shrink-0" aria-hidden="true" />
                         <span>
                           {[ticket.venueName, ticket.sectionLabel].filter(Boolean).join(' • ')}
                         </span>
@@ -505,9 +505,9 @@ export default function MyTickets() {
           {selectedTicket ? (
             <SurfaceCard tone="elevated" padding="none" className="overflow-hidden flex flex-col">
               {/* Top Pass Header */}
-              <div className="bg-gradient-to-br from-[#00D9FF]/12 via-surface-secondary to-surface-primary p-6 md:p-7 border-b border-[rgba(130,144,168,0.16)] flex flex-wrap justify-between items-start gap-4">
+              <div className="bg-gradient-to-br from-[#10B981]/12 via-surface-secondary to-surface-primary p-6 md:p-7 border-b border-white/[0.08] flex flex-wrap justify-between items-start gap-4">
                 <div>
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#00D9FF] flex items-center gap-1.5 mb-1.5">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#34D399] flex items-center gap-1.5 mb-1.5">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     {selectedTicket.source === 'backend_wallet'
                       ? 'Persisted Ticket Wallet Record'
@@ -518,7 +518,7 @@ export default function MyTickets() {
                   </h2>
                   {selectedTicket.venueName && (
                     <p className="text-xs sm:text-sm text-text-secondary mt-1 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                      <MapPin className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                       {selectedTicket.venueName}
                     </p>
                   )}
@@ -536,10 +536,10 @@ export default function MyTickets() {
               <div className="p-6 md:p-7 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                   <div className="md:col-span-5 flex flex-col items-center">
-                    <div className="bg-white p-4 rounded-2xl border-2 border-[#00D9FF]/45 relative">
+                    <div className="bg-white p-4 rounded-3xl border-2 border-[#10B981]/45 relative shadow-[0_0_24px_rgba(16,185,129,0.18)]">
                       <QrCode className="w-40 h-40 text-black" aria-label="Ticket pass reference graphic" />
                       {selectedTicket.status !== 'valid' && (
-                        <div className="absolute inset-0 bg-[#080D18]/85 backdrop-blur-xs flex items-center justify-center rounded-xl">
+                        <div className="absolute inset-0 bg-[#050608]/85 backdrop-blur-xs flex items-center justify-center rounded-2xl">
                           <span className="font-mono text-base font-black text-[#FF5D73] border-2 border-[#FF5D73] px-3 py-1 -rotate-12 uppercase">
                             {selectedTicket.status}
                           </span>
@@ -562,7 +562,7 @@ export default function MyTickets() {
                           id: 'gate-tag',
                           label: 'Entry Gate Tag',
                           value: (
-                            <span className="text-[#00D9FF]">
+                            <span className="text-[#34D399]">
                               {selectedTicket.gateCode || 'Not Assigned'}
                             </span>
                           ),
@@ -589,7 +589,7 @@ export default function MyTickets() {
                 <div className="border-t border-[rgba(130,144,168,0.16)] pt-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-headline text-xs font-semibold uppercase tracking-wider text-text-primary flex items-center gap-1.5">
-                      <Compass className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                      <Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
                       Indoor Wayfinding &amp; 3D Stadium Experience
                     </span>
                     <span className="font-mono text-[11px] text-text-secondary">
@@ -632,7 +632,7 @@ export default function MyTickets() {
                           variant="secondary"
                           size="sm"
                           onClick={() => handleOpenVenueExplorer('3d')}
-                          leftIcon={<Box className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                          leftIcon={<Box className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                         >
                           {selectedTicket.stadiumCode === 'NMS-AHM'
                             ? 'Explore 3D Bowl (ESTIMATED)'
@@ -645,7 +645,7 @@ export default function MyTickets() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleOpenVenueExplorer('2d')}
-                          leftIcon={<Building2 className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                          leftIcon={<Building2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                         >
                           Open in Venue Explorer
                         </Button>
@@ -657,9 +657,9 @@ export default function MyTickets() {
                 {passActionFeedback && (
                   <div
                     role="status"
-                    className="rounded-xl border border-[#00D9FF]/35 bg-[#00D9FF]/10 px-3.5 py-2.5 text-xs text-[#D7F7FF] flex items-center gap-2"
+                    className="rounded-xl border border-[#10B981]/35 bg-[#10B981]/10 px-3.5 py-2.5 text-xs text-[#A7F3D0] flex items-center gap-2"
                   >
-                    <CheckCircle2 className="w-4 h-4 text-[#00D9FF] shrink-0" aria-hidden="true" />
+                    <CheckCircle2 className="w-4 h-4 text-[#34D399] shrink-0" aria-hidden="true" />
                     <span>{passActionFeedback}</span>
                   </div>
                 )}

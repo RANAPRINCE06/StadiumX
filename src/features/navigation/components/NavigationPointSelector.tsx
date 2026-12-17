@@ -132,14 +132,14 @@ export function NavigationPointSelector({
             htmlFor="level-filter-select"
             className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-widest text-zinc-400 mb-1.5"
           >
-            <Layers className="w-3 h-3 text-cyan-400" />
+            <Layers className="w-3 h-3 text-[#34D399]" />
             Filter By Stadium Level
           </label>
           <select
             id="level-filter-select"
             value={selectedLevelId ?? ''}
             onChange={(e) => onSelectLevel(e.target.value || null)}
-            className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+            className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#10B981]"
           >
             <option value="">All Levels ({levels.length})</option>
             {levels.map((level) => (
@@ -185,7 +185,7 @@ export function NavigationPointSelector({
               aria-label="Origin waypoint"
               value={startNodeId ?? ''}
               onChange={(e) => onSelectStartNode(e.target.value || null)}
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#10B981]"
             >
               <option value="">Select origin node...</option>
               {nodes.map((node) => (
@@ -207,7 +207,7 @@ export function NavigationPointSelector({
               disabled={!startNodeId && !targetNodeId}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-mono uppercase tracking-wider text-zinc-300 transition-colors"
             >
-              <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#34D399]" />
               Swap Origin & Destination
             </button>
           </div>
@@ -224,7 +224,7 @@ export function NavigationPointSelector({
               aria-label="Destination waypoint"
               value={targetNodeId ?? ''}
               onChange={(e) => onSelectTargetNode(e.target.value || null)}
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-[#10B981]"
             >
               <option value="">Select destination node...</option>
               {nodes.map((node) => (
@@ -260,7 +260,7 @@ export function NavigationPointSelector({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-cyan-400" />
+                        <MapPin className="w-3 h-3 text-[#34D399]" />
                         {label}
                       </span>
                       <span

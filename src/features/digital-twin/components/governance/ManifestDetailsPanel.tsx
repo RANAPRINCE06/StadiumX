@@ -120,7 +120,7 @@ export function ManifestDetailsPanel({
             <h2 className="font-headline font-black text-lg uppercase tracking-tight text-white">
               {manifest.modelName}
             </h2>
-            <span className="rounded-full bg-cyan-500/15 border border-cyan-400/40 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
+            <span className="rounded-full bg-[#10B981]/15 border border-[#10B981]/40 px-2.5 py-0.5 font-mono text-xs font-bold text-[#A7F3D0]">
               v{manifest.modelVersion}
             </span>
           </div>
@@ -145,7 +145,7 @@ export function ManifestDetailsPanel({
         <div className="rounded-xl border border-white/10 bg-black/40 p-3.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <FileCheck2 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+              <FileCheck2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
               1. Technical Validation
             </span>
             <ValidationStatusBadge status={manifest.validationStatus} />
@@ -180,7 +180,7 @@ export function ManifestDetailsPanel({
         <div className="rounded-xl border border-white/10 bg-black/40 p-3.5 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300" aria-hidden="true" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#6EE7B7]" aria-hidden="true" />
               3. Publication Approval
             </span>
             <LifecycleStateBadges active={manifest.active} withdrawn={manifest.withdrawn} />
@@ -251,7 +251,7 @@ export function ManifestDetailsPanel({
             }
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/60 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-2 font-mono text-xs uppercase tracking-wider text-white"
           >
-            <Edit3 className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <Edit3 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
             Edit Draft
           </button>
         )}
@@ -261,7 +261,7 @@ export function ManifestDetailsPanel({
             type="button"
             disabled={!canValidate || isActionPending}
             onClick={() => onValidate(manifest)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-2 font-mono text-xs uppercase tracking-wider text-cyan-200"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 hover:bg-[#10B981]/25 disabled:opacity-40 disabled:cursor-not-allowed px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#A7F3D0]"
           >
             <FileCheck2 className="w-3.5 h-3.5" aria-hidden="true" />
             Validate Metadata
@@ -294,7 +294,7 @@ export function ManifestDetailsPanel({
                   ? 'Publish VERIFIED model as active public Digital Twin'
                   : 'Requires provenanceStatus = VERIFIED before publication'
               }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed text-black font-headline font-black text-xs uppercase tracking-wider px-3.5 py-2"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981] hover:bg-[#34D399] disabled:opacity-40 disabled:cursor-not-allowed text-[#03140D] font-headline font-bold text-xs uppercase tracking-wider px-4 py-2"
             >
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
               Publish
@@ -327,7 +327,7 @@ export function ManifestDetailsPanel({
           onClick={() => onOpenDigitalTwinViewer(stadium)}
           className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/60 hover:bg-white/10 px-3 py-2 font-mono text-xs uppercase tracking-wider text-zinc-200"
         >
-          <ExternalLink className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+          <ExternalLink className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
           Open in Venue Explorer
         </button>
       </div>
@@ -336,12 +336,12 @@ export function ManifestDetailsPanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
         <div className="rounded-xl border border-white/10 bg-black/35 p-4 space-y-2">
           <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
-            <Compass className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
             Asset &amp; Spatial Reference
           </h3>
           <dl className="grid grid-cols-3 gap-y-1.5 gap-x-2 font-mono text-[11px]">
             <dt className="text-zinc-500">Asset URL</dt>
-            <dd className="col-span-2 text-cyan-200 break-all">{manifest.assetUrl}</dd>
+            <dd className="col-span-2 text-[#A7F3D0] break-all">{manifest.assetUrl}</dd>
             <dt className="text-zinc-500">Format / Draco</dt>
             <dd className="col-span-2 text-white">
               {manifest.assetFormat}
@@ -364,7 +364,7 @@ export function ManifestDetailsPanel({
 
         <div className="rounded-xl border border-white/10 bg-black/35 p-4 space-y-3">
           <h3 className="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+            <Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
             Origin, Bounds &amp; Supported Levels
           </h3>
           <dl className="grid grid-cols-3 gap-y-1.5 gap-x-2 font-mono text-[11px]">

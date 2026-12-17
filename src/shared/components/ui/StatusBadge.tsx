@@ -16,21 +16,21 @@ export type StatusTone =
   | 'error';
 
 const BADGE_CLASSES: Readonly<Record<StatusTone, string>> = {
-  neutral: 'bg-surface-secondary text-text-secondary border-[rgba(130,144,168,0.25)]',
-  info: 'bg-[#00D9FF]/12 text-[#8CEEFF] border-[#00D9FF]/35',
-  violet: 'bg-[#A78BFA]/15 text-[#DCD0FF] border-[#A78BFA]/35',
-  success: 'bg-[#16C784]/14 text-[#7AE8BE] border-[#16C784]/35',
-  warning: 'bg-[#FFB547]/15 text-[#FFD796] border-[#FFB547]/40',
-  error: 'bg-[#FF5D73]/15 text-[#FFA8B4] border-[#FF5D73]/40',
+  neutral: 'bg-white/[0.04] text-text-secondary border-white/[0.12]',
+  info: 'bg-sky-500/12 text-sky-200 border-sky-400/30',
+  violet: 'bg-[#F59E0B]/14 text-[#FDE68A] border-[#F59E0B]/35',
+  success: 'bg-[#10B981]/14 text-[#6EE7B7] border-[#10B981]/35',
+  warning: 'bg-[#F59E0B]/14 text-[#FCD34D] border-[#F59E0B]/40',
+  error: 'bg-[#F43F5E]/14 text-[#FDA4AF] border-[#F43F5E]/40',
 };
 
 const DOT_CLASSES: Readonly<Record<StatusTone, string>> = {
   neutral: 'bg-text-secondary',
-  info: 'bg-[#00D9FF]',
-  violet: 'bg-[#A78BFA]',
-  success: 'bg-[#16C784]',
-  warning: 'bg-[#FFB547]',
-  error: 'bg-[#FF5D73]',
+  info: 'bg-sky-400',
+  violet: 'bg-[#F59E0B]',
+  success: 'bg-[#10B981]',
+  warning: 'bg-[#F59E0B]',
+  error: 'bg-[#F43F5E]',
 };
 
 export interface StatusBadgeProps {
@@ -43,9 +43,6 @@ export interface StatusBadgeProps {
   className?: string;
 }
 
-/**
- * Semantic status pill communicating verification, availability, or readiness clearly.
- */
 export function StatusBadge({
   tone = 'neutral',
   children,
@@ -81,10 +78,10 @@ export function StatusBadge({
 }
 
 const BANNER_TONES: Readonly<Record<Exclude<StatusTone, 'neutral' | 'violet'>, string>> = {
-  info: 'bg-[#00D9FF]/10 border-[#00D9FF]/30 text-[#D7F7FF]',
-  success: 'bg-[#16C784]/10 border-[#16C784]/30 text-[#D6FAEC]',
-  warning: 'bg-[#FFB547]/12 border-[#FFB547]/35 text-[#FFE8C2]',
-  error: 'bg-[#FF5D73]/12 border-[#FF5D73]/35 text-[#FFD7DD]',
+  info: 'bg-[#10B981]/10 border-[#10B981]/30 text-[#D1FAE5]',
+  success: 'bg-[#10B981]/12 border-[#10B981]/35 text-[#D1FAE5]',
+  warning: 'bg-[#F59E0B]/12 border-[#F59E0B]/35 text-[#FEF3C7]',
+  error: 'bg-[#F43F5E]/12 border-[#F43F5E]/35 text-[#FFE4E6]',
 };
 
 export interface StatusBannerProps {
@@ -95,9 +92,6 @@ export interface StatusBannerProps {
   className?: string;
 }
 
-/**
- * Inline status callout for honest disclosures, warnings, and actionable feedback.
- */
 export function StatusBanner({
   tone = 'info',
   title,
@@ -118,7 +112,7 @@ export function StatusBanner({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+        'rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 backdrop-blur-md',
         BANNER_TONES[tone],
         className,
       )}
@@ -141,9 +135,6 @@ export interface TooltipProps {
   className?: string;
 }
 
-/**
- * Lightweight hover & keyboard-focus tooltip without heavy portal overhead.
- */
 export function Tooltip({ content, children, className }: TooltipProps) {
   const [open, setOpen] = useState(false);
 
@@ -159,7 +150,7 @@ export function Tooltip({ content, children, className }: TooltipProps) {
       {open && (
         <span
           role="tooltip"
-          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 whitespace-nowrap rounded-lg bg-surface-elevated border border-[rgba(130,144,168,0.3)] px-2.5 py-1 text-xs text-text-primary shadow-lg"
+          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-[#171D2A] border border-white/[0.15] text-[11px] text-text-primary whitespace-nowrap shadow-xl z-40"
         >
           {content}
         </span>

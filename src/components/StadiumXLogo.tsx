@@ -28,9 +28,9 @@ const FULL_IMAGE_SIZE_CLASSES: Readonly<Record<StadiumXLogoSize, string>> = {
 };
 
 const MARK_SIZE_CLASSES: Readonly<Record<StadiumXLogoSize, string>> = {
-  xs: 'h-6 w-6',
-  sm: 'h-8 w-8',
-  md: 'h-10 w-10',
+  xs: 'h-5 w-5',
+  sm: 'h-7 w-7',
+  md: 'h-9 w-9',
   lg: 'h-12 w-12',
   xl: 'h-16 w-16',
 };
@@ -38,7 +38,7 @@ const MARK_SIZE_CLASSES: Readonly<Record<StadiumXLogoSize, string>> = {
 const WORDMARK_SIZE_CLASSES: Readonly<Record<StadiumXLogoSize, string>> = {
   xs: 'text-sm',
   sm: 'text-base',
-  md: 'text-xl',
+  md: 'text-lg',
   lg: 'text-2xl',
   xl: 'text-3xl',
 };
@@ -68,7 +68,7 @@ export function StadiumXLogo({
           alt={imgAlt}
           aria-hidden={decorative || undefined}
           className={cn(
-            'object-contain select-none drop-shadow-[0_0_10px_rgba(0,210,255,0.28)]',
+            'object-contain select-none drop-shadow-[0_0_8px_rgba(16,185,129,0.28)]',
             MARK_SIZE_CLASSES[size],
             imageClassName,
           )}
@@ -85,7 +85,7 @@ export function StadiumXLogo({
           alt={imgAlt}
           aria-hidden={decorative || undefined}
           className={cn(
-            'object-contain shrink-0 drop-shadow-[0_0_12px_rgba(0,210,255,0.32)]',
+            'object-contain shrink-0 drop-shadow-[0_0_8px_rgba(16,185,129,0.28)]',
             MARK_SIZE_CLASSES[size],
             imageClassName,
           )}
@@ -94,14 +94,14 @@ export function StadiumXLogo({
           <span className="flex flex-col leading-none">
             <span
               className={cn(
-                'font-headline font-black tracking-tighter text-white',
+                'font-headline font-bold tracking-[-0.03em] text-text-primary',
                 WORDMARK_SIZE_CLASSES[size],
               )}
             >
-              STADIUM<span className="text-cyan-400">X</span>
+              STADIUM<span className="text-[#34D399]">X</span>
             </span>
             {subtitle && (
-              <span className="text-[9px] text-zinc-400 font-mono font-bold tracking-[0.2em] uppercase mt-1">
+              <span className="text-[10px] text-text-secondary font-mono tracking-[0.14em] uppercase mt-1">
                 {subtitle}
               </span>
             )}
@@ -111,7 +111,7 @@ export function StadiumXLogo({
     );
   }
 
-  // Full variant: preserves panoramic 3D StadiumX arena illustration + optional clean lockup
+  // Full variant: reserved for Login / Authentication showcase.
   return (
     <span className={cn('inline-flex flex-col items-start select-none', className)}>
       <span className="inline-flex items-center gap-3">
@@ -120,7 +120,7 @@ export function StadiumXLogo({
           alt={imgAlt}
           aria-hidden={decorative || undefined}
           className={cn(
-            'object-contain shrink-0 drop-shadow-[0_6px_18px_rgba(0,210,255,0.28)]',
+            'object-contain shrink-0 drop-shadow-[0_14px_32px_rgba(16,185,129,0.22)]',
             FULL_IMAGE_SIZE_CLASSES[size],
             imageClassName,
           )}
@@ -129,14 +129,14 @@ export function StadiumXLogo({
           <span className="flex flex-col leading-none">
             <span
               className={cn(
-                'font-headline font-black tracking-tighter text-white',
+                'font-headline font-bold tracking-[-0.03em] text-text-primary',
                 WORDMARK_SIZE_CLASSES[size],
               )}
             >
-              STADIUM<span className="text-cyan-400">X</span>
+              STADIUM<span className="text-[#34D399]">X</span>
             </span>
             {subtitle && (
-              <span className="text-[10px] text-zinc-400 font-mono font-bold tracking-[0.18em] uppercase mt-1">
+              <span className="text-[10px] text-text-secondary font-mono tracking-[0.16em] uppercase mt-1">
                 {subtitle}
               </span>
             )}
@@ -146,5 +146,3 @@ export function StadiumXLogo({
     </span>
   );
 }
-
-export default StadiumXLogo;

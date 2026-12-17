@@ -37,7 +37,7 @@ const EventScheduler = lazy(() => import('@/features/admin/EventScheduler'));
 function ScreenLoadingFallback() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center">
-      <div className="sx-surface rounded-2xl border border-white/10 px-5 py-3.5 font-mono text-xs uppercase tracking-widest text-cyan-300 flex items-center gap-3">
+      <div className="sx-surface rounded-full border border-white/10 px-6 py-3 font-mono text-xs uppercase tracking-widest text-[#34D399] flex items-center gap-3">
         <StadiumXLogo variant="icon" size="xs" decorative />
         <span>Loading module...</span>
       </div>
@@ -128,15 +128,16 @@ export default function App() {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-midnight sx-floodlight-bg flex flex-col items-center justify-center gap-5 px-6 text-text-primary">
-        <StadiumXLogo variant="full" size="xl" showWordmark={false} />
-        <p className="font-headline text-sm font-semibold tracking-wide text-text-secondary">
-          Beyond the Stadium. Into the Experience.
-        </p>
-        <div className="flex items-center gap-3 font-mono text-xs tracking-widest uppercase text-[#00D9FF]">
-          <span className="w-4 h-4 rounded-full border-2 border-[#00D9FF] border-t-transparent animate-spin" />
-          <span>INITIALIZING STADIUMX...</span>
+      <div className="min-h-screen bg-[#050608] sx-floodlight-bg flex flex-col items-center justify-center gap-5 px-6 text-text-primary">
+        <div className="relative flex items-center justify-center">
+          <span className="w-12 h-12 rounded-full border-2 border-[#10B981]/30 border-t-[#10B981] animate-spin" />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <StadiumXLogo variant="icon" size="xs" decorative />
+          </span>
         </div>
+        <p className="font-mono text-[11px] font-semibold tracking-[0.22em] uppercase text-[#6EE7B7]">
+          Initializing StadiumX
+        </p>
       </div>
     );
   }

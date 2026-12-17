@@ -192,15 +192,15 @@ export function VenueStructurePanel({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-          <div role="group" aria-label="Venue viewing mode" className="inline-flex rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-1">
+          <div role="group" aria-label="Venue viewing mode" className="inline-flex rounded-full border border-white/[0.12] bg-surface-primary p-1">
             <button
               type="button"
               onClick={() => handleChangeViewMode('2d')}
               aria-pressed={effectiveViewMode === '2d'}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
                 effectiveViewMode === '2d'
-                  ? 'bg-[#00D9FF]/15 text-[#8CEEFF] border border-[#00D9FF]/45'
+                  ? 'bg-[#10B981]/15 text-[#A7F3D0] border border-[#10B981]/45'
                   : 'text-text-secondary hover:text-text-primary border border-transparent',
               )}
             >
@@ -212,9 +212,9 @@ export function VenueStructurePanel({
               onClick={() => handleChangeViewMode('3d')}
               aria-pressed={effectiveViewMode === '3d'}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00D9FF] cursor-pointer',
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
                 effectiveViewMode === '3d'
-                  ? 'bg-[#00D9FF]/15 text-[#8CEEFF] border border-[#00D9FF]/45'
+                  ? 'bg-[#10B981]/15 text-[#A7F3D0] border border-[#10B981]/45'
                   : 'text-text-secondary hover:text-text-primary border border-transparent',
               )}
             >
@@ -235,7 +235,7 @@ export function VenueStructurePanel({
               aria-label="Filter venue structure by level"
               value={selectedLevelId ?? ''}
               onChange={(e) => onSelectLevel(e.target.value || null)}
-              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
             >
               <option value="">All Levels ({sortedLevels.length})</option>
               {sortedLevels.map((lvl) => (
@@ -268,9 +268,9 @@ export function VenueStructurePanel({
                 id={`venue-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                  'inline-flex items-center gap-2 rounded-full px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                   isActive
-                    ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200'
+                    ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#A7F3D0]'
                     : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/25',
                 )}
               >
@@ -340,14 +340,14 @@ export function VenueStructurePanel({
                         onClick={() => onSelectLevel(isFocused ? null : lvl.id)}
                         aria-pressed={isFocused}
                         className={cn(
-                          'text-left rounded-xl border p-4 transition-all space-y-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                          'text-left rounded-2xl border p-4 transition-all space-y-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                           isFocused
-                            ? 'bg-cyan-500/15 border-cyan-400/60'
+                            ? 'bg-[#10B981]/15 border-[#10B981]/60'
                             : 'bg-black/40 border-white/10 hover:border-white/25',
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-cyan-300">
+                          <span className="font-mono text-xs font-bold text-[#6EE7B7]">
                             LEVEL {lvl.levelIndex}
                           </span>
                           <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white/10 text-zinc-200">
@@ -385,7 +385,7 @@ export function VenueStructurePanel({
                       value={gateSearchTerm}
                       onChange={(e) => setGateSearchTerm(e.target.value)}
                       placeholder="Filter gates by code or name..."
-                      className="w-full rounded-xl bg-black/50 border border-white/15 pl-8 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                      className="w-full rounded-xl bg-black/50 border border-white/15 pl-8 pr-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
                     />
                   </div>
                   {selectedGate && (
@@ -413,7 +413,7 @@ export function VenueStructurePanel({
                     <button
                       type="button"
                       onClick={() => setActiveTab('spatial')}
-                      className="font-mono text-[10px] uppercase tracking-wider text-cyan-300 hover:underline"
+                      className="font-mono text-[10px] uppercase tracking-wider text-[#6EE7B7] hover:underline"
                     >
                       Inspect in Spatial View
                     </button>
@@ -446,7 +446,7 @@ export function VenueStructurePanel({
                         }
                         aria-pressed={isSelected}
                         className={cn(
-                          'text-left rounded-xl border p-4 space-y-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                          'text-left rounded-2xl border p-4 space-y-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                           isSelected
                             ? 'border-emerald-400/60 bg-emerald-500/10'
                             : 'border-white/10 bg-black/40 hover:border-white/25',
@@ -454,7 +454,7 @@ export function VenueStructurePanel({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-mono text-xs font-bold text-cyan-300">
+                            <span className="font-mono text-xs font-bold text-[#6EE7B7]">
                               {gate.gateCode}
                             </span>
                             <h3 className="font-semibold text-sm text-white">{gate.name}</h3>
@@ -506,7 +506,7 @@ export function VenueStructurePanel({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="font-mono text-xs font-bold text-cyan-300">
+                          <span className="font-mono text-xs font-bold text-[#6EE7B7]">
                             {section.sectionCode}
                           </span>
                           <h3 className="font-semibold text-sm text-white">{section.name}</h3>
@@ -540,7 +540,7 @@ export function VenueStructurePanel({
                     aria-label="Filter facilities by category"
                     value={selectedFacilityType}
                     onChange={(e) => onSelectFacilityType(e.target.value)}
-                    className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    className="w-full rounded-xl bg-black/60 border border-white/15 px-3 py-2 text-xs font-mono text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
                   >
                     {FACILITY_FILTER_OPTIONS.map((opt) => (
                       <option key={opt.value || 'ALL'} value={opt.value}>
@@ -595,7 +595,7 @@ export function VenueStructurePanel({
                         }
                         aria-pressed={isSelected}
                         className={cn(
-                          'text-left rounded-xl border p-4 space-y-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400',
+                          'text-left rounded-2xl border p-4 space-y-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
                           isSelected
                             ? 'border-emerald-400/60 bg-emerald-500/10'
                             : 'border-white/10 bg-black/40 hover:border-white/25',
@@ -603,7 +603,7 @@ export function VenueStructurePanel({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="font-mono text-[11px] font-bold text-cyan-300">
+                            <span className="font-mono text-[11px] font-bold text-[#6EE7B7]">
                               {facility.facilityType}
                             </span>
                             <h3 className="font-semibold text-sm text-white">{facility.name}</h3>

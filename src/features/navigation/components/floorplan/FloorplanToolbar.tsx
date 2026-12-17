@@ -32,7 +32,7 @@ export function FloorplanToolbar({
     <div className="flex flex-col gap-3 border-b border-white/10 pb-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-mono text-zinc-300">
-          <Layers className="w-4 h-4 text-cyan-400" />
+          <Layers className="w-4 h-4 text-[#34D399]" />
           <span className="uppercase tracking-wider text-zinc-400">Active View:</span>
           <span className="font-bold text-white">
             {activeLevel
@@ -46,7 +46,7 @@ export function FloorplanToolbar({
           role="toolbar"
           aria-label="Floorplan zoom and viewport controls"
         >
-          <span className="px-2 py-1 rounded bg-black/50 border border-white/10 font-mono text-[10px] text-cyan-300 mr-1">
+          <span className="px-2 py-1 rounded bg-black/50 border border-white/10 font-mono text-[10px] text-[#6EE7B7] mr-1">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -55,7 +55,7 @@ export function FloorplanToolbar({
             disabled={!hasGeometry || zoom <= MIN_FLOORPLAN_ZOOM}
             aria-label="Zoom out floorplan"
             title="Zoom out"
-            className="p-2 rounded-lg border border-white/10 bg-black/50 text-zinc-300 hover:text-white hover:border-cyan-400/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-lg border border-white/10 bg-black/50 text-zinc-300 hover:text-white hover:border-[#10B981]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -65,7 +65,7 @@ export function FloorplanToolbar({
             disabled={!hasGeometry || zoom >= MAX_FLOORPLAN_ZOOM}
             aria-label="Zoom in floorplan"
             title="Zoom in"
-            className="p-2 rounded-lg border border-white/10 bg-black/50 text-zinc-300 hover:text-white hover:border-cyan-400/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-lg border border-white/10 bg-black/50 text-zinc-300 hover:text-white hover:border-[#10B981]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -75,7 +75,7 @@ export function FloorplanToolbar({
             disabled={!hasGeometry}
             aria-label="Reset zoom"
             title="Reset zoom"
-            className="px-2.5 py-1.5 rounded-lg border border-white/10 bg-black/50 text-zinc-300 hover:text-white hover:border-cyan-400/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider"
+            className="px-2.5 py-1.5 rounded-full border border-white/10 bg-black/50 text-zinc-300 hover:text-white hover:border-[#10B981]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Reset
@@ -86,7 +86,7 @@ export function FloorplanToolbar({
             disabled={!hasGeometry}
             aria-label="Fit graph to view"
             title="Fit graph to view"
-            className="px-2.5 py-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider"
+            className="px-2.5 py-1.5 rounded-full border border-[#10B981]/30 bg-[#10B981]/10 text-[#6EE7B7] hover:bg-[#10B981]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             Fit
@@ -106,9 +106,9 @@ export function FloorplanToolbar({
             aria-selected={selectedLevelId === null}
             onClick={() => onSelectLevel(null)}
             className={cn(
-              'px-3 py-1.5 rounded-lg font-mono text-[10px] uppercase tracking-wider border transition-colors',
+              'px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-wider border transition-colors',
               selectedLevelId === null
-                ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200 font-bold'
+                ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#A7F3D0] font-bold'
                 : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/25',
             )}
           >
@@ -124,9 +124,9 @@ export function FloorplanToolbar({
                 aria-selected={isSelected}
                 onClick={() => onSelectLevel(level.id)}
                 className={cn(
-                  'px-3 py-1.5 rounded-lg font-mono text-[10px] uppercase tracking-wider border transition-colors',
+                  'px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-wider border transition-colors',
                   isSelected
-                    ? 'bg-cyan-500/20 border-cyan-400/60 text-cyan-200 font-bold'
+                    ? 'bg-[#10B981]/20 border-[#10B981]/60 text-[#A7F3D0] font-bold'
                     : 'bg-black/40 border-white/10 text-zinc-400 hover:text-white hover:border-white/25',
                 )}
               >

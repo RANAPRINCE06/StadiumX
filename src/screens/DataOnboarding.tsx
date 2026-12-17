@@ -292,7 +292,7 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
               <Button
                 variant="secondary"
                 size="sm"
-                leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
                 onClick={() => {
                   void readinessQuery.refetch();
                   void packagesQuery.refetch();
@@ -502,7 +502,7 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
             value={packageJson}
             onChange={(e) => setPackageJson(e.target.value)}
             rows={12}
-            className="w-full rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary p-3.5 font-mono text-xs text-[#8CEEFF] focus:border-[#00D9FF]/60 focus:outline-none"
+            className="w-full rounded-xl border border-white/[0.12] bg-surface-primary p-3.5 font-mono text-xs text-[#6EE7B7] focus:border-[#10B981]/60 focus:outline-none"
             spellCheck={false}
           />
         </FormField>
@@ -522,7 +522,7 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
           <Button
             variant="secondary"
             disabled={previewMutation.isPending || !effectiveStadium}
-            leftIcon={<FileCheck2 className="w-4 h-4 text-[#00D9FF]" aria-hidden="true" />}
+            leftIcon={<FileCheck2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
             onClick={() => void handleDryRunPreview()}
           >
             Dry-Run Validate (Non-Persistent)
@@ -593,7 +593,7 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                       >
                         [{issue.severity}]
                       </span>
-                      <span className="text-[#00D9FF]">{issue.entityScope}</span>
+                      <span className="text-[#34D399]">{issue.entityScope}</span>
                       {issue.identifier && <span className="text-text-secondary">({issue.identifier})</span>}
                       <span className="text-text-primary">{issue.message}</span>
                     </div>
@@ -623,7 +623,7 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                   onChange={(e) => setDecisionReason(e.target.value)}
                   placeholder="Reason / note for verify, reject, or withdraw..."
                   aria-label="Governance decision reason"
-                  className="w-full sm:w-72 min-h-9 rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary px-3 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:border-[#00D9FF]/50 focus:outline-none"
+                  className="w-full sm:w-72 min-h-9 rounded-xl border border-white/[0.12] bg-surface-primary px-3 py-1.5 text-xs text-text-primary placeholder:text-text-secondary/75 focus:border-[#10B981]/50 focus:outline-none"
                 />
               ) : undefined
             }
@@ -699,7 +699,7 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
                           <Button
                             variant="secondary"
                             size="sm"
-                            leftIcon={<ShieldCheck className="w-3 h-3 text-[#00D9FF]" aria-hidden="true" />}
+                            leftIcon={<ShieldCheck className="w-3 h-3 text-[#34D399]" aria-hidden="true" />}
                             onClick={() => void handleDecision(pkg, 'verify')}
                           >
                             Verify
