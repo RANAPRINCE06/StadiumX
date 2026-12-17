@@ -65,6 +65,10 @@ export interface Seat {
   tier: SeatTier;
   price: number;
   status: SeatStatus;
+  stadiumId?: string | null;
+  officialSeatId?: string | null;
+  officialSeatCode?: string | null;
+  provenanceStatus?: string | null;
   lockedBy?: string | null;
   lockedAt?: any;
   updatedAt?: any;

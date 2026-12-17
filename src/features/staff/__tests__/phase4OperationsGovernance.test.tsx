@@ -328,7 +328,7 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
     expect(html).toContain('COMMAND_ADMIN Governance Gate');
   });
 
-  it('renders CheckoutModal inside DialogPanel with Express Demo Checkout disclosure', () => {
+  it('renders CheckoutModal inside DialogPanel with server-authoritative official inventory disclosure', () => {
     const html = renderToStaticMarkup(
       <CheckoutModal
         event={DEMO_EVENT}
@@ -338,8 +338,8 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
       />,
     );
     expect(html).toContain('role="dialog"');
-    expect(html).toContain('Express Demo Checkout API Integration');
-    expect(html).toContain('No live payment gateway charge is executed');
+    expect(html).toContain('Server-Authoritative Ticket Issuance');
+    expect(html).toContain('Verified Official Inventory Required');
     expect(html).toContain('E-101');
     expect(html).toContain('$75.00');
   });

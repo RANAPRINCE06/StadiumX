@@ -312,8 +312,8 @@ describe('Milestone 2.7 Step 3 — UI Screens & Security Rendering', () => {
     const checkoutHtml = renderToStaticMarkup(
       <CheckoutModal event={event} seats={[seats[0]]} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
-    expect(checkoutHtml).toContain('Express Demo Checkout API Integration');
-    expect(checkoutHtml).toContain('No live payment gateway charge is executed');
+    expect(checkoutHtml).toContain('Server-Authoritative Ticket Issuance');
+    expect(checkoutHtml).toContain('Verified Official Inventory Required');
   });
 
   it('renders MyTickets with QR preview, Save Pass, and honest unavailable graph state for NMS-AHM', () => {

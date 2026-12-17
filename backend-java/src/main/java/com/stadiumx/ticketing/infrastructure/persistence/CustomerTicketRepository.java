@@ -13,4 +13,6 @@ public interface CustomerTicketRepository extends JpaRepository<CustomerTicketEn
     List<CustomerTicketEntity> findByOwnerUserIdOrderByCreatedAtDesc(UUID ownerUserId);
 
     Optional<CustomerTicketEntity> findByIdAndOwnerUserId(UUID id, UUID ownerUserId);
+
+    List<CustomerTicketEntity> findAllByIdInAndOwnerUserId(List<UUID> ids, UUID ownerUserId);
 }

@@ -1,13 +1,19 @@
 import { useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { shouldRetryVenueQuery, venueKeys } from '@/features/venues/hooks/useVenueExplorer';
 import { useAppStore } from '@/shared/store/useAppStore';
 import {
+  fetchCheckoutStatus,
   fetchMyWalletTicketById,
   fetchMyWalletTickets,
+  initiateBackendCheckout,
+  isCheckoutConfirmedAndIssued,
+  reconcileBackendCheckout,
+  type CheckoutStatusDto,
   type CustomerTicketDto,
   type CustomerTicketPageDto,
   type FetchWalletTicketsParams,
+  type InitiateCheckoutPayload,
 } from '../ticketWalletApi';
 
 export function useMyTicketWallet(
@@ -50,4 +56,49 @@ export function useInvalidateTicketWallet() {
   return useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
   }, [queryClient]);
+}
+
+export function useCheckoutStatus(
+  checkoutId: string | null | undefined,
+  options?: { enabled?: boolean; refetchIntervalMs?: number | false },
+) {
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const cleanId = checkoutId?.trim() ?? '';
+
+  return useQuery<CheckoutStatusDto>({
+    queryKey: venueKeys.checkoutStatus(cleanId),
+    queryFn: () => fetchCheckoutStatus(cleanId),
+    enabled:
+      backendSyncStatus === 'authenticated' &&
+      Boolean(cleanId) &&
+      (options?.enabled ?? true),
+    retry: shouldRetryVenueQuery,
+    refetchInterval: options?.refetchIntervalMs ?? false,
+  });
+}
+
+export function useInitiateCheckout() {
+  const queryClient = useQueryClient();
+  return useMutation<CheckoutStatusDto, Error, InitiateCheckoutPayload>({
+    mutationFn: initiateBackendCheckout,
+    onSuccess: (data) => {
+      queryClient.setQueryData(venueKeys.checkoutStatus(data.checkoutId), data);
+      if (isCheckoutConfirmedAndIssued(data)) {
+        void queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
+      }
+    },
+  });
+}
+
+export function useReconcileCheckout() {
+  const queryClient = useQueryClient();
+  return useMutation<CheckoutStatusDto, Error, string>({
+    mutationFn: reconcileBackendCheckout,
+    onSuccess: (data) => {
+      queryClient.setQueryData(venueKeys.checkoutStatus(data.checkoutId), data);
+      if (isCheckoutConfirmedAndIssued(data)) {
+        void queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
+      }
+    },
+  });
 }

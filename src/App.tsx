@@ -201,13 +201,16 @@ export default function App() {
             <Profile onLogout={handleLogout} setCurrentScreen={setCurrentScreen} />
           )}
 
-          {/* Modal for Stripe Checkout */}
+          {/* Modal for Authoritative Spring Checkout & Ticket Issuance */}
           {checkoutSeats && selectedEvent && (
             <CheckoutModal
               event={selectedEvent}
               seats={checkoutSeats}
               onClose={() => setCheckoutSeats(null)}
               onSuccess={handleCheckoutSuccess}
+              onWalletUpdated={async () => {
+                await queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
+              }}
             />
           )}
         </Suspense>

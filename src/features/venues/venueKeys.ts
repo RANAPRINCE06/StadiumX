@@ -125,4 +125,6 @@ export const venueKeys = {
     ] as const,
   walletTicketDetail: (ticketId: string) =>
     ['venues', 'ticketing', 'wallet', 'ticket', ticketId] as const,
+  checkoutStatus: (checkoutId: string) =>
+    ['venues', 'ticketing', 'checkout', checkoutId] as const,
 };

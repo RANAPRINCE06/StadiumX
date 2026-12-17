@@ -1,5 +1,54 @@
 import { springFetch } from '@/shared/lib/api';
-import type { Ticket, TicketStatus } from '@/shared/types';
+import type { Seat, Ticket, TicketStatus } from '@/shared/types';
+
+export type PaymentReconciliationStatus =
+  | 'PENDING'
+  | 'REQUIRES_ACTION'
+  | 'SUCCEEDED'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'RECONCILIATION_REQUIRED';
+
+export type TicketIssuanceStatus =
+  | 'NOT_STARTED'
+  | 'ISSUED'
+  | 'BLOCKED_UNVERIFIED_INVENTORY'
+  | 'FAILED'
+  | 'RECONCILIATION_REQUIRED';
+
+export interface InitiateCheckoutPayload {
+  checkoutReference: string;
+  stadiumId: string;
+  eventId: string;
+  eventTitle: string;
+  eventStartsAt?: string | null;
+  officialSeatIds: string[];
+  amountCents: number;
+  currency?: string;
+}
+
+export interface CheckoutStatusDto {
+  checkoutId: string;
+  checkoutReference: string;
+  provider: string;
+  paymentStatus: PaymentReconciliationStatus;
+  issuanceStatus: TicketIssuanceStatus;
+  providerConfigured: boolean;
+  clientSecret: string | null;
+  currency: string;
+  amountCents: number;
+  stadiumId: string | null;
+  stadiumCode: string | null;
+  venueName: string | null;
+  eventId: string;
+  eventTitle: string;
+  failureCode: string | null;
+  failureMessage: string | null;
+  confirmedAt: string | null;
+  issuedAt: string | null;
+  createdAt: string;
+  issuedTickets: CustomerTicketDto[];
+}
 
 export type BackendCustomerTicketStatus =
   | 'VALID'
@@ -144,4 +193,120 @@ export async function fetchMyWalletTicketById(
   return springFetch<CustomerTicketDto>(
     `/ticketing/wallet/tickets/${encodeURIComponent(ticketId)}`,
   );
+}
+
+export async function initiateBackendCheckout(
+  payload: InitiateCheckoutPayload,
+): Promise<CheckoutStatusDto> {
+  return springFetch<CheckoutStatusDto>('/ticketing/checkouts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchCheckoutStatus(
+  checkoutId: string,
+): Promise<CheckoutStatusDto> {
+  return springFetch<CheckoutStatusDto>(
+    `/ticketing/checkouts/${encodeURIComponent(checkoutId)}`,
+  );
+}
+
+export async function reconcileBackendCheckout(
+  checkoutId: string,
+): Promise<CheckoutStatusDto> {
+  return springFetch<CheckoutStatusDto>(
+    `/ticketing/checkouts/${encodeURIComponent(checkoutId)}/reconcile`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+const DISALLOWED_PREVIEW_SEAT_PREFIXES = ['PREVIEW-', 'ESTIMATED-', 'VISUAL-'];
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function hasVerifiedOfficialInventoryForSeats(seats: Seat[]): boolean {
+  if (!seats || seats.length === 0) return false;
+  return seats.every((seat) => {
+    const officialSeatId = seat.officialSeatId?.trim() ?? '';
+    const stadiumId = seat.stadiumId?.trim() ?? '';
+    if (!UUID_PATTERN.test(officialSeatId) || !UUID_PATTERN.test(stadiumId)) {
+      return false;
+    }
+    if (seat.officialSeatCode) {
+      const upper = seat.officialSeatCode.trim().toUpperCase();
+      if (DISALLOWED_PREVIEW_SEAT_PREFIXES.some((prefix) => upper.startsWith(prefix))) {
+        return false;
+      }
+    }
+    if (seat.provenanceStatus) {
+      const prov = seat.provenanceStatus.trim().toUpperCase();
+      return prov === 'VERIFIED' || prov === 'PUBLISHED';
+    }
+    return true;
+  });
+}
+
+export function isCheckoutConfirmedAndIssued(dto: CheckoutStatusDto | null | undefined): boolean {
+  if (!dto) return false;
+  return (
+    dto.paymentStatus === 'SUCCEEDED' &&
+    dto.issuanceStatus === 'ISSUED' &&
+    Array.isArray(dto.issuedTickets) &&
+    dto.issuedTickets.length > 0
+  );
+}
+
+export async function submitIdempotentCheckoutFlow(params: {
+  inFlightRef: { current: boolean };
+  checkoutReference: string;
+  eventId: string;
+  eventTitle: string;
+  seats: Seat[];
+  amountCents: number;
+  isAuthenticated: boolean;
+  submitCheckout?: (payload: InitiateCheckoutPayload) => Promise<CheckoutStatusDto>;
+  onWalletUpdated?: () => Promise<void> | void;
+}): Promise<{ ignoredDuplicate: boolean; result: CheckoutStatusDto | null }> {
+  if (params.inFlightRef.current) {
+    return { ignoredDuplicate: true, result: null };
+  }
+  if (!params.isAuthenticated) {
+    throw new Error(
+      'Authenticated Spring Boot session required before initiating ticket checkout.',
+    );
+  }
+  if (!hasVerifiedOfficialInventoryForSeats(params.seats)) {
+    throw new Error(
+      'Selected seats come from the sample matrix and lack verified official inventory IDs.',
+    );
+  }
+
+  const stadiumId = params.seats[0]?.stadiumId?.trim() ?? '';
+  const officialSeatIds = params.seats
+    .map((s) => s.officialSeatId?.trim() ?? '')
+    .filter(Boolean);
+
+  params.inFlightRef.current = true;
+  try {
+    const fn = params.submitCheckout ?? initiateBackendCheckout;
+    const response = await fn({
+      checkoutReference: params.checkoutReference,
+      stadiumId,
+      eventId: params.eventId,
+      eventTitle: params.eventTitle,
+      officialSeatIds,
+      amountCents: params.amountCents,
+      currency: 'USD',
+    });
+
+    if (isCheckoutConfirmedAndIssued(response)) {
+      await params.onWalletUpdated?.();
+    }
+    return { ignoredDuplicate: false, result: response };
+  } finally {
+    params.inFlightRef.current = false;
+  }
 }

@@ -1,31 +1,99 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
-  CreditCard,
-  Lock,
+  Clock,
+  RefreshCw,
+  ShieldAlert,
   ShieldCheck,
+  Ticket as TicketIcon,
 } from 'lucide-react';
+import {
+  fetchCheckoutStatus,
+  hasVerifiedOfficialInventoryForSeats,
+  isCheckoutConfirmedAndIssued,
+  reconcileBackendCheckout,
+  submitIdempotentCheckoutFlow,
+  type CheckoutStatusDto,
+} from '@/features/tickets/ticketWalletApi';
 import {
   Button,
   DataList,
   DialogPanel,
-  FormField,
   StatusBadge,
   StatusBanner,
 } from '@/shared/components/ui';
-import {
-  createPaymentIntent,
-  generateTicketQR,
-  sendNotificationConfirmation,
-} from '@/shared/lib/api';
+import { SpringApiError } from '@/shared/lib/api';
 import { useAppStore } from '@/shared/store/useAppStore';
 import type { Booking, Seat, StadiumEvent } from '@/shared/types';
+
+export type CheckoutLifecycleUiState =
+  | 'unverified_inventory'
+  | 'ready'
+  | 'submitting'
+  | 'pending'
+  | 'confirmed'
+  | 'failed'
+  | 'reconciliation_required';
 
 interface CheckoutModalProps {
   event: StadiumEvent;
   seats: Seat[];
   onClose: () => void;
   onSuccess: (booking: Booking, ticketIds: string[]) => void;
+  onWalletUpdated?: () => Promise<void> | void;
+  initialCheckoutState?: CheckoutStatusDto | null;
+}
+
+function generateCheckoutReference(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `CHK-${crypto.randomUUID()}`;
+  }
+  return `CHK-${Date.now()}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+}
+
+export function deriveCheckoutLifecycleState(
+  seats: Seat[],
+  checkoutStatus: CheckoutStatusDto | null | undefined,
+  isSubmitting: boolean,
+  hasError: boolean,
+): CheckoutLifecycleUiState {
+  if (isCheckoutConfirmedAndIssued(checkoutStatus)) {
+    return 'confirmed';
+  }
+  if (checkoutStatus) {
+    if (
+      checkoutStatus.paymentStatus === 'RECONCILIATION_REQUIRED' ||
+      checkoutStatus.issuanceStatus === 'RECONCILIATION_REQUIRED' ||
+      checkoutStatus.issuanceStatus === 'BLOCKED_UNVERIFIED_INVENTORY'
+    ) {
+      return 'reconciliation_required';
+    }
+    if (
+      checkoutStatus.paymentStatus === 'FAILED' ||
+      checkoutStatus.paymentStatus === 'CANCELLED' ||
+      checkoutStatus.issuanceStatus === 'FAILED'
+    ) {
+      return 'failed';
+    }
+    if (
+      checkoutStatus.paymentStatus === 'PENDING' ||
+      checkoutStatus.paymentStatus === 'REQUIRES_ACTION' ||
+      checkoutStatus.paymentStatus === 'SUCCEEDED'
+    ) {
+      return 'pending';
+    }
+  }
+  if (!hasVerifiedOfficialInventoryForSeats(seats)) {
+    return 'unverified_inventory';
+  }
+  if (isSubmitting) {
+    return 'submitting';
+  }
+  if (hasError) {
+    return 'failed';
+  }
+  return 'ready';
 }
 
 export default function CheckoutModal({
@@ -33,268 +101,432 @@ export default function CheckoutModal({
   seats,
   onClose,
   onSuccess,
+  onWalletUpdated,
+  initialCheckoutState = null,
 }: CheckoutModalProps) {
   const user = useAppStore((state) => state.user);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
   const addToast = useAppStore((state) => state.addToast);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [paymentStep, setPaymentStep] = useState<'input' | 'processing' | 'success'>('input');
+
+  const [checkoutStatus, setCheckoutStatus] = useState<CheckoutStatusDto | null>(
+    initialCheckoutState,
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isReconciling, setIsReconciling] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [cardholderName, setCardholderName] = useState(user?.displayName || 'Supporter Demo');
-  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
-  const [expiry, setExpiry] = useState('12/28');
-  const [cvc, setCvc] = useState('888');
-  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (successTimerRef.current) {
-        clearTimeout(successTimerRef.current);
-      }
-    };
-  }, []);
+  const submittingGuardRef = useRef(false);
+  const checkoutRefRef = useRef<string>(
+    initialCheckoutState?.checkoutReference || generateCheckoutReference(),
+  );
+  const walletRefreshedRef = useRef(false);
 
+  const hasOfficialInventory = hasVerifiedOfficialInventoryForSeats(seats);
   const totalAmount = seats.reduce((acc, s) => acc + s.price, 0);
+  const amountCents = Math.max(100, Math.round(totalAmount * 100));
 
-  const handleConfirmPayment = async (e: React.FormEvent) => {
+  const lifecycleState = deriveCheckoutLifecycleState(
+    seats,
+    checkoutStatus,
+    isSubmitting,
+    Boolean(checkoutError),
+  );
+
+  // When backend confirms settlement and issues persisted wallet tickets, refresh wallet once.
+  useEffect(() => {
+    if (isCheckoutConfirmedAndIssued(checkoutStatus) && !walletRefreshedRef.current) {
+      walletRefreshedRef.current = true;
+      void onWalletUpdated?.();
+    }
+  }, [checkoutStatus, onWalletUpdated]);
+
+  // Poll checkout status while awaiting Stripe webhook confirmation.
+  useEffect(() => {
+    if (
+      !checkoutStatus?.checkoutId ||
+      lifecycleState !== 'pending' ||
+      backendSyncStatus !== 'authenticated'
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const intervalId = setInterval(() => {
+      void fetchCheckoutStatus(checkoutStatus.checkoutId)
+        .then((next) => {
+          if (!cancelled) {
+            setCheckoutStatus(next);
+          }
+        })
+        .catch(() => {
+          // Keep current state; user can inspect or trigger manual reconciliation.
+        });
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+    };
+  }, [checkoutStatus?.checkoutId, lifecycleState, backendSyncStatus]);
+
+  const handleInitiateCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingGuardRef.current) {
+      return;
+    }
+
     setCheckoutError(null);
-
-    if (!user) {
-      setCheckoutError('Authentication required before initiating booking checkout.');
-      return;
-    }
-    if (seats.length === 0) {
-      setCheckoutError('At least one seat must be selected before checkout.');
-      return;
-    }
-
-    const bookingId = `BK_${Date.now()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-    setIsProcessing(true);
-    setPaymentStep('processing');
+    setIsSubmitting(true);
 
     try {
-      const intentRes = await createPaymentIntent({
-        amount: totalAmount,
-        currency: 'usd',
-        bookingId,
-        userId: user.uid,
-      });
-
-      const issuedTicketIds: string[] = [];
-      for (const seat of seats) {
-        const ticketId = `TKT_${bookingId}_${seat.seatNumber}`;
-        await generateTicketQR({
-          ticketId,
-          bookingId,
-          userId: user.uid,
-          eventId: event.id,
-          seatNumber: seat.seatNumber,
-          tier: seat.tier,
-        });
-        issuedTicketIds.push(ticketId);
-      }
-
-      await sendNotificationConfirmation({
-        recipientEmail: user.email,
-        recipientName: user.displayName,
-        type: 'booking_confirmation',
-        details: {
-          bookingId,
-          eventTitle: event.title,
-          seats: seats.map((s) => s.seatNumber),
-          totalAmount,
-        },
-      });
-
-      const confirmedBooking: Booking = {
-        id: bookingId,
-        userId: user.uid,
+      const { ignoredDuplicate, result } = await submitIdempotentCheckoutFlow({
+        inFlightRef: submittingGuardRef,
+        checkoutReference: checkoutRefRef.current,
         eventId: event.id,
         eventTitle: event.title,
-        seatIds: seats.map((s) => s.id),
         seats,
-        totalAmount,
-        status: 'confirmed',
-        paymentIntentId: intentRes.paymentIntentId || 'pi_demo_intent',
-        createdAt: new Date(),
-      };
-
-      setPaymentStep('success');
-      addToast({
-        title: 'Demo Booking Recorded',
-        message: 'Express payment intent and QR signature generation succeeded.',
-        type: 'success',
+        amountCents,
+        isAuthenticated: Boolean(user && backendSyncStatus === 'authenticated'),
+        onWalletUpdated,
       });
 
-      successTimerRef.current = setTimeout(() => {
-        onSuccess(confirmedBooking, issuedTicketIds);
-      }, 900);
-    } catch (error) {
+      if (ignoredDuplicate || !result) {
+        return;
+      }
+
+      walletRefreshedRef.current = isCheckoutConfirmedAndIssued(result);
+      setCheckoutStatus(result);
+
+      if (isCheckoutConfirmedAndIssued(result)) {
+        addToast({
+          title: 'Tickets Issued to Wallet',
+          message: `Confirmed ${result.issuedTickets.length} persisted pass(es).`,
+          type: 'success',
+        });
+      }
+    } catch (err) {
       const message =
-        error instanceof Error
-          ? error.message
-          : 'Express checkout service is unavailable or rejected the request.';
-      setIsProcessing(false);
-      setPaymentStep('input');
+        err instanceof SpringApiError || err instanceof Error
+          ? err.message
+          : 'Unable to initiate Spring Boot ticket checkout.';
       setCheckoutError(message);
       addToast({
-        title: 'Checkout Failed',
+        title: 'Checkout Rejected',
         message,
         type: 'error',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  const handleManualReconcile = async () => {
+    if (!checkoutStatus?.checkoutId || submittingGuardRef.current) return;
+    submittingGuardRef.current = true;
+    setIsReconciling(true);
+    setCheckoutError(null);
+    try {
+      const next = await reconcileBackendCheckout(checkoutStatus.checkoutId);
+      setCheckoutStatus(next);
+      if (isCheckoutConfirmedAndIssued(next)) {
+        addToast({
+          title: 'Payment Reconciled',
+          message: 'Authoritative tickets issued and synced to your wallet.',
+          type: 'success',
+        });
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to reconcile checkout status.';
+      setCheckoutError(message);
+    } finally {
+      submittingGuardRef.current = false;
+      setIsReconciling(false);
+    }
+  };
+
+  const handleResetFailedCheckout = () => {
+    checkoutRefRef.current = generateCheckoutReference();
+    walletRefreshedRef.current = false;
+    setCheckoutStatus(null);
+    setCheckoutError(null);
+  };
+
+  const handleOpenWalletAfterConfirmation = () => {
+    if (!isCheckoutConfirmedAndIssued(checkoutStatus) || !checkoutStatus) {
+      return;
+    }
+    const booking: Booking = {
+      id: checkoutStatus.checkoutReference,
+      userId: user?.uid ?? 'authenticated_owner',
+      eventId: checkoutStatus.eventId,
+      eventTitle: checkoutStatus.eventTitle,
+      seatIds: seats.map((s) => s.id),
+      seats,
+      totalAmount: checkoutStatus.amountCents / 100,
+      status: 'confirmed',
+      createdAt: new Date(),
+    };
+    const ticketIds = checkoutStatus.issuedTickets.map((t) => t.id);
+    onSuccess(booking, ticketIds);
+  };
+
   const modalTitle =
-    paymentStep === 'input'
-      ? 'Review & Confirm Booking'
-      : paymentStep === 'processing'
-        ? 'Submitting Booking Intent'
-        : 'Demo Booking Recorded';
+    lifecycleState === 'confirmed'
+      ? 'Persisted Tickets Issued'
+      : lifecycleState === 'pending'
+        ? 'Awaiting Payment Confirmation'
+        : lifecycleState === 'reconciliation_required'
+          ? 'Payment Reconciliation Required'
+          : lifecycleState === 'failed'
+            ? 'Checkout & Payment Failed'
+            : 'Verified Checkout & Issuance';
 
   return (
     <DialogPanel
       open
       onClose={onClose}
       title={modalTitle}
-      description="Express Demo Checkout API Integration"
+      description="Spring Boot Authoritative Payment Verification & Wallet Issuance"
       maxWidthClassName="max-w-lg"
     >
-      {paymentStep === 'input' && (
-        <form onSubmit={handleConfirmPayment} className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="info" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
-              Express Demo Checkout API Integration
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge
+            tone={
+              lifecycleState === 'confirmed'
+                ? 'success'
+                : lifecycleState === 'pending' || lifecycleState === 'submitting'
+                  ? 'info'
+                  : 'warning'
+            }
+            icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
+          >
+            Server-Authoritative Ticket Issuance
+          </StatusBadge>
+          {event.venueId === 'NMS-AHM' && (
+            <StatusBadge tone="warning">
+              NMS-AHM Official Inventory Required
             </StatusBadge>
-          </div>
-
-          <StatusBanner
-            tone="warning"
-            title="Demo Settlement Notice"
-            message="Calls Express demo /api/payments/create-intent and /api/tickets/generate-qr. No live payment gateway charge is executed."
-          />
-
-          <DataList
-            columns={2}
-            items={[
-              {
-                id: 'event',
-                label: 'Held Demo Seat(s)',
-                value: event.title,
-                hint:
-                  seats.length > 0
-                    ? `Seats: ${seats.map((s) => s.seatNumber).join(', ')}`
-                    : 'No seats selected',
-              },
-              {
-                id: 'total',
-                label: 'Demo Intent Total',
-                value: (
-                  <span className="font-mono text-lg font-bold text-[#00D9FF]">
-                    ${totalAmount.toFixed(2)}
-                  </span>
-                ),
-              },
-            ]}
-          />
-
-          {checkoutError && (
-            <StatusBanner
-              tone="error"
-              title="Checkout Validation Error"
-              message={checkoutError}
-            />
           )}
+        </div>
 
-          <div className="space-y-3.5">
-            <FormField id="checkout-cardholder" label="Cardholder Name">
-              <input
-                id="checkout-cardholder"
-                type="text"
-                required
-                value={cardholderName}
-                onChange={(e) => setCardholderName(e.target.value)}
-                className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
-              />
-            </FormField>
+        <DataList
+          columns={2}
+          items={[
+            {
+              id: 'event',
+              label: 'Fixture & Seat Reference',
+              value: event.title,
+              hint:
+                seats.length > 0
+                  ? `${seats.map((s) => s.officialSeatCode ?? s.seatNumber).join(', ')}`
+                  : 'No seats selected',
+            },
+            {
+              id: 'total',
+              label: 'Checkout Total',
+              value: (
+                <span className="font-mono text-lg font-bold text-[#00D9FF]">
+                  ${totalAmount.toFixed(2)}
+                </span>
+              ),
+              hint: `Ref: ${checkoutRefRef.current.slice(0, 18)}`,
+            },
+          ]}
+        />
 
-            <FormField id="checkout-card-number" label="Demo Test Card Reference">
-              <div className="relative">
-                <input
-                  id="checkout-card-number"
-                  type="text"
-                  required
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
-                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] pl-10 pr-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
-                />
-                <CreditCard
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-text-secondary"
-                  aria-hidden="true"
-                />
-              </div>
-            </FormField>
-
-            <div className="grid grid-cols-2 gap-3.5">
-              <FormField id="checkout-expiry" label="Expiry Date">
-                <input
-                  id="checkout-expiry"
-                  type="text"
-                  required
-                  value={expiry}
-                  onChange={(e) => setExpiry(e.target.value)}
-                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
-                />
-              </FormField>
-              <FormField id="checkout-cvc" label="Security Code">
-                <input
-                  id="checkout-cvc"
-                  type="text"
-                  required
-                  value={cvc}
-                  onChange={(e) => setCvc(e.target.value)}
-                  className="w-full min-h-10 rounded-xl bg-surface-primary border border-[rgba(130,144,168,0.24)] px-3.5 py-2 text-sm text-text-primary font-mono focus:outline-none focus:border-[#00D9FF]/60"
-                />
-              </FormField>
+        {lifecycleState === 'unverified_inventory' && (
+          <div className="space-y-4">
+            <StatusBanner
+              tone="warning"
+              title="Verified Official Inventory Required"
+              message="Selected seats are from the illustrative sample matrix and are not backed by published Spring Boot official seat inventory. Persisted wallet tickets are never minted from demo seats or client callbacks."
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={onClose}>
+                Close
+              </Button>
             </div>
           </div>
+        )}
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="lg"
-            fullWidth
-            disabled={isProcessing || seats.length === 0}
-            leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
-          >
-            Confirm Demo Intent (${totalAmount.toFixed(2)})
-          </Button>
-        </form>
-      )}
+        {lifecycleState === 'ready' && (
+          <form onSubmit={handleInitiateCheckout} className="space-y-4">
+            <StatusBanner
+              tone="info"
+              title="Webhook-Confirmed Issuance Boundary"
+              message="Tickets enter your persistent wallet only after Spring Boot verifies an authentic signed Stripe confirmation webhook and atomically locks official seat inventory."
+            />
 
-      {paymentStep === 'processing' && (
-        <div className="py-10 flex flex-col items-center justify-center text-center">
-          <span className="w-11 h-11 rounded-full border-4 border-[#00D9FF] border-t-transparent animate-spin mb-5" />
-          <h3 className="font-headline font-bold text-xl text-text-primary tracking-tight mb-2">
-            Submitting Booking Intent
-          </h3>
-          <p className="font-mono text-xs text-text-secondary">
-            Contacting Express payment-intent and ticket-QR endpoints...
-          </p>
-        </div>
-      )}
+            {backendSyncStatus !== 'authenticated' && (
+              <StatusBanner
+                tone="error"
+                title="Spring Boot Session Required"
+                message="Sign in cleanly and wait for Spring Boot user synchronization before starting checkout."
+              />
+            )}
 
-      {paymentStep === 'success' && (
-        <div className="py-10 flex flex-col items-center justify-center text-center">
-          <CheckCircle2 className="w-14 h-14 text-[#16C784] mb-4" aria-hidden="true" />
-          <h3 className="font-headline font-bold text-2xl text-text-primary tracking-tight mb-2">
-            Demo Booking Recorded
-          </h3>
-          <p className="font-mono text-xs text-[#00D9FF] uppercase tracking-widest">
-            Redirecting to Digital Ticket Pass...
-          </p>
-        </div>
-      )}
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              fullWidth
+              disabled={
+                isSubmitting ||
+                seats.length === 0 ||
+                backendSyncStatus !== 'authenticated'
+              }
+            >
+              Initialize Verified Checkout (${totalAmount.toFixed(2)})
+            </Button>
+          </form>
+        )}
+
+        {lifecycleState === 'submitting' && (
+          <div className="py-8 flex flex-col items-center justify-center text-center gap-3">
+            <span className="w-10 h-10 rounded-full border-4 border-[#00D9FF] border-t-transparent animate-spin" />
+            <p className="font-headline font-semibold text-base text-text-primary">
+              Creating Idempotent Checkout Session...
+            </p>
+            <p className="font-mono text-xs text-text-secondary">
+              Duplicate submissions are blocked while Spring Boot initializes payment reconciliation.
+            </p>
+          </div>
+        )}
+
+        {lifecycleState === 'pending' && checkoutStatus && (
+          <div className="space-y-4">
+            <StatusBanner
+              tone="info"
+              title={`Pending Provider Confirmation (${checkoutStatus.paymentStatus})`}
+              message="No ticket has been issued yet. Spring Boot will issue your wallet pass once Stripe delivers a verified payment confirmation webhook."
+            />
+            <div className="rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/80 p-3.5 text-xs font-mono text-text-secondary space-y-1">
+              <div className="flex items-center gap-2 text-text-primary font-semibold">
+                <Clock className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                <span>Reconciliation Status: {checkoutStatus.issuanceStatus}</span>
+              </div>
+              <p>Checkout ID: {checkoutStatus.checkoutId}</p>
+            </div>
+            <div className="flex flex-wrap gap-2 justify-end">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isReconciling}
+                onClick={handleManualReconcile}
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+              >
+                {isReconciling ? 'Reconciling...' : 'Refresh & Reconcile'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={onClose}>
+                Close
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {lifecycleState === 'reconciliation_required' && (
+          <div className="space-y-4">
+            <StatusBanner
+              tone="warning"
+              title="Reconciliation Required — Ticket Not Issued"
+              message={
+                checkoutStatus?.failureMessage ||
+                'Payment settlement conflicted with official seat availability or ownership verification. Do not assume entry validity until reconciled.'
+              }
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#FFB547]">
+                <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                Code: {checkoutStatus?.failureCode ?? 'RECONCILIATION_REQUIRED'}
+              </span>
+              <div className="flex gap-2">
+                {checkoutStatus?.checkoutId && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isReconciling}
+                    onClick={handleManualReconcile}
+                  >
+                    {isReconciling ? 'Checking...' : 'Check Provider State'}
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={onClose}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {lifecycleState === 'failed' && (
+          <div className="space-y-4">
+            <StatusBanner
+              tone="error"
+              title="Payment & Ticket Issuance Failed"
+              message={
+                checkoutError ||
+                checkoutStatus?.failureMessage ||
+                'Checkout did not complete at the payment provider. Zero tickets were created and no sample fallback passes were substituted.'
+              }
+            />
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#FF8A9E]">
+                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                {checkoutStatus?.failureCode ?? 'CHECKOUT_FAILED'}
+              </span>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" onClick={handleResetFailedCheckout}>
+                  Try Again
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onClose}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {lifecycleState === 'confirmed' && checkoutStatus && (
+          <div className="space-y-4">
+            <StatusBanner
+              tone="success"
+              title="Confirmed & Issued to Customer Wallet"
+              message={`Spring Boot reconciled payment (${checkoutStatus.paymentStatus}) and persisted ${checkoutStatus.issuedTickets.length} official ticket pass(es).`}
+            />
+
+            <div className="rounded-xl border border-[#16C784]/35 bg-[#16C784]/10 p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-mono text-[#D6FAEC]">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-[#16C784]" aria-hidden="true" />
+                  Issued Wallet Passes
+                </span>
+                <span>QR Credentials Protected Server-Side</span>
+              </div>
+              <ul className="space-y-1 text-xs font-mono text-text-primary">
+                {checkoutStatus.issuedTickets.map((ticket) => (
+                  <li key={ticket.id} className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <TicketIcon className="w-3.5 h-3.5 text-[#00D9FF]" aria-hidden="true" />
+                      {ticket.ticketCode}
+                    </span>
+                    <span className="text-text-secondary">
+                      Seat {ticket.seatLabel ?? 'Assigned'} • {ticket.provenanceStatus}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="primary" onClick={handleOpenWalletAfterConfirmation}>
+                View Persisted Wallet Passes
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </DialogPanel>
   );
 }

@@ -68,8 +68,11 @@ public class FirebaseSecurityConfiguration {
                         // Public Ticketing Readiness & Published Official Seats
                         .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/stadiums/*/readiness").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/stadiums/*/seats").permitAll()
-                        // Customer Ticket Wallet (strictly owner-authenticated)
+                        // Customer Ticket Wallet & Authenticated Checkout (strictly owner-authenticated)
                         .requestMatchers("/api/v1/ticketing/wallet/**").authenticated()
+                        .requestMatchers("/api/v1/ticketing/checkouts/**").authenticated()
+                        // Signed Stripe Payment Webhooks (verified via HMAC Stripe-Signature inside controller/service)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ticketing/payments/webhook").permitAll()
                         // Public General API Endpoints
                         .requestMatchers("/api/v1/public/**").permitAll()
                         // Role-guarded paths

@@ -281,6 +281,15 @@ export default function MyTickets() {
                 Return to Persisted Wallet
               </Button>
             )}
+            {!useDemoPreview && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void walletQuery.refetch()}
+              >
+                Refresh Wallet
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
