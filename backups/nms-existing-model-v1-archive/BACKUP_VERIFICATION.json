@@ -1,0 +1,30 @@
+[
+    {
+        "source":  "public/models/nms-ahm-estimated-v1.glb",
+        "backup":  "backups/nms-existing-model-v1-archive/public/models/nms-ahm-estimated-v1.glb",
+        "bytes":  4427992,
+        "sha256":  "0f7dc4e4519619bee65c2505b6fbc0125709174f2ed9d9991d8878abd6e7db36",
+        "verifiedMatch":  true
+    },
+    {
+        "source":  "public/models/nms-ahm-estimated-v1.manifest.json",
+        "backup":  "backups/nms-existing-model-v1-archive/public/models/nms-ahm-estimated-v1.manifest.json",
+        "bytes":  5341,
+        "sha256":  "d39faa8d5c556ee248a6eef2bd55c2b5a4ad178d6cda59f5413b5dffe7f3fbb3",
+        "verifiedMatch":  true
+    },
+    {
+        "source":  "scripts/generateNmsEstimatedGlb.ts",
+        "backup":  "backups/nms-existing-model-v1-archive/scripts/generateNmsEstimatedGlb.ts",
+        "bytes":  48785,
+        "sha256":  "80db9c4eb004fb69d69085bf2fa35145a73c2bfc2a99121be579231a4ee9f318",
+        "verifiedMatch":  true
+    },
+    {
+        "source":  "src/features/digital-twin/models/nmsEstimatedReference.ts",
+        "backup":  "backups/nms-existing-model-v1-archive/src/models/nmsEstimatedReference.ts",
+        "bytes":  10477,
+        "sha256":  "1878d1f1501c5e7c776dacc71c75f6ace3f90fb715dd95a63d8b08bfd3c466b2",
+        "verifiedMatch":  true
+    }
+]

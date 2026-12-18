@@ -44,6 +44,9 @@ import { cn } from '@/shared/lib/utils';
 const LazyDigitalTwinViewer = lazy(
   () => import('@/features/digital-twin/components/DigitalTwinViewer'),
 );
+const LazyNmsArchitectTwinViewer = lazy(
+  () => import('@/features/nms-architect-twin/components/NmsArchitectTwinViewer'),
+);
 
 export default function VenueExplorer() {
   const backendRole = useAppStore((state) => state.backendRole);
@@ -71,6 +74,7 @@ export default function VenueExplorer() {
   const [companionTicketId, setCompanionTicketId] = useState<string | null>(null);
   const [companionSeatLabel, setCompanionSeatLabel] = useState<string | null>(null);
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
+  const [isArchitectTwinOpen, setIsArchitectTwinOpen] = useState(false);
 
   const referenceNmsStadium = useMemo(
     () => createNmsEstimatedReferenceStadiumDescriptor(),
@@ -104,6 +108,7 @@ export default function VenueExplorer() {
       venueExplorerContext.stadiumCode === 'NMS-AHM' &&
       venueExplorerContext.initialViewMode === '3d'
     ) {
+      setIsArchitectTwinOpen(false);
       setIsStandaloneReferenceOpen(true);
     }
     if (venueExplorerContext.initialViewMode) {
@@ -170,7 +175,8 @@ export default function VenueExplorer() {
     setCurrentScreen('nav');
   };
 
-  const is3DStageDominant = viewMode === '3d' || isStandaloneReferenceOpen;
+  const is3DStageDominant =
+    viewMode === '3d' || isStandaloneReferenceOpen || isArchitectTwinOpen;
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
@@ -208,7 +214,7 @@ export default function VenueExplorer() {
               Global Map
             </Button>
 
-            {activeStadium && viewMode !== '3d' && !isStandaloneReferenceOpen && (
+            {activeStadium && viewMode !== '3d' && !isStandaloneReferenceOpen && !isArchitectTwinOpen && (
               <Button
                 variant="primary"
                 size="sm"
@@ -327,6 +333,7 @@ export default function VenueExplorer() {
                 size="sm"
                 fullWidth
                 onClick={() => {
+                  setIsArchitectTwinOpen(false);
                   setIsStandaloneReferenceOpen(true);
                   setContextWarning(null);
                 }}
@@ -335,6 +342,37 @@ export default function VenueExplorer() {
                 Launch Reference 3D Model (ESTIMATED)
               </Button>
             )}
+
+            <div className="pt-2 border-t border-white/[0.08]">
+              {isArchitectTwinOpen ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#10B981]/35 bg-[#10B981]/12 px-3 py-2">
+                  <span className="font-mono text-xs text-[#A7F3D0]">
+                    Architectural 3D Twin v2 Open
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsArchitectTwinOpen(false)}
+                  >
+                    Close Twin
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  onClick={() => {
+                    setIsStandaloneReferenceOpen(false);
+                    setIsArchitectTwinOpen(true);
+                    setContextWarning(null);
+                  }}
+                  leftIcon={<Building2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
+                >
+                  Open Architectural 3D Twin (v2 High-Detail)
+                </Button>
+              )}
+            </div>
           </SurfaceCard>
 
           {activeStadium && (
@@ -380,7 +418,21 @@ export default function VenueExplorer() {
             is3DStageDominant ? 'lg:col-span-12 order-1 lg:order-1' : 'lg:col-span-8',
           )}
         >
-          {isStandaloneReferenceOpen ? (
+          {isArchitectTwinOpen ? (
+            <Suspense
+              fallback={
+                <DigitalTwinLoadingState label="Initializing Narendra Modi Stadium Architectural 3D Twin (v2)..." />
+              }
+            >
+              <LazyNmsArchitectTwinViewer
+                onClose={() => setIsArchitectTwinOpen(false)}
+                onSwitchToLegacyReference={() => {
+                  setIsArchitectTwinOpen(false);
+                  setIsStandaloneReferenceOpen(true);
+                }}
+              />
+            </Suspense>
+          ) : isStandaloneReferenceOpen ? (
             <SurfaceCard
               tone="elevated"
               padding="md"

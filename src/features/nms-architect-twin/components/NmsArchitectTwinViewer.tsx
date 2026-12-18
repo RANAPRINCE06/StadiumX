@@ -1,0 +1,496 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Box,
+  Camera,
+  CheckCircle2,
+  Eye,
+  Layers,
+  Maximize2,
+  Minimize2,
+  Moon,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Sun,
+  Sunset,
+} from 'lucide-react';
+import { Button, StatusBadge, SurfaceCard } from '@/shared/components/ui';
+import { cn } from '@/shared/lib/utils';
+import {
+  DEFAULT_NMS_LAYER_VISIBILITY,
+  LIGHTING_PRESET_CONFIG,
+  NMS_ARCHITECTURAL_SPEC,
+  NMS_ARCHITECTURAL_ZONES,
+  NMS_CAMERA_PRESETS,
+  type ArchitecturalProvenanceClass,
+  type NmsArchitecturalZoneId,
+  type NmsCameraPresetId,
+  type NmsLayerVisibility,
+  type NmsLightingPresetId,
+} from '../nmsArchitectData';
+
+const LazyNmsArchitectScene = lazy(() => import('./NmsArchitectScene'));
+
+function isWebGlSupported(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')),
+    );
+  } catch {
+    return false;
+  }
+}
+
+const PROVENANCE_CHIP_META: Readonly<
+  Record<
+    ArchitecturalProvenanceClass,
+    { label: string; badgeClass: string }
+  >
+> = {
+  VERIFIED_FACT: {
+    label: 'Verified Fact',
+    badgeClass: 'border-[#10B981]/40 bg-[#10B981]/12 text-[#A7F3D0]',
+  },
+  APPROXIMATE: {
+    label: 'Approx. Spec',
+    badgeClass: 'border-[#F59E0B]/40 bg-[#F59E0B]/12 text-[#FDE68A]',
+  },
+  ESTIMATED_GEOMETRY: {
+    label: 'Estimated 3D',
+    badgeClass: 'border-white/20 bg-white/10 text-zinc-200',
+  },
+};
+
+export interface NmsArchitectTwinViewerProps {
+  onClose?: () => void;
+  onSwitchToLegacyReference?: () => void;
+}
+
+export default function NmsArchitectTwinViewer({
+  onClose,
+  onSwitchToLegacyReference,
+}: NmsArchitectTwinViewerProps) {
+  const [cameraPresetId, setCameraPresetId] =
+    useState<NmsCameraPresetId>('hero_aerial');
+  const [cameraToken, setCameraToken] = useState(0);
+  const [lightingMode, setLightingMode] =
+    useState<NmsLightingPresetId>('daylight');
+  const [layers, setLayers] = useState<NmsLayerVisibility>(
+    DEFAULT_NMS_LAYER_VISIBILITY,
+  );
+  const [selectedZoneId, setSelectedZoneId] =
+    useState<NmsArchitecturalZoneId | null>('ptfe_canopy');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const webglAvailable = useMemo(() => isWebGlSupported(), []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen]);
+
+  const handleSelectCamera = useCallback((presetId: NmsCameraPresetId) => {
+    setCameraPresetId(presetId);
+    setCameraToken((t) => t + 1);
+  }, []);
+
+  const handleToggleLayer = useCallback((key: keyof NmsLayerVisibility) => {
+    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  const selectedZone = useMemo(
+    () =>
+      NMS_ARCHITECTURAL_ZONES.find((z) => z.id === selectedZoneId) ??
+      NMS_ARCHITECTURAL_ZONES[0],
+    [selectedZoneId],
+  );
+
+  const activePreset = useMemo(
+    () =>
+      NMS_CAMERA_PRESETS.find((p) => p.id === cameraPresetId) ??
+      NMS_CAMERA_PRESETS[0],
+    [cameraPresetId],
+  );
+
+  return (
+    <section
+      aria-label="Narendra Modi Stadium Architectural 3D Digital Twin"
+      data-testid="nms-architect-twin-viewer"
+      className={cn(
+        'space-y-5',
+        isFullscreen &&
+          'fixed inset-0 z-50 overflow-y-auto bg-[#050608]/98 backdrop-blur-2xl p-4 sm:p-6',
+      )}
+    >
+      {/* Top Provenance & Architectural Control Header */}
+      <SurfaceCard tone="elevated" padding="md" className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                tone="info"
+                dot
+                icon={<Box className="w-3 h-3" aria-hidden="true" />}
+              >
+                Architectural Twin v2 • {NMS_ARCHITECTURAL_SPEC.stadiumCode}
+              </StatusBadge>
+              <StatusBadge
+                tone="warning"
+                icon={<AlertTriangle className="w-3 h-3" aria-hidden="true" />}
+              >
+                ESTIMATED 3D GEOMETRY
+              </StatusBadge>
+            </div>
+            <h2 className="font-headline font-bold text-xl sm:text-2xl text-text-primary tracking-tight">
+              {NMS_ARCHITECTURAL_SPEC.stadiumName} — Architectural Digital Twin
+            </h2>
+            <p className="text-xs sm:text-sm text-text-secondary">
+              {NMS_ARCHITECTURAL_SPEC.city} • Populous / Walter P Moore structural massing &amp; PTFE tensile canopy study
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onSwitchToLegacyReference && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onSwitchToLegacyReference}
+              >
+                Open Legacy Seat Explorer (v1)
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsFullscreen((v) => !v)}
+              leftIcon={
+                isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                )
+              }
+            >
+              {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            </Button>
+            {onClose && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
+              >
+                Back to Explorer
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Honest Provenance Banner */}
+        <div
+          role="note"
+          className="rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 flex items-start gap-3 text-xs text-[#FEF3C7]"
+        >
+          <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold text-[#FDE68A]">
+              {NMS_ARCHITECTURAL_SPEC.disclaimerTitle}
+            </p>
+            <p className="text-[#FDE68A]/85 leading-relaxed">
+              {NMS_ARCHITECTURAL_SPEC.disclaimerMessage}
+            </p>
+          </div>
+        </div>
+
+        {/* Lighting Atmosphere + Reset Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div
+            role="group"
+            aria-label="Atmosphere lighting mode"
+            className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
+          >
+            {(
+              [
+                { id: 'daylight', icon: Sun },
+                { id: 'sunset', icon: Sunset },
+                { id: 'night', icon: Moon },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = lightingMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setLightingMode(opt.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
+                    active
+                      ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
+                      : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{LIGHTING_PRESET_CONFIG[opt.id].label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => handleSelectCamera(cameraPresetId)}
+            leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+          >
+            Recenter Camera
+          </Button>
+        </div>
+      </SurfaceCard>
+
+      {/* Main 3D Architectural Canvas Viewport */}
+      {!webglAvailable ? (
+        <SurfaceCard tone="default" padding="lg" className="text-center space-y-3">
+          <AlertTriangle className="w-7 h-7 text-[#F59E0B] mx-auto" aria-hidden="true" />
+          <h3 className="font-headline font-bold text-base text-text-primary">
+            WebGL Renderer Unavailable in Current Environment
+          </h3>
+          <p className="text-xs text-text-secondary max-w-lg mx-auto">
+            An interactive WebGL context could not be created in this browser or test runner. Switch to a WebGL-enabled browser to explore the 3D scene.
+          </p>
+        </SurfaceCard>
+      ) : (
+        <div className="relative">
+          <Suspense
+            fallback={
+              <div className="h-[560px] lg:h-[640px] w-full rounded-3xl border border-white/[0.1] bg-[#07090D] flex flex-col items-center justify-center gap-3 text-center p-6">
+                <span className="w-9 h-9 rounded-full border-2 border-[#10B981] border-t-transparent animate-spin" />
+                <p className="font-mono text-xs uppercase tracking-widest text-[#6EE7B7]">
+                  Building Narendra Modi Stadium Architectural Scene...
+                </p>
+              </div>
+            }
+          >
+            <LazyNmsArchitectScene
+              cameraPresetId={cameraPresetId}
+              cameraToken={cameraToken}
+              lightingMode={lightingMode}
+              layers={layers}
+              selectedZoneId={selectedZoneId}
+              onSelectZone={setSelectedZoneId}
+              heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
+            />
+          </Suspense>
+
+          {/* Floating Viewport Camera Badge */}
+          <div className="pointer-events-none absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-full bg-[#050608]/80 backdrop-blur-xl border border-white/[0.12] px-3.5 py-1.5 flex items-center gap-2 text-xs text-text-primary">
+              <Camera className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+              <span className="font-medium">{activePreset.label}</span>
+              <span className="text-white/25">•</span>
+              <span className="font-mono text-[11px] text-text-secondary">
+                Drag to orbit • Scroll to zoom • Click structure to inspect
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Camera Perspective Switcher & Layer Controls */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <SurfaceCard tone="default" padding="md" className="xl:col-span-7 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Camera className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
+              <h3 className="font-headline font-bold text-sm uppercase tracking-wider text-text-primary">
+                Camera Perspectives
+              </h3>
+            </div>
+            <span className="font-mono text-[11px] text-text-secondary">
+              6 curated vantage points
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {NMS_CAMERA_PRESETS.map((preset) => {
+              const isSelected = preset.id === cameraPresetId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectCamera(preset.id)}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    'text-left rounded-2xl border p-3 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
+                    isSelected
+                      ? 'bg-[#10B981]/16 border-[#10B981]/55 text-text-primary'
+                      : 'bg-[#080B10] border-white/[0.08] text-text-secondary hover:text-text-primary hover:border-white/20',
+                  )}
+                >
+                  <span className="block text-xs font-semibold text-text-primary">
+                    {preset.shortLabel}
+                  </span>
+                  <span className="block text-[11px] text-text-secondary mt-0.5 line-clamp-1">
+                    {preset.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-text-secondary border-t border-white/[0.08] pt-3">
+            <strong className="text-text-primary">{activePreset.label}:</strong>{' '}
+            {activePreset.description}
+          </p>
+
+          {/* Architectural Layer Visibility Toggles */}
+          <div className="pt-2 border-t border-white/[0.08] space-y-2.5">
+            <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
+              <Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+              <span>Structural Layer Visibility</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { key: 'playingField', label: 'Field & 11-Pitch Square' },
+                  { key: 'lowerBowlAndSuites', label: 'Lower Bowl & Suites' },
+                  { key: 'upperBowlAndFascia', label: 'Upper Tier & LED Fascia' },
+                  { key: 'yColumnsAndFacade', label: '48 Y-Columns & Facade' },
+                  { key: 'ptfeRoofAndLedRing', label: 'PTFE Canopy & LED Halo' },
+                  { key: 'podiumAndCampus', label: '12m Podium & North Ramp' },
+                ] as const
+              ).map((item) => {
+                const enabled = layers[item.key];
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={enabled}
+                    onClick={() => handleToggleLayer(item.key)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] transition-colors cursor-pointer',
+                      enabled
+                        ? 'border-[#10B981]/50 bg-[#10B981]/15 text-[#A7F3D0]'
+                        : 'border-white/[0.1] bg-[#080B10] text-text-secondary hover:text-text-primary',
+                    )}
+                  >
+                    <Eye className="w-3 h-3" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </SurfaceCard>
+
+        {/* Architectural Feature & Provenance Inspector */}
+        <SurfaceCard tone="default" padding="md" className="xl:col-span-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
+              <h3 className="font-headline font-bold text-sm uppercase tracking-wider text-text-primary">
+                Architectural Breakdown &amp; Provenance
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {NMS_ARCHITECTURAL_ZONES.map((zone) => {
+              const active = zone.id === selectedZone.id;
+              return (
+                <button
+                  key={zone.id}
+                  type="button"
+                  onClick={() => setSelectedZoneId(zone.id)}
+                  className={cn(
+                    'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                    active
+                      ? 'border-[#10B981]/60 bg-[#10B981]/20 text-[#A7F3D0]'
+                      : 'border-white/[0.1] bg-[#080B10] text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  {zone.title.split(' ').slice(0, 2).join(' ')}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-2xl border border-white/[0.08] bg-[#080B10] p-4 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h4 className="font-headline font-bold text-base text-text-primary">
+                  {selectedZone.title}
+                </h4>
+                <p className="font-mono text-[11px] text-[#34D399]">
+                  {selectedZone.architectOrEngineer}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider',
+                  PROVENANCE_CHIP_META[selectedZone.provenanceClass].badgeClass,
+                )}
+              >
+                {selectedZone.provenanceBadge}
+              </span>
+            </div>
+
+            <p className="text-xs text-text-secondary leading-relaxed">
+              {selectedZone.summary}
+            </p>
+
+            <div className="space-y-1.5 pt-2 border-t border-white/[0.08]">
+              {selectedZone.details.map((row) => {
+                const chip = PROVENANCE_CHIP_META[row.provenance];
+                return (
+                  <div
+                    key={row.label}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs py-1"
+                  >
+                    <span className="text-text-secondary">{row.label}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-semibold text-text-primary">
+                        {row.value}
+                      </span>
+                      <span
+                        className={cn(
+                          'rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase',
+                          chip.badgeClass,
+                        )}
+                      >
+                        {chip.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                onClick={() => handleSelectCamera(selectedZone.focusPresetId)}
+                leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+              >
+                Focus Camera on This Feature
+              </Button>
+            </div>
+          </div>
+        </SurfaceCard>
+      </div>
+    </section>
+  );
+}
