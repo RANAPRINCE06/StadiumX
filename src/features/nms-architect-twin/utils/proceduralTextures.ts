@@ -20,6 +20,12 @@ export interface NmsProceduralTextureSet {
   ptfeMembraneTexture: THREE.CanvasTexture | null;
   perimeterLedTexture: THREE.CanvasTexture | null;
   plazaPaverTexture: THREE.CanvasTexture | null;
+  concourseSignConcessionTexture: THREE.CanvasTexture | null;
+  concourseSignRestroomTexture: THREE.CanvasTexture | null;
+  exitSignTexture: THREE.CanvasTexture | null;
+  gateBannerTexture: THREE.CanvasTexture | null;
+  scoreboardDisplayTexture: THREE.CanvasTexture | null;
+  parkingAsphaltTexture: THREE.CanvasTexture | null;
   dispose: () => void;
 }
 
@@ -29,6 +35,27 @@ export function createNmsProceduralTextures(): NmsProceduralTextureSet {
   const ptfeMembraneTexture = buildPtfeMembraneTexture();
   const perimeterLedTexture = buildPerimeterLedTexture();
   const plazaPaverTexture = buildPlazaPaverTexture();
+  const concourseSignConcessionTexture = buildSignTexture(
+    'FOOD & BEVERAGE',
+    '#064e3b',
+    '#34d399',
+    '#ecfdf5',
+  );
+  const concourseSignRestroomTexture = buildSignTexture(
+    'RESTROOMS • ACCESS',
+    '#0f172a',
+    '#38bdf8',
+    '#f8fafc',
+  );
+  const exitSignTexture = buildSignTexture('EXIT →', '#052e16', '#22c55e', '#dcfce7');
+  const gateBannerTexture = buildSignTexture(
+    'GATE ENTRY • SCAN PASS',
+    '#0b1324',
+    '#f59e0b',
+    '#fef3c7',
+  );
+  const scoreboardDisplayTexture = buildScoreboardDisplayTexture();
+  const parkingAsphaltTexture = buildParkingAsphaltTexture();
 
   return {
     outfieldGrassTexture,
@@ -36,14 +63,133 @@ export function createNmsProceduralTextures(): NmsProceduralTextureSet {
     ptfeMembraneTexture,
     perimeterLedTexture,
     plazaPaverTexture,
+    concourseSignConcessionTexture,
+    concourseSignRestroomTexture,
+    exitSignTexture,
+    gateBannerTexture,
+    scoreboardDisplayTexture,
+    parkingAsphaltTexture,
     dispose: () => {
       outfieldGrassTexture?.dispose();
       pitchSquareTexture?.dispose();
       ptfeMembraneTexture?.dispose();
       perimeterLedTexture?.dispose();
       plazaPaverTexture?.dispose();
+      concourseSignConcessionTexture?.dispose();
+      concourseSignRestroomTexture?.dispose();
+      exitSignTexture?.dispose();
+      gateBannerTexture?.dispose();
+      scoreboardDisplayTexture?.dispose();
+      parkingAsphaltTexture?.dispose();
     },
   };
+}
+
+function buildSignTexture(
+  label: string,
+  bgHex: string,
+  accentHex: string,
+  textHex: string,
+): THREE.CanvasTexture | null {
+  const canvas = createCanvas(512, 128);
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(6, 6, 500, 116);
+
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(16, 20, 12, 88);
+
+  ctx.fillStyle = textHex;
+  ctx.font = 'bold 38px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, 266, 65);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function buildScoreboardDisplayTexture(): THREE.CanvasTexture | null {
+  const canvas = createCanvas(1024, 384);
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const grad = ctx.createLinearGradient(0, 0, 1024, 384);
+  grad.addColorStop(0, '#07101f');
+  grad.addColorStop(0.5, '#0b1d2e');
+  grad.addColorStop(1, '#07101f');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1024, 384);
+
+  ctx.strokeStyle = '#10b981';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, 1004, 364);
+
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 34px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('NARENDRA MODI STADIUM • MOTERA, AHMEDABAD', 512, 82);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 74px sans-serif';
+  ctx.fillText('ARCHITECTURAL TWIN', 512, 185);
+
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 30px monospace';
+  ctx.fillText('CAPACITY 132,000 (ESTIMATED VISUALIZATION)', 512, 275);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '24px monospace';
+  ctx.fillText('11-STRIP CENTRAL SQUARE • 360° PTFE CANOPY • ZERO MAST HALO', 512, 330);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function buildParkingAsphaltTexture(): THREE.CanvasTexture | null {
+  const canvas = createCanvas(512, 512);
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#1f2630';
+  ctx.fillRect(0, 0, 512, 512);
+
+  ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+  ctx.lineWidth = 4;
+  // Double-row parking bays
+  for (let x = 32; x <= 480; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 28);
+    ctx.lineTo(x, 196);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x, 316);
+    ctx.lineTo(x, 484);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.moveTo(16, 256);
+  ctx.lineTo(496, 256);
+  ctx.stroke();
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 2);
+  return texture;
 }
 
 function buildOutfieldGrassTexture(): THREE.CanvasTexture | null {
@@ -58,31 +204,36 @@ function buildOutfieldGrassTexture(): THREE.CanvasTexture | null {
   ctx.fillStyle = '#1b6d34';
   ctx.fillRect(0, 0, 1024, 1024);
 
-  // Concentric mowed rings + crisp cross-cut mowed lanes
-  const ringCount = 24;
+  // Concentric mowed rings + crisp cross-cut mowed lanes + subtle diagonal diamond sheen
+  const ringCount = 28;
   for (let i = ringCount; i >= 1; i--) {
     const r = (i / ringCount) * 510;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = i % 2 === 0 ? '#1f7c3b' : '#196830';
+    ctx.fillStyle = i % 2 === 0 ? '#20823e' : '#18642e';
     ctx.fill();
   }
 
-  // Subtle North-South wicket mowing strips
-  ctx.globalAlpha = 0.22;
-  const stripeCount = 32;
+  // North-South wicket mowing strips
+  ctx.globalAlpha = 0.24;
+  const stripeCount = 36;
   const stripeW = 1024 / stripeCount;
   for (let i = 0; i < stripeCount; i++) {
     ctx.fillStyle = i % 2 === 0 ? '#4ade80' : '#0f4720';
     ctx.fillRect(i * stripeW, 0, stripeW, 1024);
   }
+  ctx.globalAlpha = 0.12;
+  for (let i = 0; i < stripeCount; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#86efac' : '#052e16';
+    ctx.fillRect(0, i * stripeW, 1024, stripeW);
+  }
   ctx.globalAlpha = 1;
 
   // Fine grass grain micro-speckles
-  for (let i = 0; i < 6500; i++) {
+  for (let i = 0; i < 8500; i++) {
     const x = ((i * 73) % 1021) + 1;
     const y = ((i * 197) % 1019) + 1;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(134,239,172,0.06)' : 'rgba(5,46,22,0.09)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(134,239,172,0.07)' : 'rgba(5,46,22,0.10)';
     ctx.fillRect(x, y, 2, 2);
   }
 
@@ -99,7 +250,7 @@ function buildPitchSquareTexture(): THREE.CanvasTexture | null {
   if (!ctx) return null;
 
   // Square base mown soil/grass apron
-  ctx.fillStyle = '#5e7644';
+  ctx.fillStyle = '#5c7842';
   ctx.fillRect(0, 0, 1024, 1024);
 
   // Render 11 parallel cricket strips across the square (matching Motera's 11 center pitches)
@@ -114,22 +265,26 @@ function buildPitchSquareTexture(): THREE.CanvasTexture | null {
     const isRedSoil = i % 2 === 0;
 
     if (isCenterStrip) {
-      ctx.fillStyle = '#c8b288'; // Rolled match wicket clay
+      ctx.fillStyle = '#ccb58a'; // Rolled match wicket clay
     } else if (isRedSoil) {
-      ctx.fillStyle = '#8b6e52'; // Red-soil alternate strip
+      ctx.fillStyle = '#8f6c4f'; // Red-soil alternate strip
     } else {
-      ctx.fillStyle = '#75684d'; // Black-soil alternate strip
+      ctx.fillStyle = '#73654a'; // Black-soil alternate strip
     }
-    ctx.fillRect(x + 4, 88, pitchW - 8, 848);
+    ctx.fillRect(x + 4, 82, pitchW - 8, 860);
 
-    // Subtle rolling texture lines
+    // Subtle rolling texture & wear marks
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
-    for (let s = 100; s < 920; s += 16) {
+    for (let s = 96; s < 930; s += 14) {
       ctx.fillRect(x + 5, s, pitchW - 10, 2);
     }
 
-    // Center active pitch crisp white crease markings
+    // Center active pitch crisp white crease markings + wide lines
     if (isCenterStrip) {
+      ctx.fillStyle = 'rgba(138, 114, 78, 0.35)';
+      ctx.fillRect(x + 16, 175, pitchW - 32, 42);
+      ctx.fillRect(x + 16, 807, pitchW - 32, 42);
+
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 4;
 
@@ -140,15 +295,13 @@ function buildPitchSquareTexture(): THREE.CanvasTexture | null {
       const leftRetX = x + 12;
       const rightRetX = x + pitchW - 12;
 
-      // Top & bottom bowling & popping creases
       [topBowlingY, topPoppingY, botPoppingY, botBowlingY].forEach((yPos) => {
         ctx.beginPath();
-        ctx.moveTo(leftRetX - 10, yPos);
-        ctx.lineTo(rightRetX + 10, yPos);
+        ctx.moveTo(leftRetX - 12, yPos);
+        ctx.lineTo(rightRetX + 12, yPos);
         ctx.stroke();
       });
 
-      // Return creases
       [leftRetX, rightRetX].forEach((xPos) => {
         ctx.beginPath();
         ctx.moveTo(xPos, topBowlingY - 14);
@@ -175,11 +328,11 @@ function buildPtfeMembraneTexture(): THREE.CanvasTexture | null {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  ctx.fillStyle = '#edf2f7';
+  ctx.fillStyle = '#eff4f9';
   ctx.fillRect(0, 0, 512, 512);
 
   // Subtle architectural PTFE panel seams & woven fiberglass grain
-  ctx.strokeStyle = 'rgba(100,116,139,0.22)';
+  ctx.strokeStyle = 'rgba(100,116,139,0.24)';
   ctx.lineWidth = 2;
   for (let y = 0; y <= 512; y += 64) {
     ctx.beginPath();
@@ -187,7 +340,7 @@ function buildPtfeMembraneTexture(): THREE.CanvasTexture | null {
     ctx.lineTo(512, y);
     ctx.stroke();
   }
-  ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+  ctx.strokeStyle = 'rgba(148,163,184,0.14)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= 512; x += 32) {
     ctx.beginPath();
@@ -241,10 +394,10 @@ function buildPlazaPaverTexture(): THREE.CanvasTexture | null {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
 
-  ctx.fillStyle = '#333b48';
+  ctx.fillStyle = '#363f4d';
   ctx.fillRect(0, 0, 512, 512);
 
-  ctx.strokeStyle = 'rgba(15,23,42,0.42)';
+  ctx.strokeStyle = 'rgba(15,23,42,0.44)';
   ctx.lineWidth = 2;
   const step = 64;
   for (let i = 0; i <= 512; i += step) {
@@ -258,10 +411,10 @@ function buildPlazaPaverTexture(): THREE.CanvasTexture | null {
     ctx.stroke();
   }
 
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 2000; i++) {
     const x = (i * 113) % 510;
     const y = (i * 271) % 510;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
     ctx.fillRect(x, y, 3, 3);
   }
 
@@ -269,6 +422,6 @@ function buildPlazaPaverTexture(): THREE.CanvasTexture | null {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(22, 22);
+  texture.repeat.set(24, 24);
   return texture;
 }

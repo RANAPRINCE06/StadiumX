@@ -5,6 +5,7 @@ import {
   Box,
   Camera,
   CheckCircle2,
+  Compass,
   Eye,
   Layers,
   Maximize2,
@@ -24,12 +25,14 @@ import {
   NMS_ARCHITECTURAL_SPEC,
   NMS_ARCHITECTURAL_ZONES,
   NMS_CAMERA_PRESETS,
+  NMS_STAND_SECTORS,
   type ArchitecturalProvenanceClass,
   type NmsArchitecturalZoneId,
   type NmsCameraPresetId,
   type NmsLayerVisibility,
   type NmsLightingPresetId,
 } from '../nmsArchitectData';
+import type { CustomCameraFocusTarget } from './NmsArchitectScene';
 
 const LazyNmsArchitectScene = lazy(() => import('./NmsArchitectScene'));
 
@@ -77,6 +80,8 @@ export default function NmsArchitectTwinViewer({
 }: NmsArchitectTwinViewerProps) {
   const [cameraPresetId, setCameraPresetId] =
     useState<NmsCameraPresetId>('hero_aerial');
+  const [customCameraFocus, setCustomCameraFocus] =
+    useState<CustomCameraFocusTarget | null>(null);
   const [cameraToken, setCameraToken] = useState(0);
   const [lightingMode, setLightingMode] =
     useState<NmsLightingPresetId>('daylight');
@@ -85,6 +90,7 @@ export default function NmsArchitectTwinViewer({
   );
   const [selectedZoneId, setSelectedZoneId] =
     useState<NmsArchitecturalZoneId | null>('ptfe_canopy');
+  const [selectedSectorId, setSelectedSectorId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const webglAvailable = useMemo(() => isWebGlSupported(), []);
@@ -101,7 +107,26 @@ export default function NmsArchitectTwinViewer({
 
   const handleSelectCamera = useCallback((presetId: NmsCameraPresetId) => {
     setCameraPresetId(presetId);
+    setCustomCameraFocus(null);
     setCameraToken((t) => t + 1);
+  }, []);
+
+  const handleSelectSector = useCallback((sectorId: string | null) => {
+    setSelectedSectorId(sectorId);
+    if (!sectorId) {
+      setCustomCameraFocus(null);
+      setCameraToken((t) => t + 1);
+      return;
+    }
+    const found = NMS_STAND_SECTORS.find((s) => s.id === sectorId);
+    if (found) {
+      setSelectedZoneId('seating_bowl');
+      setCustomCameraFocus({
+        position: found.cameraPosition,
+        target: found.cameraTarget,
+      });
+      setCameraToken((t) => t + 1);
+    }
   }, []);
 
   const handleToggleLayer = useCallback((key: keyof NmsLayerVisibility) => {
@@ -113,6 +138,11 @@ export default function NmsArchitectTwinViewer({
       NMS_ARCHITECTURAL_ZONES.find((z) => z.id === selectedZoneId) ??
       NMS_ARCHITECTURAL_ZONES[0],
     [selectedZoneId],
+  );
+
+  const selectedSector = useMemo(
+    () => NMS_STAND_SECTORS.find((s) => s.id === selectedSectorId) ?? null,
+    [selectedSectorId],
   );
 
   const activePreset = useMemo(
@@ -155,7 +185,7 @@ export default function NmsArchitectTwinViewer({
               {NMS_ARCHITECTURAL_SPEC.stadiumName} — Architectural Digital Twin
             </h2>
             <p className="text-xs sm:text-sm text-text-secondary">
-              {NMS_ARCHITECTURAL_SPEC.city} • Populous / Walter P Moore structural massing &amp; PTFE tensile canopy study
+              {NMS_ARCHITECTURAL_SPEC.city} • Populous / Walter P Moore structural massing, interior concourses &amp; PTFE tensile canopy study
             </p>
           </div>
 
@@ -285,9 +315,11 @@ export default function NmsArchitectTwinViewer({
             <LazyNmsArchitectScene
               cameraPresetId={cameraPresetId}
               cameraToken={cameraToken}
+              customCameraFocus={customCameraFocus}
               lightingMode={lightingMode}
               layers={layers}
               selectedZoneId={selectedZoneId}
+              selectedSectorId={selectedSectorId}
               onSelectZone={setSelectedZoneId}
               heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
             />
@@ -295,80 +327,136 @@ export default function NmsArchitectTwinViewer({
 
           {/* Floating Viewport Camera Badge */}
           <div className="pointer-events-none absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="rounded-full bg-[#050608]/80 backdrop-blur-xl border border-white/[0.12] px-3.5 py-1.5 flex items-center gap-2 text-xs text-text-primary">
+            <div className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-white/[0.12] px-3.5 py-1.5 flex items-center gap-2 text-xs text-text-primary">
               <Camera className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-              <span className="font-medium">{activePreset.label}</span>
+              <span className="font-medium">
+                {selectedSector ? selectedSector.label : activePreset.label}
+              </span>
               <span className="text-white/25">•</span>
               <span className="font-mono text-[11px] text-text-secondary">
-                Drag to orbit • Scroll to zoom • Click structure to inspect
+                Drag to orbit • Scroll to zoom • Click structures to inspect
               </span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Camera Perspective Switcher & Layer Controls */}
+      {/* Camera Perspectives, Directional Stand Explorer & Structural Layers */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <SurfaceCard tone="default" padding="md" className="xl:col-span-7 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Camera className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
-              <h3 className="font-headline font-bold text-sm uppercase tracking-wider text-text-primary">
-                Camera Perspectives
-              </h3>
+        <SurfaceCard tone="default" padding="md" className="xl:col-span-7 space-y-5">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Camera className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
+                <h3 className="font-headline font-bold text-sm uppercase tracking-wider text-text-primary">
+                  Camera Perspectives
+                </h3>
+              </div>
+              <span className="font-mono text-[11px] text-text-secondary">
+                {NMS_CAMERA_PRESETS.length} architectural vantage points
+              </span>
             </div>
-            <span className="font-mono text-[11px] text-text-secondary">
-              6 curated vantage points
-            </span>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {NMS_CAMERA_PRESETS.map((preset) => {
+                const isSelected = !selectedSector && preset.id === cameraPresetId;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSectorId(null);
+                      handleSelectCamera(preset.id);
+                    }}
+                    aria-pressed={isSelected}
+                    className={cn(
+                      'text-left rounded-2xl border p-2.5 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
+                      isSelected
+                        ? 'bg-[#10B981]/16 border-[#10B981]/55 text-text-primary'
+                        : 'bg-[#080B10] border-white/[0.08] text-text-secondary hover:text-text-primary hover:border-white/20',
+                    )}
+                  >
+                    <span className="block text-xs font-semibold text-text-primary">
+                      {preset.shortLabel}
+                    </span>
+                    <span className="block text-[10px] text-text-secondary mt-0.5 line-clamp-1">
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-xs text-text-secondary border-t border-white/[0.08] pt-2.5">
+              <strong className="text-text-primary">
+                {selectedSector ? selectedSector.label : activePreset.label}:
+              </strong>{' '}
+              {selectedSector ? selectedSector.note : activePreset.description}
+            </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {NMS_CAMERA_PRESETS.map((preset) => {
-              const isSelected = preset.id === cameraPresetId;
-              return (
+          {/* Interactive Directional Stand Explorer */}
+          <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
+                <Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                <span>Explore Seating Sections (Estimated)</span>
+              </div>
+              {selectedSector && (
                 <button
-                  key={preset.id}
                   type="button"
-                  onClick={() => handleSelectCamera(preset.id)}
-                  aria-pressed={isSelected}
-                  className={cn(
-                    'text-left rounded-2xl border p-3 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]',
-                    isSelected
-                      ? 'bg-[#10B981]/16 border-[#10B981]/55 text-text-primary'
-                      : 'bg-[#080B10] border-white/[0.08] text-text-secondary hover:text-text-primary hover:border-white/20',
-                  )}
+                  onClick={() => handleSelectSector(null)}
+                  className="font-mono text-[11px] text-[#34D399] hover:underline cursor-pointer"
                 >
-                  <span className="block text-xs font-semibold text-text-primary">
-                    {preset.shortLabel}
-                  </span>
-                  <span className="block text-[11px] text-text-secondary mt-0.5 line-clamp-1">
-                    {preset.label}
-                  </span>
+                  Clear Section
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {NMS_STAND_SECTORS.map((sector) => {
+                const isActive = sector.id === selectedSectorId;
+                return (
+                  <button
+                    key={sector.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() =>
+                      handleSelectSector(isActive ? null : sector.id)
+                    }
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                      isActive
+                        ? 'border-[#10B981]/60 bg-[#10B981]/20 text-[#A7F3D0]'
+                        : 'border-white/[0.1] bg-[#080B10] text-text-secondary hover:text-text-primary',
+                    )}
+                  >
+                    <span>{sector.shortLabel}</span>
+                    <span className="font-mono text-[9px] text-text-secondary">
+                      {sector.gateRef}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <p className="text-xs text-text-secondary border-t border-white/[0.08] pt-3">
-            <strong className="text-text-primary">{activePreset.label}:</strong>{' '}
-            {activePreset.description}
-          </p>
-
-          {/* Architectural Layer Visibility Toggles */}
-          <div className="pt-2 border-t border-white/[0.08] space-y-2.5">
+          {/* Structural & Operational Layer Visibility Toggles */}
+          <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
               <Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-              <span>Structural Layer Visibility</span>
+              <span>Structural &amp; Concourse Layers</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {(
                 [
                   { key: 'playingField', label: 'Field & 11-Pitch Square' },
-                  { key: 'lowerBowlAndSuites', label: 'Lower Bowl & Suites' },
-                  { key: 'upperBowlAndFascia', label: 'Upper Tier & LED Fascia' },
+                  { key: 'lowerBowlAndSuites', label: 'Lower Bowl, Suites & Vomitories' },
+                  { key: 'upperBowlAndFascia', label: 'Upper Tier & Jumbo LEDs' },
                   { key: 'yColumnsAndFacade', label: '48 Y-Columns & Facade' },
                   { key: 'ptfeRoofAndLedRing', label: 'PTFE Canopy & LED Halo' },
-                  { key: 'podiumAndCampus', label: '12m Podium & North Ramp' },
+                  { key: 'concourseAndAmenities', label: 'Concourses, Kiosks & Gates' },
+                  { key: 'podiumAndCampus', label: '12m Podium, Plaza & Parking' },
                 ] as const
               ).map((item) => {
                 const enabled = layers[item.key];
@@ -482,7 +570,10 @@ export default function NmsArchitectTwinViewer({
                 variant="secondary"
                 size="sm"
                 fullWidth
-                onClick={() => handleSelectCamera(selectedZone.focusPresetId)}
+                onClick={() => {
+                  setSelectedSectorId(null);
+                  handleSelectCamera(selectedZone.focusPresetId);
+                }}
                 leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
               >
                 Focus Camera on This Feature

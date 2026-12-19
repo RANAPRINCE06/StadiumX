@@ -4,11 +4,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import NmsArchitectTwinViewer from '../components/NmsArchitectTwinViewer';
+import { buildEllipticalPodiumSlabGeometry } from '../components/PodiumAndCampus';
 import {
+  DEFAULT_NMS_LAYER_VISIBILITY,
   LIGHTING_PRESET_CONFIG,
   NMS_ARCHITECTURAL_SPEC,
   NMS_ARCHITECTURAL_ZONES,
   NMS_CAMERA_PRESETS,
+  NMS_STAND_SECTORS,
   resolveNmsSeatColorHex,
 } from '../nmsArchitectData';
 
@@ -20,7 +23,8 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     );
     expect(existsSync(verificationPath)).toBe(true);
 
-    const records = JSON.parse(readFileSync(verificationPath, 'utf8')) as Array<{
+    const raw = readFileSync(verificationPath, 'utf8').replace(/^\uFEFF/, '');
+    const records = JSON.parse(raw) as Array<{
       source: string;
       backup: string;
       bytes: number;
@@ -45,13 +49,15 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     }
   });
 
-  it('defines Populous / Walter P Moore architectural geometry and zero-mast LED halo specs honestly', () => {
+  it('defines Populous / Walter P Moore architectural geometry, zero-mast LED halo, concourses, and campus specs honestly', () => {
     expect(NMS_ARCHITECTURAL_SPEC.stadiumCode).toBe('NMS-AHM');
     expect(NMS_ARCHITECTURAL_SPEC.overallProvenanceStatus).toBe('ESTIMATED');
     expect(NMS_ARCHITECTURAL_SPEC.geometry.structuralBayCount).toBe(48);
     expect(NMS_ARCHITECTURAL_SPEC.geometry.roofCanopySpanMeters).toBe(30);
+    expect(DEFAULT_NMS_LAYER_VISIBILITY.concourseAndAmenities).toBe(true);
+    expect(NMS_ARCHITECTURAL_ZONES.length).toBe(9);
+    expect(NMS_STAND_SECTORS.length).toBe(8);
 
-    // Explicitly separates Verified Facts vs Approximate Dimensions vs Estimated Geometry
     const provClasses = new Set(
       NMS_ARCHITECTURAL_ZONES.flatMap((z) => z.details.map((d) => d.provenance)),
     );
@@ -60,7 +66,7 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(provClasses.has('ESTIMATED_GEOMETRY')).toBe(true);
   });
 
-  it('provides aerial, exterior north-ramp, bowl, pitch-level, and upper spectator camera perspectives', () => {
+  it('provides 8 camera perspectives covering aerial, exterior gates, concourses, bowl, pitch, and upper spectator eye-level', () => {
     expect(NMS_CAMERA_PRESETS.map((p) => p.id)).toEqual([
       'hero_aerial',
       'north_ramp',
@@ -68,6 +74,8 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
       'interior_bowl',
       'bowler_runup',
       'upper_spectator',
+      'facade_closeup',
+      'concourse_interior',
     ]);
     expect(Object.keys(LIGHTING_PRESET_CONFIG)).toEqual([
       'daylight',
@@ -89,7 +97,7 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(colors.has(0xf59e0b)).toBe(true);
   });
 
-  it('renders NmsArchitectTwinViewer cleanly with provenance disclaimers, camera presets, layer toggles, and legacy switcher', () => {
+  it('renders NmsArchitectTwinViewer cleanly with provenance disclaimers, camera presets, stand sections, concourse layers, and legacy switcher', () => {
     const html = renderToStaticMarkup(
       <NmsArchitectTwinViewer
         onClose={vi.fn()}
@@ -103,10 +111,45 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(html).toContain('Open Legacy Seat Explorer (v1)');
     expect(html).toContain('Aerial Hero');
     expect(html).toContain('North Ramp');
+    expect(html).toContain('Facade &amp; Joints');
+    expect(html).toContain('Concourse Walk');
     expect(html).toContain('Pitch Level');
     expect(html).toContain('Spectator View');
-    expect(html).toContain('48 Y-Columns &amp; Facade');
-    expect(html).toContain('PTFE Canopy &amp; LED Halo');
+    expect(html).toContain('Explore Seating Sections (Estimated)');
+    expect(html).toContain('North (Reliance)');
+    expect(html).toContain('South (Adani)');
+    expect(html).toContain('Concourses, Kiosks &amp; Gates');
     expect(html).toContain('Cantilevered PTFE Tensile Membrane Roof');
+  });
+
+  it('keeps the elevated podium deck strictly open over the cricket playing field and lower bowl', () => {
+    const g = NMS_ARCHITECTURAL_SPEC.geometry;
+    const slab = buildEllipticalPodiumSlabGeometry({
+      innerRadiusX: g.upperBowlOuterRadiusX - 12,
+      outerRadiusX: g.podiumOuterRadiusX,
+      aspectZ: g.bowlAspectZ,
+      topY: g.podiumDeckY,
+      thickness: 1.2,
+    });
+    const pos = slab.getAttribute('position');
+    expect(pos).toBeTruthy();
+
+    let minNormalizedRadius = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      expect(Number.isFinite(x)).toBe(true);
+      expect(Number.isFinite(y)).toBe(true);
+      expect(Number.isFinite(z)).toBe(true);
+      const ellipticalR = Math.hypot(x, z / g.bowlAspectZ);
+      if (ellipticalR < minNormalizedRadius) {
+        minNormalizedRadius = ellipticalR;
+      }
+    }
+
+    // Entire playing oval (<= 82m) + lower bowl (<= 118m) must have zero podium vertices above or across them
+    expect(minNormalizedRadius).toBeGreaterThanOrEqual(g.lowerBowlOuterRadiusX + 20);
+    slab.dispose();
   });
 });

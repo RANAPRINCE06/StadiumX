@@ -21,7 +21,9 @@ export type NmsCameraPresetId =
   | 'top_plan'
   | 'interior_bowl'
   | 'bowler_runup'
-  | 'upper_spectator';
+  | 'upper_spectator'
+  | 'facade_closeup'
+  | 'concourse_interior';
 
 export interface NmsCameraPreset {
   id: NmsCameraPresetId;
@@ -41,6 +43,7 @@ export interface NmsLayerVisibility {
   upperBowlAndFascia: boolean;
   yColumnsAndFacade: boolean;
   ptfeRoofAndLedRing: boolean;
+  concourseAndAmenities: boolean;
   podiumAndCampus: boolean;
 }
 
@@ -50,6 +53,7 @@ export const DEFAULT_NMS_LAYER_VISIBILITY: NmsLayerVisibility = {
   upperBowlAndFascia: true,
   yColumnsAndFacade: true,
   ptfeRoofAndLedRing: true,
+  concourseAndAmenities: true,
   podiumAndCampus: true,
 };
 
@@ -60,7 +64,9 @@ export type NmsArchitecturalZoneId =
   | 'seating_bowl'
   | 'cricket_square'
   | 'north_podium_ramp'
-  | 'pavilion_suites';
+  | 'pavilion_suites'
+  | 'concourse_amenities'
+  | 'campus_infrastructure';
 
 export interface NmsArchitecturalZoneSpec {
   id: NmsArchitecturalZoneId;
@@ -73,11 +79,23 @@ export interface NmsArchitecturalZoneSpec {
   focusPresetId: NmsCameraPresetId;
 }
 
+export interface NmsStandSectorSpec {
+  id: string;
+  label: string;
+  shortLabel: string;
+  angleDeg: number;
+  tierFocus: 'LOWER' | 'UPPER';
+  gateRef: string;
+  note: string;
+  cameraPosition: readonly [number, number, number];
+  cameraTarget: readonly [number, number, number];
+}
+
 export const NMS_ARCHITECTURAL_SPEC = {
   stadiumCode: 'NMS-AHM',
   stadiumName: 'Narendra Modi Stadium',
   city: 'Motera, Ahmedabad, Gujarat, India',
-  modelVersion: '2.5-architectural-estimated',
+  modelVersion: '2.6-architectural-detailed-estimated',
   overallProvenanceStatus: 'ESTIMATED' as const,
   disclaimerTitle: 'Architectural Visualization Preview — ESTIMATED 3D Geometry',
   disclaimerMessage:
@@ -126,47 +144,47 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     label: 'Hero Aerial Establish',
     shortLabel: 'Aerial Hero',
     description:
-      'Elevated northwest architectural sweep showing the 48-bay PTFE tensile roof, perimeter Y-column colonnade, and elevated 12m podium.',
+      'Elevated northwest architectural sweep showing the 48-bay PTFE tensile roof, perimeter Y-column colonnade, elevated 12m podium, and surrounding campus.',
     position: [-235, 162, -255],
     target: [0, 14, 0],
     fov: 40,
     minDistance: 45,
-    maxDistance: 560,
+    maxDistance: 580,
   },
   {
     id: 'north_ramp',
-    label: 'North Arrival Ramp & Y-Columns',
+    label: 'North Arrival Ramp & Gates',
     shortLabel: 'North Ramp',
     description:
-      'Spectator plaza perspective highlighting the sweeping North pedestrian ramp ascending to the elevated podium colonnade.',
-    position: [48, 30, -298],
-    target: [0, 24, -125],
+      'Spectator plaza perspective highlighting the sweeping North pedestrian ramp, Gate 1 turnstile arches, vertical core shafts, and Y-column colonnade.',
+    position: [52, 29, -305],
+    target: [0, 22, -135],
     fov: 44,
-    minDistance: 25,
-    maxDistance: 520,
+    minDistance: 20,
+    maxDistance: 540,
   },
   {
     id: 'top_plan',
     label: 'Symmetric Aerial Plan',
     shortLabel: 'Top Plan',
     description:
-      'Overhead orthographic-style view highlighting the radial 48-petal tensile canopy, oval playing turf, and 11-strip pitch square.',
-    position: [0, 385, 22],
+      'Overhead plan view highlighting the radial 48-petal tensile canopy, dual practice/match ovals, campus parking bays, and 11-strip pitch square.',
+    position: [0, 395, 22],
     target: [0, 0, 0],
     fov: 42,
     minDistance: 60,
-    maxDistance: 620,
+    maxDistance: 640,
   },
   {
     id: 'interior_bowl',
     label: 'Two-Tier Bowl & Suites Sweep',
     shortLabel: 'Bowl Interior',
     description:
-      'Interior mid-tier perspective across the column-free saffron & royal blue bowl, corporate boxes, and Adani Pavilion.',
+      'Interior mid-tier perspective across the saffron & royal blue tiers, vomitory tunnels, accessible decks, glazed hospitality lounges, and jumbo scoreboards.',
     position: [-94, 34, -46],
-    target: [28, 8, 22],
+    target: [28, 9, 22],
     fov: 48,
-    minDistance: 20,
+    minDistance: 18,
     maxDistance: 480,
   },
   {
@@ -174,9 +192,9 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     label: "Pitch Level (Reliance End Run-Up)",
     shortLabel: 'Pitch Level',
     description:
-      'Field-level perspective from behind the North bowling crease looking across the pitch toward the South Adani Pavilion sight screen.',
+      'Field-level view behind the North bowling crease looking across the wickets, boundary dugouts, LED fascia, and South Adani Pavilion sight screen.',
     position: [0, 2.35, -24],
-    target: [0, 2.2, 65],
+    target: [0, 3.0, 72],
     fov: 46,
     minDistance: 5,
     maxDistance: 420,
@@ -186,12 +204,127 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     label: 'Upper Deck Spectator Eye-Level',
     shortLabel: 'Spectator View',
     description:
-      'Unobstructed spectator sightline from Upper Tier underneath the 30m cantilevered PTFE fiberglass roof & LED lighting halo.',
+      'Unobstructed spectator sightline from Upper Tier underneath the radial roof trusses, valley cables, under-canopy purlins, and LED lighting halo.',
     position: [128, 39.5, -52],
     target: [0, 2.5, 0],
     fov: 50,
     minDistance: 8,
     maxDistance: 460,
+  },
+  {
+    id: 'facade_closeup',
+    label: 'Exterior Y-Column & Gate Detail',
+    shortLabel: 'Facade & Joints',
+    description:
+      'Architectural close-up showing concrete plinth shoes, bifurcated Y-column clevis nodes, perforated louver cassette facade, and perimeter turnstile gate pavilion.',
+    position: [135, 22, -198],
+    target: [96, 22, -138],
+    fov: 42,
+    minDistance: 12,
+    maxDistance: 360,
+  },
+  {
+    id: 'concourse_interior',
+    label: 'Concourse Corridor & Amenities',
+    shortLabel: 'Concourse Walk',
+    description:
+      'Elevated podium & mid-concourse circulation view highlighting F&B outlets, restroom/exit portals, ticket scanning gates, and elevator/stairway cores.',
+    position: [176, 13.5, -45],
+    target: [152, 13.5, 18],
+    fov: 48,
+    minDistance: 10,
+    maxDistance: 320,
+  },
+];
+
+export const NMS_STAND_SECTORS: readonly NmsStandSectorSpec[] = [
+  {
+    id: 'N',
+    label: 'North Stand (Reliance End • Gate 1)',
+    shortLabel: 'North (Reliance)',
+    angleDeg: -90,
+    tierFocus: 'LOWER',
+    gateRef: 'GATE 1',
+    note: 'Direct North Plaza arrival alignment overlooking Reliance End sight screen & match strip.',
+    cameraPosition: [0, 22, -126],
+    cameraTarget: [0, 4, 24],
+  },
+  {
+    id: 'NE',
+    label: 'North-East Bowl (Gate 1/2 Corner)',
+    shortLabel: 'North-East',
+    angleDeg: -45,
+    tierFocus: 'UPPER',
+    gateRef: 'GATE 1B',
+    note: 'Diagonal slip/third-man upper deck view framed under radial cantilever roof trusses.',
+    cameraPosition: [98, 36, -104],
+    cameraTarget: [0, 3, 0],
+  },
+  {
+    id: 'E',
+    label: 'East Stand (Square-of-Wicket)',
+    shortLabel: 'East Gallery',
+    angleDeg: 0,
+    tierFocus: 'LOWER',
+    gateRef: 'GATE 2',
+    note: 'Broad square-of-the-wicket sightline with panoramic view of South Adani & North End.',
+    cameraPosition: [108, 18, 0],
+    cameraTarget: [0, 2, 0],
+  },
+  {
+    id: 'SE',
+    label: 'South-East Bowl (Gate 2/3 Corner)',
+    shortLabel: 'South-East',
+    angleDeg: 45,
+    tierFocus: 'UPPER',
+    gateRef: 'GATE 2B',
+    note: 'Elevated upper-tier perspective looking toward North plaza & perimeter Y-columns.',
+    cameraPosition: [98, 37, 104],
+    cameraTarget: [0, 3, 0],
+  },
+  {
+    id: 'S',
+    label: 'South Adani Pavilion End (Gate 3)',
+    shortLabel: 'South (Adani)',
+    angleDeg: 90,
+    tierFocus: 'LOWER',
+    gateRef: 'GATE 3',
+    note: 'Adani End multi-level players pavilion, team dugouts, and corporate hospitality balconies.',
+    cameraPosition: [0, 26, 134],
+    cameraTarget: [0, 4, -22],
+  },
+  {
+    id: 'SW',
+    label: 'South-West Bowl (Gate 3/4 Corner)',
+    shortLabel: 'South-West',
+    angleDeg: 135,
+    tierFocus: 'UPPER',
+    gateRef: 'GATE 3B',
+    note: 'Upper southwest corner beneath scalloped PTFE canopy & LED catwalk lighting halo.',
+    cameraPosition: [-98, 37, 104],
+    cameraTarget: [0, 3, 0],
+  },
+  {
+    id: 'W',
+    label: 'West Clubhouse Flank (Gate 4)',
+    shortLabel: 'West Club',
+    angleDeg: 180,
+    tierFocus: 'LOWER',
+    gateRef: 'GATE 4',
+    note: 'Clubhouse hospitality promenade & accessible mid-tier wheelchair viewing deck.',
+    cameraPosition: [-108, 20, 0],
+    cameraTarget: [0, 2, 0],
+  },
+  {
+    id: 'NW',
+    label: 'North-West Bowl (Gate 4/1 Corner)',
+    shortLabel: 'North-West',
+    angleDeg: -135,
+    tierFocus: 'UPPER',
+    gateRef: 'GATE 4B',
+    note: 'Northwest elevated panorama framing pitch square, jumbo screens, and canopy ring.',
+    cameraPosition: [-98, 37, -104],
+    cameraTarget: [0, 3, 0],
   },
 ];
 
@@ -203,29 +336,29 @@ export const NMS_ARCHITECTURAL_ZONES: readonly NmsArchitecturalZoneSpec[] = [
     provenanceClass: 'VERIFIED_FACT',
     provenanceBadge: 'Verified Architectural System',
     summary:
-      'Lightweight translucent PTFE-coated fiberglass membrane suspended via radial steel cable trusses from a perimeter compression ring to minimize Seismic Zone 3 mass.',
+      'Lightweight translucent PTFE-coated fiberglass membrane suspended from outer compression & inner tension ring trusses with visible underside purlins and diagonal cable bracing.',
     details: [
       { label: 'Cantilever Depth', value: '~30 m column-free overhang', provenance: 'APPROXIMATE' },
       { label: 'Seismic Design', value: 'Isolated from concrete seating bowl', provenance: 'VERIFIED_FACT' },
       { label: 'Roof Material', value: 'PTFE fiberglass composite membrane', provenance: 'VERIFIED_FACT' },
-      { label: '48-Bay Geometry', value: 'Estimated anticlastic valley bays', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Under-Roof Frame', value: '48 radial trusses & purlin net', provenance: 'ESTIMATED_GEOMETRY' },
     ],
-    focusPresetId: 'hero_aerial',
+    focusPresetId: 'upper_spectator',
   },
   {
     id: 'y_columns',
-    title: 'Perimeter Steel Y-Column Colonnade',
+    title: 'Perimeter Steel Y-Column Colonnade & Facade',
     architectOrEngineer: 'Walter P Moore / Populous',
     provenanceClass: 'VERIFIED_FACT',
     provenanceBadge: 'Verified Structural Motif',
     summary:
-      'Monumental steel diagonal and Y-shaped columns surround the bowl exterior, transferring roof canopy gravity and lateral wind/seismic forces down to the podium foundation.',
+      '48 structural Y-shaped columns with tapered concrete plinth shoes, cast bifurcation collars, upper clevis pin joints, and multi-band perforated aluminum facade cassettes.',
     details: [
       { label: 'Structural Role', value: 'Primary lateral & roof gravity support', provenance: 'VERIFIED_FACT' },
-      { label: 'Colonnade Count', value: '48 radial structural bays (Visual Est.)', provenance: 'ESTIMATED_GEOMETRY' },
-      { label: 'Clear Sightlines', value: 'No interior support columns inside bowl', provenance: 'VERIFIED_FACT' },
+      { label: 'Colonnade Count', value: '48 Y-column bays & louver fins', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Connection Joints', value: 'Base shoes, saddles & top clevis pins', provenance: 'ESTIMATED_GEOMETRY' },
     ],
-    focusPresetId: 'north_ramp',
+    focusPresetId: 'facade_closeup',
   },
   {
     id: 'led_ring',
@@ -234,41 +367,41 @@ export const NMS_ARCHITECTURAL_ZONES: readonly NmsArchitecturalZoneSpec[] = [
     provenanceClass: 'VERIFIED_FACT',
     provenanceBadge: 'Verified Architectural Feature',
     summary:
-      'Unlike legacy stadiums with tall floodlight masts, Narendra Modi Stadium embeds hundreds of LED luminaires directly along the inner roof tension ring for shadow-free match play.',
+      'Continuous inner-ring catwalk truss housing 48 multi-emitter LED floodlight housings with acoustic glare baffles — eliminating traditional high-mast towers.',
     details: [
       { label: 'Floodlight Towers', value: '0 traditional high-mast towers', provenance: 'VERIFIED_FACT' },
       { label: 'Luminaire Layout', value: '360° inner canopy perimeter halo', provenance: 'VERIFIED_FACT' },
-      { label: '3D Rig Placement', value: 'Estimated inner ring luminaire pods', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: '3D Rig Placement', value: 'Estimated catwalk luminaire pods', provenance: 'ESTIMATED_GEOMETRY' },
     ],
     focusPresetId: 'upper_spectator',
   },
   {
     id: 'seating_bowl',
-    title: 'Two-Tier Continuous Precast Bowl',
+    title: 'Two-Tier Precast Bowl, Vomitories & Stairs',
     architectOrEngineer: 'Populous / Larsen & Toubro',
     provenanceClass: 'VERIFIED_FACT',
     provenanceBadge: 'Verified Bowl Massing',
     summary:
-      'World’s largest cricket seating bowl (~132,000 spectator capacity) formed from modular precast concrete tiers with vibrant blue, saffron-orange, and ochre-gold seat clusters.',
+      '132,000-capacity two-tier precast bowl articulated with 48 stepped staircases, safety handrails, 48 vomitory spectator entry tunnels, section markers, and wheelchair decks.',
     details: [
       { label: 'Documented Capacity', value: '132,000 spectators', provenance: 'VERIFIED_FACT' },
       { label: 'Corporate Suites', value: '76 corporate hospitality boxes', provenance: 'VERIFIED_FACT' },
-      { label: 'Instanced 3D Seats', value: '28,000+ GPU-instanced visual clusters', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Stairs & Vomitories', value: '48 aisles + recessed entry tunnels', provenance: 'ESTIMATED_GEOMETRY' },
     ],
     focusPresetId: 'interior_bowl',
   },
   {
     id: 'cricket_square',
-    title: '11-Strip Central Square & Oval Turf',
+    title: '11-Strip Central Square, Dugouts & Sight Screens',
     architectOrEngineer: 'ICC International Playing Area',
     provenanceClass: 'APPROXIMATE',
     provenanceBadge: 'Approximate Playing Surface',
     summary:
-      'Broad 160m × 140m (approx.) playing oval with an 11-pitch central square combining red-soil and black-soil wickets plus North/South electronic sight screens.',
+      'Dual-cut oval turf (~164m × 148m) with 11 red/black soil pitches, 3D wickets, close-in & 30-yard circles, perimeter gutter track, team dugouts, and track-mounted sight screens.',
     details: [
       { label: 'Playing Turf Oval', value: '~164 m × 148 m (180 × 150 yd nominal)', provenance: 'APPROXIMATE' },
       { label: 'Central Square', value: '11 strips (22.56 m ICC pitch length)', provenance: 'VERIFIED_FACT' },
-      { label: 'Sight Screens', value: 'North (Reliance) & South (Adani) Ends', provenance: 'VERIFIED_FACT' },
+      { label: 'Sight Screens & LEDs', value: 'Rail-mounted screens + twin jumbotrons', provenance: 'ESTIMATED_GEOMETRY' },
     ],
     focusPresetId: 'bowler_runup',
   },
@@ -279,28 +412,58 @@ export const NMS_ARCHITECTURAL_ZONES: readonly NmsArchitecturalZoneSpec[] = [
     provenanceClass: 'VERIFIED_FACT',
     provenanceBadge: 'Verified Circulation Concept',
     summary:
-      'Spectators arrive from the north metro corridor up a wide 12-meter-high grand pedestrian ramp onto an elevated plaza deck, separating fans cleanly from ground-level traffic.',
+      'Elevated 12m pedestrian plaza deck fed by the North Metro arrival ramp, terraced planters, reflection basins, and 4 cardinal ticket-scanning gate pavilions.',
     details: [
       { label: 'Campus Area', value: '~63 acres integrated sports precinct', provenance: 'APPROXIMATE' },
       { label: 'Traffic Separation', value: 'Pedestrian podium over vehicular deck', provenance: 'VERIFIED_FACT' },
-      { label: 'Site Plaza Mesh', value: 'Estimated concourse & plaza context', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Gate Infrastructure', value: 'Estimated turnstiles & plaza canopies', provenance: 'ESTIMATED_GEOMETRY' },
     ],
     focusPresetId: 'north_ramp',
   },
   {
     id: 'pavilion_suites',
-    title: 'Pavilion, Dressing Rooms & Mid-Tier Suites',
+    title: 'Adani Pavilion, Suites & Interior Lounges',
     architectOrEngineer: 'Populous Hospitality Architecture',
     provenanceClass: 'VERIFIED_FACT',
     provenanceBadge: 'Verified Building Program',
     summary:
-      'Continuous glazed hospitality level separating the lower and upper tiers, anchored by 4 player dressing rooms, club facilities, and media/presidential galleries.',
+      'Glazed corporate hospitality perimeter with visible interior ceiling soffits, lounge decks, steel mullions, 4 team dressing rooms, and the South Adani Players Pavilion.',
     details: [
       { label: 'Dressing Rooms', value: '4 team dressing rooms integrated', provenance: 'VERIFIED_FACT' },
-      { label: 'Athlete Facilities', value: 'Clubhouse & player recovery complex', provenance: 'VERIFIED_FACT' },
-      { label: 'Suite Mullions', value: 'Estimated glazed facade detailing', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Hospitality Depth', value: 'Interior lounge slabs & balcony rails', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Broadcast Displays', value: 'Twin upper-bowl jumbo LED screens', provenance: 'ESTIMATED_GEOMETRY' },
     ],
     focusPresetId: 'interior_bowl',
+  },
+  {
+    id: 'concourse_amenities',
+    title: 'Concourse Corridors, Kiosks, Elevators & Signage',
+    architectOrEngineer: 'Stadium Spectator Operations',
+    provenanceClass: 'ESTIMATED_GEOMETRY',
+    provenanceBadge: 'Estimated Operational Layout',
+    summary:
+      '3D concourse service pods around the podium promenade featuring F&B concessions, restroom portals, vertical elevator/stair cores, ticket turnstiles, and illuminated exit/wayfinding signage.',
+    details: [
+      { label: 'Concession Counters', value: '12 concourse F&B outlet structures', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Vertical Cores', value: '8 glazed elevator & stair towers', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Accessible Wayfinding', value: 'Ramps, wheelchair bays & exit signs', provenance: 'ESTIMATED_GEOMETRY' },
+    ],
+    focusPresetId: 'concourse_interior',
+  },
+  {
+    id: 'campus_infrastructure',
+    title: 'Campus Roads, Parking Bays & Practice Grounds',
+    architectOrEngineer: 'Motera Precinct Context',
+    provenanceClass: 'APPROXIMATE',
+    provenanceBadge: 'Estimated Campus Context',
+    summary:
+      'Surrounding 63-acre sports complex with striped perimeter ring roads, East & West surface parking lots, team coach drop-off bays, security checkpoints, and net-enclosed practice ovals.',
+    details: [
+      { label: 'Practice Facilities', value: 'Practice cricket oval & batting nets', provenance: 'APPROXIMATE' },
+      { label: 'Parking & Drop-Off', value: 'Marked bays & South VIP coach apron', provenance: 'ESTIMATED_GEOMETRY' },
+      { label: 'Security Perimeter', value: 'Boundary walls & entry checkpoints', provenance: 'ESTIMATED_GEOMETRY' },
+    ],
+    focusPresetId: 'top_plan',
   },
 ];
 
@@ -324,42 +487,42 @@ export const LIGHTING_PRESET_CONFIG: Readonly<
 > = {
   daylight: {
     label: 'Daylight Clear',
-    skyTop: '#2c5c8f',
-    skyHorizon: '#b9d6eb',
-    fogColor: '#9ab9d1',
-    ambientIntensity: 0.72,
-    sunColor: '#fff6e6',
-    sunIntensity: 2.35,
-    sunPosition: [185, 250, 145],
-    floodlightIntensity: 0.15,
+    skyTop: '#25568a',
+    skyHorizon: '#c5ddef',
+    fogColor: '#a6c3d9',
+    ambientIntensity: 0.78,
+    sunColor: '#fff7e8',
+    sunIntensity: 2.45,
+    sunPosition: [190, 260, 145],
+    floodlightIntensity: 0.18,
     membraneEmissiveIntensity: 0.08,
-    suiteGlowIntensity: 0.25,
+    suiteGlowIntensity: 0.28,
   },
   sunset: {
     label: 'Golden Dusk',
     skyTop: '#162544',
-    skyHorizon: '#d97a4a',
-    fogColor: '#543c4d',
-    ambientIntensity: 0.56,
-    sunColor: '#ffb36b',
-    sunIntensity: 2.1,
-    sunPosition: [-240, 74, 150],
-    floodlightIntensity: 2.2,
-    membraneEmissiveIntensity: 0.32,
-    suiteGlowIntensity: 0.85,
+    skyHorizon: '#e0824d',
+    fogColor: '#5c4152',
+    ambientIntensity: 0.58,
+    sunColor: '#ffb266',
+    sunIntensity: 2.25,
+    sunPosition: [-245, 72, 148],
+    floodlightIntensity: 2.4,
+    membraneEmissiveIntensity: 0.34,
+    suiteGlowIntensity: 0.92,
   },
   night: {
     label: 'Matchday Floodlit',
-    skyTop: '#03060d',
-    skyHorizon: '#0d1b30',
+    skyTop: '#02050b',
+    skyHorizon: '#0e1d36',
     fogColor: '#060a14',
-    ambientIntensity: 0.42,
-    sunColor: '#c7dcff',
-    sunIntensity: 0.9,
-    sunPosition: [90, 210, 110],
-    floodlightIntensity: 4.5,
-    membraneEmissiveIntensity: 0.52,
-    suiteGlowIntensity: 1.25,
+    ambientIntensity: 0.44,
+    sunColor: '#cfe0ff',
+    sunIntensity: 0.95,
+    sunPosition: [95, 215, 110],
+    floodlightIntensity: 4.8,
+    membraneEmissiveIntensity: 0.56,
+    suiteGlowIntensity: 1.35,
   },
 };
 

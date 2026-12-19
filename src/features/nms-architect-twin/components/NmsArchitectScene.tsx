@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
+import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import {
@@ -25,6 +25,7 @@ import { createNmsProceduralTextures } from '../utils/proceduralTextures';
 import { CricketGround } from './CricketGround';
 import { SeatingBowl } from './SeatingBowl';
 import { RoofAndFacade } from './RoofAndFacade';
+import { InteriorConcourse } from './InteriorConcourse';
 import { PodiumAndCampus } from './PodiumAndCampus';
 
 interface ErrorBoundaryProps {
@@ -162,17 +163,24 @@ function AtmosphericSkyDome({ topHex, horizonHex }: { topHex: string; horizonHex
 
   return (
     <mesh material={material}>
-      <sphereGeometry args={[920, 32, 24]} />
+      <sphereGeometry args={[940, 32, 24]} />
     </mesh>
   );
+}
+
+export interface CustomCameraFocusTarget {
+  position: readonly [number, number, number];
+  target: readonly [number, number, number];
 }
 
 export interface NmsArchitectSceneProps {
   cameraPresetId: NmsCameraPresetId;
   cameraToken: number;
+  customCameraFocus?: CustomCameraFocusTarget | null;
   lightingMode: NmsLightingPresetId;
   layers: NmsLayerVisibility;
   selectedZoneId: NmsArchitecturalZoneId | null;
+  selectedSectorId?: string | null;
   onSelectZone: (zone: NmsArchitecturalZoneId) => void;
   heightClassName?: string;
 }
@@ -180,9 +188,11 @@ export interface NmsArchitectSceneProps {
 export default function NmsArchitectScene({
   cameraPresetId,
   cameraToken,
+  customCameraFocus = null,
   lightingMode,
   layers,
   selectedZoneId,
+  selectedSectorId = null,
   onSelectZone,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
@@ -198,10 +208,15 @@ export default function NmsArchitectScene({
     [cameraPresetId],
   );
 
+  const desiredCamera = customCameraFocus ?? {
+    position: activePreset.position,
+    target: activePreset.target,
+  };
+
   const transitionRef = useRef<CameraTransitionState>({
     active: false,
-    position: new THREE.Vector3(...activePreset.position),
-    target: new THREE.Vector3(...activePreset.target),
+    position: new THREE.Vector3(...desiredCamera.position),
+    target: new THREE.Vector3(...desiredCamera.target),
   });
 
   const textures = useMemo(() => createNmsProceduralTextures(), []);
@@ -215,10 +230,10 @@ export default function NmsArchitectScene({
   useEffect(() => {
     transitionRef.current = {
       active: true,
-      position: new THREE.Vector3(...activePreset.position),
-      target: new THREE.Vector3(...activePreset.target),
+      position: new THREE.Vector3(...desiredCamera.position),
+      target: new THREE.Vector3(...desiredCamera.target),
     };
-  }, [activePreset, cameraToken]);
+  }, [desiredCamera.position, desiredCamera.target, cameraToken]);
 
   const handleRetryCanvas = useCallback(() => {
     setContextLostMessage(null);
@@ -266,12 +281,12 @@ export default function NmsArchitectScene({
             position: [...activePreset.position],
             fov: activePreset.fov,
             near: 0.5,
-            far: 2000,
+            far: 2200,
           }}
           gl={{
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: lightingMode === 'night' ? 1.15 : 1.04,
+            toneMappingExposure: lightingMode === 'night' ? 1.18 : 1.05,
             powerPreference: 'high-performance',
           }}
           onCreated={({ camera, gl }) => {
@@ -288,7 +303,35 @@ export default function NmsArchitectScene({
           }}
         >
           <AtmosphericSkyDome topHex={lightCfg.skyTop} horizonHex={lightCfg.skyHorizon} />
-          <fog attach="fog" args={[lightCfg.fogColor, 460, 1280]} />
+          <fog attach="fog" args={[lightCfg.fogColor, 480, 1340]} />
+
+          {/* Procedural Offline Environment Reflections for Steel, PTFE & Glazing */}
+          <Environment resolution={64} frames={1}>
+            <Lightformer
+              form="ring"
+              intensity={lightingMode === 'night' ? 1.6 : 1.2}
+              color={lightingMode === 'sunset' ? '#fdba74' : '#e0f2fe'}
+              position={[0, 120, 0]}
+              rotation={[Math.PI / 2, 0, 0]}
+              scale={180}
+            />
+            <Lightformer
+              form="rect"
+              intensity={lightingMode === 'daylight' ? 2.2 : 0.9}
+              color={lightCfg.sunColor}
+              position={[160, 80, 120]}
+              scale={[140, 60, 1]}
+              target={[0, 0, 0]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={0.75}
+              color="#34d399"
+              position={[0, -40, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              scale={220}
+            />
+          </Environment>
 
           {/* Global Ambient + Hemisphere Sky Bounce */}
           <hemisphereLight
@@ -304,18 +347,18 @@ export default function NmsArchitectScene({
             shadow-mapSize-width={2048}
             shadow-mapSize-height={2048}
             shadow-camera-near={30}
-            shadow-camera-far={760}
-            shadow-camera-left={-250}
-            shadow-camera-right={250}
-            shadow-camera-top={250}
-            shadow-camera-bottom={-250}
+            shadow-camera-far={820}
+            shadow-camera-left={-260}
+            shadow-camera-right={260}
+            shadow-camera-top={260}
+            shadow-camera-bottom={-260}
             shadow-bias={-0.0004}
           />
 
-          {/* Soft Fill Light */}
+          {/* Rim & Fill Balance */}
           <directionalLight
-            position={[-160, 120, -180]}
-            intensity={lightingMode === 'night' ? 0.32 : 0.52}
+            position={[-175, 130, -185]}
+            intensity={lightingMode === 'night' ? 0.36 : 0.56}
             color="#94a3b8"
           />
 
@@ -367,12 +410,21 @@ export default function NmsArchitectScene({
             lightingMode={lightingMode}
             textures={textures}
             selectedZoneId={selectedZoneId}
+            selectedSectorId={selectedSectorId}
             onSelectZone={onSelectZone}
           />
 
           <RoofAndFacade
             showFacade={layers.yColumnsAndFacade}
             showRoof={layers.ptfeRoofAndLedRing}
+            lightingMode={lightingMode}
+            textures={textures}
+            selectedZoneId={selectedZoneId}
+            onSelectZone={onSelectZone}
+          />
+
+          <InteriorConcourse
+            visible={layers.concourseAndAmenities}
             lightingMode={lightingMode}
             textures={textures}
             selectedZoneId={selectedZoneId}

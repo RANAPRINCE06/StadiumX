@@ -16,10 +16,13 @@ interface CricketGroundProps {
 }
 
 /**
- * Renders the Narendra Modi Stadium playing oval (~164m x 148m),
- * 11-strip central pitch square (red/black soil & active center match strip),
- * 3D wickets, 30-yard fielding restriction line, padded boundary cushions,
- * LED perimeter ribbon boards, and North/South sight screens.
+ * Renders Narendra Modi Stadium's playing oval (~164m x 148m):
+ * - Dual-cut concentric + North-South mowed turf outfield
+ * - 30-yard fielding oval + 15-yard close-in circle markings
+ * - Official 11-strip central pitch square (red/black soil rotation pitches + center strip)
+ * - Oak 3D wickets (stumps + bails) at both ends
+ * - Padded boundary cushions (InstancedMesh), drainage apron, and 360° perimeter LED boards
+ * - Rail-mounted wind-louvered Sight Screens at North & South ends + South Player Dugouts
  */
 export function CricketGround({
   visible,
@@ -34,16 +37,29 @@ export function CricketGround({
   const isHighlighted = selectedZoneId === 'cricket_square';
   const cushionMeshRef = useRef<THREE.InstancedMesh | null>(null);
 
-  // Build smooth elliptical 30-yard fielding ring + outer warning apron
   const thirtyYardGeometry = useMemo(() => {
-    const geom = new THREE.RingGeometry(27.3, 27.7, 96, 1);
+    const geom = new THREE.RingGeometry(27.3, 27.68, 96, 1);
     geom.rotateX(-Math.PI / 2);
-    geom.scale(0.96, 1, 1.09); // Oval offset around both bowling ends
+    geom.scale(0.96, 1, 1.09);
     return geom;
   }, []);
 
+  const innerCircleGeometry = useMemo(() => {
+    const geom = new THREE.RingGeometry(13.6, 13.86, 72, 1);
+    geom.rotateX(-Math.PI / 2);
+    geom.scale(0.92, 1, 1.08);
+    return geom;
+  }, []);
+
+  const drainageTrackGeometry = useMemo(() => {
+    const geom = new THREE.RingGeometry(1.0, 1.032, 128, 1);
+    geom.rotateX(-Math.PI / 2);
+    geom.scale(fieldRadiusX, 1, fieldRadiusZ);
+    return geom;
+  }, [fieldRadiusX, fieldRadiusZ]);
+
   const warningTrackGeometry = useMemo(() => {
-    const geom = new THREE.RingGeometry(1.0, 1.135, 128, 1);
+    const geom = new THREE.RingGeometry(1.032, 1.135, 128, 1);
     geom.rotateX(-Math.PI / 2);
     geom.scale(fieldRadiusX, 1, fieldRadiusZ);
     return geom;
@@ -52,8 +68,8 @@ export function CricketGround({
   const boundaryRibbonGeometry = useMemo(() => {
     const pts: THREE.Vector3[] = [];
     const segs = 128;
-    const rx = fieldRadiusX + 1.8;
-    const rz = fieldRadiusZ + 1.8;
+    const rx = fieldRadiusX + 1.9;
+    const rz = fieldRadiusZ + 1.9;
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       pts.push(new THREE.Vector3(Math.cos(a) * rx, 0, Math.sin(a) * rz));
@@ -86,10 +102,18 @@ export function CricketGround({
   useEffect(() => {
     return () => {
       thirtyYardGeometry.dispose();
+      innerCircleGeometry.dispose();
+      drainageTrackGeometry.dispose();
       warningTrackGeometry.dispose();
       boundaryRibbonGeometry.dispose();
     };
-  }, [thirtyYardGeometry, warningTrackGeometry, boundaryRibbonGeometry]);
+  }, [
+    thirtyYardGeometry,
+    innerCircleGeometry,
+    drainageTrackGeometry,
+    warningTrackGeometry,
+    boundaryRibbonGeometry,
+  ]);
 
   // Populate segmented boundary cushions along field oval
   const cushionCount = 96;
@@ -140,21 +164,27 @@ export function CricketGround({
         <meshStandardMaterial
           map={textures.outfieldGrassTexture ?? undefined}
           color={textures.outfieldGrassTexture ? '#ffffff' : '#1f7c3b'}
-          roughness={0.86}
+          roughness={0.84}
           metalness={0.02}
           emissive={isHighlighted ? '#10b981' : '#000000'}
           emissiveIntensity={isHighlighted ? 0.14 : 0}
         />
       </mesh>
 
-      {/* Perimeter Slate/Turf Track Apron */}
+      {/* Perimeter Storm Drainage Channel + Ground Apron Track */}
+      <mesh receiveShadow position={[0, 0.085, 0]} geometry={drainageTrackGeometry}>
+        <meshStandardMaterial color="#1e293b" roughness={0.68} metalness={0.35} />
+      </mesh>
       <mesh receiveShadow position={[0, 0.08, 0]} geometry={warningTrackGeometry}>
         <meshStandardMaterial color="#2a3542" roughness={0.92} metalness={0.05} />
       </mesh>
 
-      {/* 30-Yard Inner Fielding Restriction Ring */}
+      {/* 30-Yard & 15-Yard Fielding Restriction Ovals */}
       <mesh position={[0, 0.125, 0]} geometry={thirtyYardGeometry}>
         <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+      </mesh>
+      <mesh position={[0, 0.124, 0]} geometry={innerCircleGeometry}>
+        <meshStandardMaterial color="#e2e8f0" roughness={0.55} />
       </mesh>
 
       {/* Official 11-Pitch Central Square */}
@@ -175,12 +205,12 @@ export function CricketGround({
         <group key={`wicket-${zPos}`} position={[0, 0.16, zPos]}>
           {[-0.105, 0, 0.105].map((xOffset) => (
             <mesh key={`stump-${xOffset}`} castShadow position={[xOffset, 0.36, 0]}>
-              <cylinderGeometry args={[0.02, 0.02, 0.72, 8]} />
+              <cylinderGeometry args={[0.022, 0.022, 0.72, 8]} />
               <meshStandardMaterial color="#f5e6c8" roughness={0.45} />
             </mesh>
           ))}
           <mesh position={[0, 0.73, 0]}>
-            <boxGeometry args={[0.24, 0.025, 0.03]} />
+            <boxGeometry args={[0.25, 0.025, 0.03]} />
             <meshStandardMaterial color="#fde68a" roughness={0.4} />
           </mesh>
         </group>
@@ -204,37 +234,71 @@ export function CricketGround({
           color={textures.perimeterLedTexture ? '#ffffff' : '#10b981'}
           emissive="#10b981"
           emissiveMap={textures.perimeterLedTexture ?? undefined}
-          emissiveIntensity={isFloodlit ? 1.1 : 0.45}
+          emissiveIntensity={isFloodlit ? 1.15 : 0.45}
           side={THREE.DoubleSide}
           roughness={0.35}
         />
       </mesh>
 
-      {/* North (Reliance End) & South (Adani Pavilion End) Electronic Sight Screens */}
+      {/* North (Reliance End) & South (Adani Pavilion End) Track-Mounted Louvered Sight Screens */}
       {[
-        { z: -fieldRadiusZ - 6.5, rotY: 0, label: 'North Sight Screen' },
-        { z: fieldRadiusZ + 6.5, rotY: Math.PI, label: 'South Sight Screen' },
+        { z: -fieldRadiusZ - 6.8, rotY: 0, label: 'North Sight Screen' },
+        { z: fieldRadiusZ + 6.8, rotY: Math.PI, label: 'South Sight Screen' },
       ].map((screen) => (
         <group
           key={screen.label}
           name={screen.label}
-          position={[0, 4.2, screen.z]}
+          position={[0, 4.4, screen.z]}
           rotation={[0, screen.rotY, 0]}
         >
-          {/* Steel Frame */}
+          {/* Steel Sight Rail Track Base & Support Struts */}
+          <mesh position={[0, -4.15, 0]}>
+            <boxGeometry args={[26, 0.25, 2.2]} />
+            <meshStandardMaterial color="#475569" metalness={0.78} roughness={0.35} />
+          </mesh>
           <mesh castShadow>
-            <boxGeometry args={[18.5, 8.2, 1.2]} />
+            <boxGeometry args={[19.5, 8.2, 1.3]} />
             <meshStandardMaterial color="#181e28" metalness={0.75} roughness={0.35} />
           </mesh>
-          {/* Matte White/Off-White Cricket Sight Board Face */}
-          <mesh position={[0, 0.1, 0.65]}>
-            <planeGeometry args={[17.2, 7.2]} />
+          {[-7.5, 0, 7.5].map((sx) => (
+            <mesh key={`strut-${sx}`} position={[sx, -1.6, -1.35]} rotation={[0.45, 0, 0]} castShadow>
+              <boxGeometry args={[0.45, 5.2, 0.45]} />
+              <meshStandardMaterial color="#334155" metalness={0.72} roughness={0.35} />
+            </mesh>
+          ))}
+          {/* Matte Non-Glare Cricket Sight Board Face */}
+          <mesh position={[0, 0.1, 0.7]}>
+            <planeGeometry args={[18.2, 7.3]} />
             <meshStandardMaterial
               color="#f1f5f9"
               emissive="#e2e8f0"
-              emissiveIntensity={isFloodlit ? 0.28 : 0.08}
-              roughness={0.75}
+              emissiveIntensity={isFloodlit ? 0.26 : 0.06}
+              roughness={0.82}
             />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Twin Home & Away Players Boundary Dugout Canopies Flanking South Adani End */}
+      {[-22, 22].map((dx) => (
+        <group
+          key={`dugout-${dx}`}
+          position={[dx, 1.15, fieldRadiusZ + 5.8]}
+          rotation={[0, Math.PI, 0]}
+        >
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[11.5, 2.3, 2.6]} />
+            <meshPhysicalMaterial
+              color="#0f172a"
+              transparent
+              opacity={0.72}
+              roughness={0.18}
+              metalness={0.6}
+            />
+          </mesh>
+          <mesh position={[0, 1.25, 0.2]} castShadow>
+            <boxGeometry args={[12.2, 0.24, 3.0]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.28} />
           </mesh>
         </group>
       ))}

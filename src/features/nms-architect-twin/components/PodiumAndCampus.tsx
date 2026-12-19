@@ -16,29 +16,92 @@ interface PodiumAndCampusProps {
 }
 
 /**
+ * Generates an open-center elliptical annular concrete podium deck slab
+ * spanning strictly between innerRadiusX (under exterior concourse/rakers)
+ * and outerRadiusX (perimeter podium promenade edge). Leaves the entire
+ * cricket playing field and lower bowl 100% open and unobstructed.
+ */
+export function buildEllipticalPodiumSlabGeometry(params: {
+  innerRadiusX: number;
+  outerRadiusX: number;
+  aspectZ: number;
+  topY: number;
+  thickness: number;
+  radialSegments?: number;
+}): THREE.BufferGeometry {
+  const {
+    innerRadiusX,
+    outerRadiusX,
+    aspectZ,
+    topY,
+    thickness,
+    radialSegments = 96,
+  } = params;
+  const botY = topY - thickness;
+  // Closed cross-section profile looped cleanly around inner->top->outer->bottom->inner
+  const profile: Array<[number, number]> = [
+    [innerRadiusX, botY],
+    [innerRadiusX, topY],
+    [outerRadiusX, topY],
+    [outerRadiusX * 1.015, botY],
+    [innerRadiusX, botY],
+  ];
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const pLen = profile.length;
+
+  for (let i = 0; i <= radialSegments; i++) {
+    const theta = (i / radialSegments) * Math.PI * 2;
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+
+    for (let j = 0; j < pLen; j++) {
+      const [rx, y] = profile[j];
+      positions.push(cos * rx, y, sin * rx * aspectZ);
+      uvs.push((i / radialSegments) * 16, j / (pLen - 1));
+    }
+  }
+
+  for (let i = 0; i < radialSegments; i++) {
+    for (let j = 0; j < pLen - 1; j++) {
+      const a = i * pLen + j;
+      const b = (i + 1) * pLen + j;
+      const c = (i + 1) * pLen + (j + 1);
+      const d = i * pLen + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
  * Generates an accurate inclined pedestrian ramp geometry climbing smoothly
  * from ground campus plaza (y=0.15m) up to the 12m elevated podium deck.
  */
 function buildArrivalRampGeometry(width: number, length: number, height: number): THREE.BufferGeometry {
   const hw = width * 0.5;
   const geom = new THREE.BufferGeometry();
-  // Wedge ramp spanning z=0 (top podium) to z=-length (ground plaza)
   const vertices = new Float32Array([
-    // Top inclined deck (2 triangles)
     -hw, height, 0,
      hw, height, 0,
     -hw, 0.12, -length,
      hw, height, 0,
      hw, 0.12, -length,
     -hw, 0.12, -length,
-    // Left side wall
     -hw, 0, 0,
     -hw, height, 0,
     -hw, 0.12, -length,
     -hw, 0, 0,
     -hw, 0.12, -length,
     -hw, 0, -length,
-    // Right side wall
      hw, 0, 0,
      hw, 0.12, -length,
      hw, height, 0,
@@ -63,9 +126,10 @@ function buildArrivalRampGeometry(width: number, length: number, height: number)
 }
 
 /**
- * Renders Populous's 12m Elevated Pedestrian Podium Plaza, colonnade piers underneath,
- * sweeping North Arrival Plaza Ramp (-Z / Metro approach), perimeter gate portals,
- * campus ring road, practice cricket oval, and instanced landscape trees.
+ * Renders Populous's 12m Elevated Pedestrian Podium (open-center ring outside the bowl),
+ * North Plaza arrival ramp, reflective entry basins, striped vehicular ring roads,
+ * East & West surface parking lots with instanced vehicles, South VIP/Team bus apron,
+ * perimeter security checkpoints, and net-enclosed practice cricket grounds.
  */
 export function PodiumAndCampus({
   visible,
@@ -79,6 +143,29 @@ export function PodiumAndCampus({
   const treeCanopyRef = useRef<THREE.InstancedMesh | null>(null);
   const treeTrunkRef = useRef<THREE.InstancedMesh | null>(null);
   const lightPoleRef = useRef<THREE.InstancedMesh | null>(null);
+  const parkedCarRef = useRef<THREE.InstancedMesh | null>(null);
+  const boundaryPostRef = useRef<THREE.InstancedMesh | null>(null);
+
+  const podiumSlabGeom = useMemo(
+    () =>
+      buildEllipticalPodiumSlabGeometry({
+        innerRadiusX: g.upperBowlOuterRadiusX - 12,
+        outerRadiusX: g.podiumOuterRadiusX,
+        aspectZ: g.bowlAspectZ,
+        topY: g.podiumDeckY,
+        thickness: 1.2,
+        radialSegments: 96,
+      }),
+    [g],
+  );
+
+  // Exterior campus terrain ring stays outside lowerBowlInnerRadiusX so nothing ever underlies or clips the field
+  const campusTerrainGeom = useMemo(() => {
+    const geom = new THREE.RingGeometry(g.lowerBowlInnerRadiusX - 2, 680, 96, 1);
+    geom.rotateX(-Math.PI / 2);
+    geom.scale(1, 1, g.bowlAspectZ);
+    return geom;
+  }, [g]);
 
   const rampGeom = useMemo(
     () => buildArrivalRampGeometry(94, 132, g.podiumDeckY),
@@ -87,34 +174,54 @@ export function PodiumAndCampus({
 
   useEffect(() => {
     return () => {
+      podiumSlabGeom.dispose();
+      campusTerrainGeom.dispose();
       rampGeom.dispose();
     };
-  }, [rampGeom]);
+  }, [podiumSlabGeom, campusTerrainGeom, rampGeom]);
 
   const treePositions = useMemo(() => {
     const pts: Array<{ x: number; z: number; scale: number }> = [];
-    // Campus tree ring + North promenade boulevard
     for (let i = 0; i < 96; i++) {
       const a = (i / 96) * Math.PI * 2;
-      const rx = g.podiumOuterRadiusX + 26 + ((i % 3) * 10);
+      const rx = g.podiumOuterRadiusX + 34 + ((i % 3) * 10);
       const rz = rx * g.bowlAspectZ + 12;
-      // Leave clearance for North ramp
       const deg = ((a * 180) / Math.PI + 360) % 360;
-      if (deg > 250 && deg < 290) continue;
+      if (deg > 248 && deg < 292) continue;
       pts.push({
         x: Math.cos(a) * rx,
         z: Math.sin(a) * rz,
-        scale: 0.85 + ((i * 7) % 5) * 0.14,
+        scale: 0.88 + ((i * 7) % 5) * 0.14,
       });
     }
-    // Line North arrival boulevard edges
     for (let i = 0; i < 16; i++) {
-      const z = -g.podiumOuterRadiusX * g.bowlAspectZ - 8 - i * 11;
-      pts.push({ x: -56, z, scale: 1.08 });
-      pts.push({ x: 56, z, scale: 1.08 });
+      const z = -g.podiumOuterRadiusX * g.bowlAspectZ - 10 - i * 11;
+      pts.push({ x: -58, z, scale: 1.08 });
+      pts.push({ x: 58, z, scale: 1.08 });
     }
     return pts;
   }, [g]);
+
+  const parkedVehicles = useMemo(() => {
+    const cars: Array<{ x: number; z: number; rotY: number; colorHex: number }> = [];
+    const palette = [0xe2e8f0, 0x334155, 0x1e3a8a, 0x94a3b8, 0xd97706];
+    [-295, 295].forEach((baseX, zoneIdx) => {
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 10; col++) {
+          if ((row + col) % 4 === 0) continue;
+          const z = (zoneIdx === 0 ? -75 : -140) + row * 20;
+          const x = baseX - 38 + col * 8.5;
+          cars.push({
+            x,
+            z,
+            rotY: row % 2 === 0 ? 0 : Math.PI,
+            colorHex: palette[(row * 7 + col) % palette.length],
+          });
+        }
+      }
+    });
+    return cars;
+  }, []);
 
   useEffect(() => {
     if (!visible) return;
@@ -161,7 +268,7 @@ export function PodiumAndCampus({
     }
 
     if (lightPoleRef.current) {
-      const poleCount = 36;
+      const poleCount = 44;
       for (let i = 0; i < poleCount; i++) {
         const a = (i / poleCount) * Math.PI * 2;
         const rx = g.podiumOuterRadiusX - 3;
@@ -177,134 +284,273 @@ export function PodiumAndCampus({
       }
       lightPoleRef.current.instanceMatrix.needsUpdate = true;
     }
-  }, [g, treePositions, visible]);
+
+    if (parkedCarRef.current) {
+      const color = new THREE.Color();
+      parkedVehicles.forEach((car, i) => {
+        dummy.position.set(car.x, 0.72, car.z);
+        dummy.rotation.set(0, car.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        parkedCarRef.current?.setMatrixAt(i, dummy.matrix);
+        color.setHex(car.colorHex);
+        parkedCarRef.current?.setColorAt(i, color);
+      });
+      parkedCarRef.current.instanceMatrix.needsUpdate = true;
+      if (parkedCarRef.current.instanceColor) parkedCarRef.current.instanceColor.needsUpdate = true;
+    }
+
+    if (boundaryPostRef.current) {
+      const posts = 64;
+      for (let i = 0; i < posts; i++) {
+        const a = (i / posts) * Math.PI * 2;
+        const rx = 420;
+        dummy.position.set(Math.cos(a) * rx, 1.5, Math.sin(a) * rx);
+        dummy.rotation.set(0, -a, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        boundaryPostRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      boundaryPostRef.current.instanceMatrix.needsUpdate = true;
+    }
+  }, [g, treePositions, parkedVehicles, visible]);
 
   if (!visible) return null;
 
-  const isHighlighted = selectedZoneId === 'north_podium_ramp';
+  const isRampHighlighted = selectedZoneId === 'north_podium_ramp';
+  const isCampusHighlighted = selectedZoneId === 'campus_infrastructure';
   const isNight = lightingMode !== 'daylight';
 
   return (
-    <group
-      name="NMS_Podium_And_Campus"
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelectZone('north_podium_ramp');
-      }}
-    >
-      {/* Campus Ground Site Plane (63-Acre Sports Precinct Context) */}
-      <mesh receiveShadow position={[0, -0.35, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[650, 96]} />
-        <meshStandardMaterial color="#181f28" roughness={0.95} metalness={0.02} />
-      </mesh>
-
-      {/* Outer Vehicular Perimeter Ring Road */}
-      <mesh
-        receiveShadow
-        position={[0, -0.22, 0]}
-        rotation={[-Math.PI / 2, 0, 0]}
-        scale={[1, g.bowlAspectZ, 1]}
+    <group name="NMS_Podium_And_Campus">
+      {/* Surrounding 63-Acre Campus Terrain & Perimeter Checkpoint Infrastructure */}
+      <group
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectZone('campus_infrastructure');
+        }}
       >
-        <ringGeometry args={[g.podiumOuterRadiusX + 10, g.podiumOuterRadiusX + 32, 96]} />
-        <meshStandardMaterial color="#252c37" roughness={0.92} />
-      </mesh>
+        {/* Annular Outer Campus Ground Terrain (Open inside playing field) */}
+        <mesh receiveShadow position={[0, -0.35, 0]} geometry={campusTerrainGeom}>
+          <meshStandardMaterial
+            color="#18202b"
+            roughness={0.94}
+            metalness={0.02}
+            emissive={isCampusHighlighted ? '#10b981' : '#000000'}
+            emissiveIntensity={isCampusHighlighted ? 0.08 : 0}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
 
-      {/* 12m High Elevated Circular Pedestrian Podium Deck */}
-      <mesh
-        receiveShadow
-        castShadow
-        position={[0, g.podiumDeckY - 0.6, 0]}
-        scale={[g.podiumOuterRadiusX, 1, g.podiumOuterRadiusX * g.bowlAspectZ]}
-      >
-        <cylinderGeometry args={[1, 1.03, 1.2, 96]} />
-        <meshStandardMaterial
-          map={textures.plazaPaverTexture ?? undefined}
-          color={textures.plazaPaverTexture ? '#ffffff' : '#475569'}
-          roughness={0.84}
-          metalness={0.08}
-          emissive={isHighlighted ? '#10b981' : '#000000'}
-          emissiveIntensity={isHighlighted ? 0.16 : 0}
-        />
-      </mesh>
-
-      {/* Ground-to-Podium Structural Undercroft Colonnade Piers */}
-      <instancedMesh
-        ref={podiumPiersRef}
-        args={[undefined, undefined, 72]}
-        castShadow
-        receiveShadow
-      >
-        <cylinderGeometry args={[1.05, 1.15, g.podiumDeckY, 10]} />
-        <meshStandardMaterial color="#64748b" roughness={0.78} />
-      </instancedMesh>
-
-      {/* Signature North Pedestrian Arrival Ramp (-Z Metro Approach) */}
-      <mesh
-        receiveShadow
-        castShadow
-        geometry={rampGeom}
-        position={[0, 0, -(g.podiumOuterRadiusX * g.bowlAspectZ - 2)]}
-      >
-        <meshStandardMaterial
-          map={textures.plazaPaverTexture ?? undefined}
-          color={textures.plazaPaverTexture ? '#ffffff' : '#4b5563'}
-          roughness={0.82}
-          emissive={isHighlighted ? '#10b981' : '#000000'}
-          emissiveIntensity={isHighlighted ? 0.18 : 0}
-        />
-      </mesh>
-
-      {/* North Arrival Ramp Terraced Planter Walls & Welcome Gate Arch */}
-      {[-48, 48].map((xPos) => (
+        {/* Outer Vehicular Multi-Lane Perimeter Ring Road + Dashed Lane Marking Ring */}
         <mesh
-          key={`ramp-wall-${xPos}`}
-          castShadow
-          position={[xPos, g.podiumDeckY * 0.5, -(g.podiumOuterRadiusX * g.bowlAspectZ + 62)]}
-          rotation={[0.064, 0, 0]}
+          receiveShadow
+          position={[0, -0.22, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[1, g.bowlAspectZ, 1]}
         >
-          <boxGeometry args={[2.4, 2.2, 134]} />
-          <meshStandardMaterial color="#94a3b8" roughness={0.65} />
+          <ringGeometry args={[g.podiumOuterRadiusX + 8, g.podiumOuterRadiusX + 34, 96]} />
+          <meshStandardMaterial color="#232a35" roughness={0.9} />
         </mesh>
-      ))}
+        <mesh
+          position={[0, -0.18, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[1, g.bowlAspectZ, 1]}
+        >
+          <ringGeometry args={[g.podiumOuterRadiusX + 20.6, g.podiumOuterRadiusX + 21.4, 96]} />
+          <meshStandardMaterial color="#fbbf24" roughness={0.6} />
+        </mesh>
 
-      {/* Adjacent Practice Cricket Ground on East-Southeast Campus (1 of 3 campus practice ovals) */}
-      <group position={[285, -0.1, 145]}>
-        <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[52, 48]} />
-          <meshStandardMaterial color="#1d6834" roughness={0.88} />
+        {/* West & East Surface Parking Zones */}
+        {[
+          { x: -295, z: -45, w: 92, d: 86 },
+          { x: 295, z: -110, w: 92, d: 86 },
+        ].map((lot, idx) => (
+          <mesh
+            key={`parking-lot-${idx}`}
+            receiveShadow
+            position={[lot.x, -0.18, lot.z]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <planeGeometry args={[lot.w, lot.d]} />
+            <meshStandardMaterial
+              map={textures.parkingAsphaltTexture ?? undefined}
+              color={textures.parkingAsphaltTexture ? '#ffffff' : '#1f2630'}
+              roughness={0.9}
+            />
+          </mesh>
+        ))}
+
+        {/* Instanced Fleet of Parked Campus Vehicles */}
+        <instancedMesh
+          ref={parkedCarRef}
+          args={[undefined, undefined, parkedVehicles.length]}
+          castShadow
+        >
+          <boxGeometry args={[2.1, 1.35, 4.4]} />
+          <meshStandardMaterial roughness={0.42} metalness={0.55} />
+        </instancedMesh>
+
+        {/* South VIP & Team Coach Drop-Off Apron (+Z Adani End) */}
+        <mesh
+          receiveShadow
+          position={[0, -0.16, g.podiumOuterRadiusX * g.bowlAspectZ + 44]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
+          <planeGeometry args={[88, 36]} />
+          <meshStandardMaterial color="#2c3543" roughness={0.86} />
         </mesh>
-        <mesh receiveShadow position={[0, 0.08, 0]}>
-          <boxGeometry args={[9, 0.06, 20]} />
-          <meshStandardMaterial color="#a68f68" roughness={0.9} />
-        </mesh>
+
+        {/* Practice Cricket Ground + Practice Net Enclosures (East-Southeast Campus) */}
+        <group position={[288, -0.1, 148]}>
+          <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[56, 56]} />
+            <meshStandardMaterial color="#1d6834" roughness={0.88} />
+          </mesh>
+          <mesh receiveShadow position={[0, 0.08, 0]}>
+            <boxGeometry args={[14, 0.06, 22]} />
+            <meshStandardMaterial color="#b49a70" roughness={0.9} />
+          </mesh>
+          <mesh position={[-38, 2.2, 42]} castShadow>
+            <boxGeometry args={[22, 4.2, 16]} />
+            <meshStandardMaterial
+              color="#334155"
+              wireframe
+              transparent
+              opacity={0.65}
+            />
+          </mesh>
+        </group>
+
+        {/* Campus Perimeter Boundary Wall Columns & Security Checkpoints */}
+        <instancedMesh ref={boundaryPostRef} args={[undefined, undefined, 64]} castShadow>
+          <boxGeometry args={[1.6, 3.0, 22]} />
+          <meshStandardMaterial color="#334155" roughness={0.8} />
+        </instancedMesh>
+
+        {/* North Metro Security Gate Checkpoint Canopy */}
+        <group position={[0, 4.2, -412]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[62, 1.4, 10]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.68} roughness={0.32} />
+          </mesh>
+          {[-26, -10, 10, 26].map((cx) => (
+            <mesh key={`cp-${cx}`} position={[cx, -2.0, 0]} castShadow>
+              <boxGeometry args={[1.8, 4.2, 4.2]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.6} />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Landscaped Campus Trees */}
+        <instancedMesh
+          ref={treeCanopyRef}
+          args={[undefined, undefined, treePositions.length]}
+          castShadow
+        >
+          <icosahedronGeometry args={[3.4, 1]} />
+          <meshStandardMaterial roughness={0.88} />
+        </instancedMesh>
+        <instancedMesh
+          ref={treeTrunkRef}
+          args={[undefined, undefined, treePositions.length]}
+        >
+          <cylinderGeometry args={[0.38, 0.52, 2.6, 6]} />
+          <meshStandardMaterial color="#4b3621" roughness={0.92} />
+        </instancedMesh>
       </group>
 
-      {/* Landscaped Campus Trees (Instanced) */}
-      <instancedMesh
-        ref={treeCanopyRef}
-        args={[undefined, undefined, treePositions.length]}
-        castShadow
+      {/* Open-Center Elevated 12m Pedestrian Podium Ring Deck, Piers & North Metro Ramp (-Z) */}
+      <group
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelectZone('north_podium_ramp');
+        }}
       >
-        <icosahedronGeometry args={[3.4, 1]} />
-        <meshStandardMaterial roughness={0.88} />
-      </instancedMesh>
-      <instancedMesh
-        ref={treeTrunkRef}
-        args={[undefined, undefined, treePositions.length]}
-      >
-        <cylinderGeometry args={[0.38, 0.52, 2.6, 6]} />
-        <meshStandardMaterial color="#4b3621" roughness={0.92} />
-      </instancedMesh>
+        <mesh
+          receiveShadow
+          castShadow
+          geometry={podiumSlabGeom}
+        >
+          <meshStandardMaterial
+            map={textures.plazaPaverTexture ?? undefined}
+            color={textures.plazaPaverTexture ? '#ffffff' : '#475569'}
+            roughness={0.84}
+            metalness={0.08}
+            emissive={isRampHighlighted ? '#10b981' : '#000000'}
+            emissiveIntensity={isRampHighlighted ? 0.16 : 0}
+          />
+        </mesh>
 
-      {/* Illuminated Podium Promenade Bollar Lights */}
-      <instancedMesh ref={lightPoleRef} args={[undefined, undefined, 36]}>
-        <cylinderGeometry args={[0.25, 0.25, 6.2, 6]} />
-        <meshStandardMaterial
-          color="#cbd5e1"
-          emissive="#fef08a"
-          emissiveIntensity={isNight ? 0.95 : 0.1}
-        />
-      </instancedMesh>
+        {/* Ground-to-Podium Colonnade Piers */}
+        <instancedMesh
+          ref={podiumPiersRef}
+          args={[undefined, undefined, 72]}
+          castShadow
+          receiveShadow
+        >
+          <cylinderGeometry args={[1.05, 1.15, g.podiumDeckY, 10]} />
+          <meshStandardMaterial color="#64748b" roughness={0.78} />
+        </instancedMesh>
+
+        {/* Signature North Pedestrian Arrival Ramp (-Z Metro Approach) */}
+        <mesh
+          receiveShadow
+          castShadow
+          geometry={rampGeom}
+          position={[0, 0, -(g.podiumOuterRadiusX * g.bowlAspectZ - 2)]}
+        >
+          <meshStandardMaterial
+            map={textures.plazaPaverTexture ?? undefined}
+            color={textures.plazaPaverTexture ? '#ffffff' : '#4b5563'}
+            roughness={0.82}
+            emissive={isRampHighlighted ? '#10b981' : '#000000'}
+            emissiveIntensity={isRampHighlighted ? 0.18 : 0}
+          />
+        </mesh>
+
+        {/* Flanking Reflective Entry Basins on North Arrival Forecourt */}
+        {[-68, 68].map((bx) => (
+          <mesh
+            key={`basin-${bx}`}
+            receiveShadow
+            position={[bx, 0.05, -(g.podiumOuterRadiusX * g.bowlAspectZ + 82)]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <planeGeometry args={[28, 64]} />
+            <meshPhysicalMaterial
+              color="#0b3a4a"
+              roughness={0.08}
+              metalness={0.35}
+              clearcoat={1.0}
+              clearcoatRoughness={0.06}
+            />
+          </mesh>
+        ))}
+
+        {/* North Arrival Ramp Terraced Planter Parapets */}
+        {[-48, 48].map((xPos) => (
+          <mesh
+            key={`ramp-wall-${xPos}`}
+            castShadow
+            position={[xPos, g.podiumDeckY * 0.5, -(g.podiumOuterRadiusX * g.bowlAspectZ + 62)]}
+            rotation={[0.064, 0, 0]}
+          >
+            <boxGeometry args={[2.4, 2.2, 134]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.65} />
+          </mesh>
+        ))}
+
+        {/* Illuminated Podium Promenade Light Bollards */}
+        <instancedMesh ref={lightPoleRef} args={[undefined, undefined, 44]}>
+          <cylinderGeometry args={[0.25, 0.25, 6.2, 6]} />
+          <meshStandardMaterial
+            color="#cbd5e1"
+            emissive="#fef08a"
+            emissiveIntensity={isNight ? 0.98 : 0.1}
+          />
+        </instancedMesh>
+      </group>
     </group>
   );
 }
