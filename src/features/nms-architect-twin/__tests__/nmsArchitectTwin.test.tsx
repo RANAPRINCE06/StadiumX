@@ -14,6 +14,11 @@ import {
   NMS_STAND_SECTORS,
   resolveNmsSeatColorHex,
 } from '../nmsArchitectData';
+import {
+  getLodBadgeLabel,
+  NMS_LOD_THRESHOLDS,
+  resolveLodFromDistance,
+} from '../utils/lodUtils';
 
 describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
   it('preserves original v1 GLB model and verified backup archive unchanged', () => {
@@ -66,7 +71,7 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(provClasses.has('ESTIMATED_GEOMETRY')).toBe(true);
   });
 
-  it('provides 8 camera perspectives covering aerial, exterior gates, concourses, bowl, pitch, and upper spectator eye-level', () => {
+  it('provides 10 camera perspectives covering aerial, exterior gates, concourses, roof/seating close-ups, bowl, pitch, and upper spectator eye-level', () => {
     expect(NMS_CAMERA_PRESETS.map((p) => p.id)).toEqual([
       'hero_aerial',
       'north_ramp',
@@ -76,12 +81,34 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
       'upper_spectator',
       'facade_closeup',
       'concourse_interior',
+      'roof_inspection',
+      'seating_inspection',
     ]);
     expect(Object.keys(LIGHTING_PRESET_CONFIG)).toEqual([
       'daylight',
       'sunset',
       'night',
     ]);
+  });
+
+  it('resolves discrete 3-tier LOD with hysteresis to prevent detail flicker across camera zoom distances', () => {
+    expect(resolveLodFromDistance(85)).toBe(1);
+    expect(resolveLodFromDistance(200)).toBe(2);
+    expect(resolveLodFromDistance(320)).toBe(3);
+
+    // Hysteresis stays on current tier within buffer around threshold
+    expect(resolveLodFromDistance(NMS_LOD_THRESHOLDS.lod1MaxDistance + 2, 1)).toBe(1);
+    expect(resolveLodFromDistance(NMS_LOD_THRESHOLDS.lod1MaxDistance - 2, 2)).toBe(2);
+    expect(resolveLodFromDistance(NMS_LOD_THRESHOLDS.lod2MaxDistance + 2, 2)).toBe(2);
+    expect(resolveLodFromDistance(NMS_LOD_THRESHOLDS.lod2MaxDistance - 2, 3)).toBe(3);
+
+    // Crossing beyond hysteresis buffer transitions cleanly
+    expect(resolveLodFromDistance(NMS_LOD_THRESHOLDS.lod1MaxDistance + NMS_LOD_THRESHOLDS.hysteresisMeters + 1, 1)).toBe(2);
+    expect(resolveLodFromDistance(NMS_LOD_THRESHOLDS.lod1MaxDistance - NMS_LOD_THRESHOLDS.hysteresisMeters - 1, 2)).toBe(1);
+
+    expect(getLodBadgeLabel(1)).toContain('LOD 1');
+    expect(getLodBadgeLabel(2)).toContain('LOD 2');
+    expect(getLodBadgeLabel(3)).toContain('LOD 3');
   });
 
   it('generates dual saffron-orange and royal-blue stadium seat palette waves', () => {
@@ -113,6 +140,12 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(html).toContain('North Ramp');
     expect(html).toContain('Facade &amp; Joints');
     expect(html).toContain('Concourse Walk');
+    expect(html).toContain('Roof Inspection');
+    expect(html).toContain('Seating Detail');
+    expect(html).toContain('LOD Auto');
+    expect(html).toContain('LOD 1');
+    expect(html).toContain('LOD 2');
+    expect(html).toContain('LOD 3');
     expect(html).toContain('Pitch Level');
     expect(html).toContain('Spectator View');
     expect(html).toContain('Explore Seating Sections (Estimated)');

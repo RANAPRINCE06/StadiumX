@@ -23,7 +23,9 @@ export type NmsCameraPresetId =
   | 'bowler_runup'
   | 'upper_spectator'
   | 'facade_closeup'
-  | 'concourse_interior';
+  | 'concourse_interior'
+  | 'roof_inspection'
+  | 'seating_inspection';
 
 export interface NmsCameraPreset {
   id: NmsCameraPresetId;
@@ -234,6 +236,30 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     fov: 48,
     minDistance: 10,
     maxDistance: 320,
+  },
+  {
+    id: 'roof_inspection',
+    label: 'Roof Engineering Inspection',
+    shortLabel: 'Roof Inspection',
+    description:
+      'Close-up structural inspection of bolted double-chord steel compression rings, Y-column clevis gusset plates, siphonic drainage gutters, radial purlin cross-bracing, and LED pods.',
+    position: [88, 52, -135],
+    target: [118, 46.2, -94],
+    fov: 40,
+    minDistance: 8,
+    maxDistance: 340,
+  },
+  {
+    id: 'seating_inspection',
+    label: 'Close-Up Seating & Bowl Detail',
+    shortLabel: 'Seating Detail',
+    description:
+      'Close-up spectator row view displaying sculpted ergonomic bucket seats (contoured back, pan, armrests & steel pedestals), concrete stair nosings, handrails, and VIP suites.',
+    position: [89, 14.2, 4.5],
+    target: [98, 9.6, 14],
+    fov: 40,
+    minDistance: 5,
+    maxDistance: 300,
   },
 ];
 

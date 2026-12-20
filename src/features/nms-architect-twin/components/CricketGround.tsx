@@ -6,9 +6,11 @@ import {
   type NmsLightingPresetId,
 } from '../nmsArchitectData';
 import type { NmsProceduralTextureSet } from '../utils/proceduralTextures';
+import type { NmsLodTier } from '../utils/lodUtils';
 
 interface CricketGroundProps {
   visible: boolean;
+  lodTier: NmsLodTier;
   textures: NmsProceduralTextureSet;
   lightingMode: NmsLightingPresetId;
   selectedZoneId: NmsArchitecturalZoneId | null;
@@ -26,6 +28,7 @@ interface CricketGroundProps {
  */
 export function CricketGround({
   visible,
+  lodTier,
   textures,
   lightingMode,
   selectedZoneId,
@@ -99,6 +102,19 @@ export function CricketGround({
     return geom;
   }, [fieldRadiusX, fieldRadiusZ]);
 
+  const boundaryRopeGeometry = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    const segs = 96;
+    const rx = fieldRadiusX - 1.35;
+    const rz = fieldRadiusZ - 1.35;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * rx, 0.145, Math.sin(a) * rz));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    return new THREE.TubeGeometry(curve, 128, 0.055, 6, true);
+  }, [fieldRadiusX, fieldRadiusZ]);
+
   useEffect(() => {
     return () => {
       thirtyYardGeometry.dispose();
@@ -106,6 +122,7 @@ export function CricketGround({
       drainageTrackGeometry.dispose();
       warningTrackGeometry.dispose();
       boundaryRibbonGeometry.dispose();
+      boundaryRopeGeometry.dispose();
     };
   }, [
     thirtyYardGeometry,
@@ -113,6 +130,7 @@ export function CricketGround({
     drainageTrackGeometry,
     warningTrackGeometry,
     boundaryRibbonGeometry,
+    boundaryRopeGeometry,
   ]);
 
   // Populate segmented boundary cushions along field oval
@@ -163,8 +181,10 @@ export function CricketGround({
         <cylinderGeometry args={[1, 1, 0.2, 96]} />
         <meshStandardMaterial
           map={textures.outfieldGrassTexture ?? undefined}
+          bumpMap={textures.turfBumpTexture ?? undefined}
+          bumpScale={0.045}
           color={textures.outfieldGrassTexture ? '#ffffff' : '#1f7c3b'}
-          roughness={0.84}
+          roughness={0.86}
           metalness={0.02}
           emissive={isHighlighted ? '#10b981' : '#000000'}
           emissiveIntensity={isHighlighted ? 0.14 : 0}
@@ -200,7 +220,7 @@ export function CricketGround({
         />
       </mesh>
 
-      {/* Center Match Wickets: 3 Stumps + 2 Bails at Both Crease Ends (±10.06m Z) */}
+      {/* Center Match Wickets: 3 Stumps + Zing LED Bails at Both Crease Ends (±10.06m Z) */}
       {[-10.06, 10.06].map((zPos) => (
         <group key={`wicket-${zPos}`} position={[0, 0.16, zPos]}>
           {[-0.105, 0, 0.105].map((xOffset) => (
@@ -209,14 +229,35 @@ export function CricketGround({
               <meshStandardMaterial color="#f5e6c8" roughness={0.45} />
             </mesh>
           ))}
-          <mesh position={[0, 0.73, 0]}>
-            <boxGeometry args={[0.25, 0.025, 0.03]} />
-            <meshStandardMaterial color="#fde68a" roughness={0.4} />
-          </mesh>
+          {lodTier === 1 ? (
+            <>
+              {[-0.055, 0.055].map((bx) => (
+                <mesh key={`bail-${bx}`} position={[bx, 0.735, 0]} rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry args={[0.014, 0.014, 0.105, 6]} />
+                  <meshStandardMaterial
+                    color="#fbbf24"
+                    emissive="#ef4444"
+                    emissiveIntensity={0.45}
+                    roughness={0.3}
+                  />
+                </mesh>
+              ))}
+              {/* Stump-Cam Micro-Housing at Center Stump Base */}
+              <mesh position={[0, 0.05, zPos > 0 ? 0.03 : -0.03]}>
+                <boxGeometry args={[0.06, 0.08, 0.06]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.6} />
+              </mesh>
+            </>
+          ) : (
+            <mesh position={[0, 0.73, 0]}>
+              <boxGeometry args={[0.25, 0.025, 0.03]} />
+              <meshStandardMaterial color="#fde68a" roughness={0.4} />
+            </mesh>
+          )}
         </group>
       ))}
 
-      {/* Padded Boundary Cushions (Instanced) */}
+      {/* Padded Boundary Cushions (Instanced) & Inner Boundary Rope */}
       <instancedMesh
         ref={cushionMeshRef}
         args={[undefined, undefined, cushionCount]}
@@ -226,6 +267,9 @@ export function CricketGround({
         <boxGeometry args={[0.52, 0.28, 3.8]} />
         <meshStandardMaterial roughness={0.55} metalness={0.05} />
       </instancedMesh>
+      <mesh geometry={boundaryRopeGeometry}>
+        <meshStandardMaterial color="#f8fafc" roughness={0.7} />
+      </mesh>
 
       {/* Perimeter LED Advertising Ribbon */}
       <mesh position={[0, 0.05, 0]} geometry={boundaryRibbonGeometry}>
@@ -276,8 +320,33 @@ export function CricketGround({
               roughness={0.82}
             />
           </mesh>
+          {lodTier === 1 &&
+            [-8.4, -3.2, 3.2, 8.4].map((wx) => (
+              <mesh key={`wheel-${wx}`} position={[wx, -4.02, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.28, 0.28, 0.35, 10]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.35} />
+              </mesh>
+            ))}
         </group>
       ))}
+
+      {/* South Adani Players Ground-Access Tunnel Portal & Parked Ground-Staff Rain Hover-Cover Trolley */}
+      <group position={[-12, 1.35, fieldRadiusZ + 6.4]}>
+        <mesh castShadow>
+          <boxGeometry args={[4.8, 2.7, 3.2]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, -1.52]}>
+          <planeGeometry args={[3.4, 2.1]} />
+          <meshStandardMaterial color="#020617" roughness={0.95} />
+        </mesh>
+      </group>
+      <group position={[-fieldRadiusX + 1.4, 0.45, -24]} rotation={[0, 0.18, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[2.1, 0.72, 12.5]} />
+          <meshStandardMaterial color="#0284c7" roughness={0.42} metalness={0.25} />
+        </mesh>
+      </group>
 
       {/* Twin Home & Away Players Boundary Dugout Canopies Flanking South Adani End */}
       {[-22, 22].map((dx) => (

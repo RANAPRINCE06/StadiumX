@@ -22,6 +22,11 @@ import {
   type NmsLightingPresetId,
 } from '../nmsArchitectData';
 import { createNmsProceduralTextures } from '../utils/proceduralTextures';
+import {
+  resolveLodFromDistance,
+  type NmsLodMode,
+  type NmsLodTier,
+} from '../utils/lodUtils';
 import { CricketGround } from './CricketGround';
 import { SeatingBowl } from './SeatingBowl';
 import { RoofAndFacade } from './RoofAndFacade';
@@ -120,6 +125,28 @@ function SmoothCameraController({
   return null;
 }
 
+function LodMonitor({
+  lodMode,
+  onTierChange,
+}: {
+  lodMode: NmsLodMode;
+  onTierChange: (tier: NmsLodTier) => void;
+}) {
+  const lastTierRef = useRef<NmsLodTier>(2);
+
+  useFrame(({ camera }) => {
+    if (lodMode !== 'auto') return;
+    const dist = camera.position.length();
+    const nextTier = resolveLodFromDistance(dist, lastTierRef.current);
+    if (nextTier !== lastTierRef.current) {
+      lastTierRef.current = nextTier;
+      onTierChange(nextTier);
+    }
+  });
+
+  return null;
+}
+
 function AtmosphericSkyDome({ topHex, horizonHex }: { topHex: string; horizonHex: string }) {
   const material = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -178,6 +205,8 @@ export interface NmsArchitectSceneProps {
   cameraToken: number;
   customCameraFocus?: CustomCameraFocusTarget | null;
   lightingMode: NmsLightingPresetId;
+  lodMode?: NmsLodMode;
+  onResolvedLodChange?: (tier: NmsLodTier) => void;
   layers: NmsLayerVisibility;
   selectedZoneId: NmsArchitecturalZoneId | null;
   selectedSectorId?: string | null;
@@ -190,6 +219,8 @@ export default function NmsArchitectScene({
   cameraToken,
   customCameraFocus = null,
   lightingMode,
+  lodMode = 'auto',
+  onResolvedLodChange,
   layers,
   selectedZoneId,
   selectedSectorId = null,
@@ -198,9 +229,6 @@ export default function NmsArchitectScene({
 }: NmsArchitectSceneProps) {
   const [contextLostMessage, setContextLostMessage] = useState<string | null>(null);
   const [canvasKey, setCanvasKey] = useState(0);
-
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
 
   const activePreset = useMemo(
     () =>
@@ -212,6 +240,20 @@ export default function NmsArchitectScene({
     position: activePreset.position,
     target: activePreset.target,
   };
+
+  const [autoLodTier, setAutoLodTier] = useState<NmsLodTier>(() => {
+    const [x, y, z] = desiredCamera.position;
+    return resolveLodFromDistance(Math.hypot(x, y, z));
+  });
+
+  const effectiveLod: NmsLodTier = lodMode === 'auto' ? autoLodTier : lodMode;
+
+  useEffect(() => {
+    onResolvedLodChange?.(effectiveLod);
+  }, [effectiveLod, onResolvedLodChange]);
+
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
 
   const transitionRef = useRef<CameraTransitionState>({
     active: false,
@@ -398,6 +440,7 @@ export default function NmsArchitectScene({
 
           <CricketGround
             visible={layers.playingField}
+            lodTier={effectiveLod}
             textures={textures}
             lightingMode={lightingMode}
             selectedZoneId={selectedZoneId}
@@ -408,6 +451,7 @@ export default function NmsArchitectScene({
             showLowerBowl={layers.lowerBowlAndSuites}
             showUpperBowl={layers.upperBowlAndFascia}
             lightingMode={lightingMode}
+            lodTier={effectiveLod}
             textures={textures}
             selectedZoneId={selectedZoneId}
             selectedSectorId={selectedSectorId}
@@ -418,6 +462,7 @@ export default function NmsArchitectScene({
             showFacade={layers.yColumnsAndFacade}
             showRoof={layers.ptfeRoofAndLedRing}
             lightingMode={lightingMode}
+            lodTier={effectiveLod}
             textures={textures}
             selectedZoneId={selectedZoneId}
             onSelectZone={onSelectZone}
@@ -426,6 +471,7 @@ export default function NmsArchitectScene({
           <InteriorConcourse
             visible={layers.concourseAndAmenities}
             lightingMode={lightingMode}
+            lodTier={effectiveLod}
             textures={textures}
             selectedZoneId={selectedZoneId}
             onSelectZone={onSelectZone}
@@ -434,10 +480,13 @@ export default function NmsArchitectScene({
           <PodiumAndCampus
             visible={layers.podiumAndCampus}
             lightingMode={lightingMode}
+            lodTier={effectiveLod}
             textures={textures}
             selectedZoneId={selectedZoneId}
             onSelectZone={onSelectZone}
           />
+
+          <LodMonitor lodMode={lodMode} onTierChange={setAutoLodTier} />
 
           <SmoothCameraController
             transitionRef={transitionRef}

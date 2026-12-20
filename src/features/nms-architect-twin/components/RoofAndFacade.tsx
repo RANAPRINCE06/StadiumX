@@ -7,11 +7,13 @@ import {
   type NmsLightingPresetId,
 } from '../nmsArchitectData';
 import type { NmsProceduralTextureSet } from '../utils/proceduralTextures';
+import type { NmsLodTier } from '../utils/lodUtils';
 
 interface RoofAndFacadeProps {
   showFacade: boolean;
   showRoof: boolean;
   lightingMode: NmsLightingPresetId;
+  lodTier: NmsLodTier;
   textures: NmsProceduralTextureSet;
   selectedZoneId: NmsArchitecturalZoneId | null;
   onSelectZone: (zone: NmsArchitecturalZoneId) => void;
@@ -114,6 +116,7 @@ export function RoofAndFacade({
   showFacade,
   showRoof,
   lightingMode,
+  lodTier,
   textures,
   selectedZoneId,
   onSelectZone,
@@ -130,15 +133,21 @@ export function RoofAndFacade({
   const yClevisCapRef = useRef<THREE.InstancedMesh | null>(null);
   const louverLowerRef = useRef<THREE.InstancedMesh | null>(null);
   const louverUpperRef = useRef<THREE.InstancedMesh | null>(null);
+  const curtainWallSpandrelRef = useRef<THREE.InstancedMesh | null>(null);
   const verticalMullionFinRef = useRef<THREE.InstancedMesh | null>(null);
+  const downspoutRef = useRef<THREE.InstancedMesh | null>(null);
+  const anchorBoltRef = useRef<THREE.InstancedMesh | null>(null);
 
   // Roof structure & LED halo InstancedMeshes
   const radialTrussRef = useRef<THREE.InstancedMesh | null>(null);
   const underChordStrutRef = useRef<THREE.InstancedMesh | null>(null);
   const trussWebTieRef = useRef<THREE.InstancedMesh | null>(null);
+  const ptfeBattenRef = useRef<THREE.InstancedMesh | null>(null);
   const valleyCableRef = useRef<THREE.InstancedMesh | null>(null);
   const ledHoodRef = useRef<THREE.InstancedMesh | null>(null);
   const ledPodRef = useRef<THREE.InstancedMesh | null>(null);
+  const gussetPlateRef = useRef<THREE.InstancedMesh | null>(null);
+  const ledOpticLensRef = useRef<THREE.InstancedMesh | null>(null);
 
   const ptfeGeometry = useMemo(
     () =>
@@ -231,6 +240,17 @@ export function RoofAndFacade({
     [g],
   );
 
+  const siphonicGutterRingGeom = useMemo(
+    () =>
+      buildEllipticalRingTube({
+        radiusX: g.roofOuterRadiusX + 0.65,
+        aspectZ: g.bowlAspectZ,
+        y: g.roofOuterEdgeY - 0.55,
+        tubeRadius: 0.44,
+      }),
+    [g],
+  );
+
   useEffect(() => {
     return () => {
       ptfeGeometry.dispose();
@@ -241,6 +261,7 @@ export function RoofAndFacade({
       innerTensionRingGeom.dispose();
       catwalkHaloGeom.dispose();
       facadeSpandrelRingGeom.dispose();
+      siphonicGutterRingGeom.dispose();
     };
   }, [
     ptfeGeometry,
@@ -251,6 +272,7 @@ export function RoofAndFacade({
     innerTensionRingGeom,
     catwalkHaloGeom,
     facadeSpandrelRingGeom,
+    siphonicGutterRingGeom,
   ]);
 
   // Populate 48 articulated Y-Columns, concrete pedestals, collars, clevis caps & multi-band cladding
@@ -367,6 +389,50 @@ export function RoofAndFacade({
         dummy.updateMatrix();
         verticalMullionFinRef.current.setMatrixAt(i, dummy.matrix);
       }
+
+      if (curtainWallSpandrelRef.current) {
+        dummy.position.set(cosM * (rMid - 0.55), g.podiumDeckY + 18.2, sinM * (rMid - 0.55) * g.bowlAspectZ);
+        dummy.rotation.set(0, -lTheta, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        curtainWallSpandrelRef.current.setMatrixAt(i, dummy.matrix);
+      }
+
+      if (downspoutRef.current && i % 2 === 0) {
+        const pipeRx = g.upperBowlOuterRadiusX + 2.4;
+        const topPipe = new THREE.Vector3(
+          cosM * (g.roofOuterRadiusX + 0.5),
+          g.roofOuterEdgeY - 0.6,
+          sinM * (g.roofOuterRadiusX + 0.5) * g.bowlAspectZ,
+        );
+        const botPipe = new THREE.Vector3(
+          cosM * pipeRx,
+          g.podiumDeckY + 0.5,
+          sinM * pipeRx * g.bowlAspectZ,
+        );
+        orientSegment(botPipe, topPipe);
+        downspoutRef.current.setMatrixAt(i / 2, dummy.matrix);
+      }
+
+      if (lodTier === 1 && anchorBoltRef.current) {
+        const offsets = [
+          [-1.35, -1.35],
+          [1.35, -1.35],
+          [-1.35, 1.35],
+          [1.35, 1.35],
+        ];
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        offsets.forEach(([lx, lz], bIdx) => {
+          const wx = basePt.x + lx * cosT - lz * sinT;
+          const wz = basePt.z + lx * sinT + lz * cosT;
+          dummy.position.set(wx, g.podiumDeckY + 2.38, wz);
+          dummy.rotation.set(0, -theta, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          anchorBoltRef.current!.setMatrixAt(i * 4 + bIdx, dummy.matrix);
+        });
+      }
     }
 
     [
@@ -378,11 +444,14 @@ export function RoofAndFacade({
       yClevisCapRef,
       louverLowerRef,
       louverUpperRef,
+      curtainWallSpandrelRef,
       verticalMullionFinRef,
+      downspoutRef,
+      anchorBoltRef,
     ].forEach((ref) => {
       if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
     });
-  }, [g, showFacade]);
+  }, [g, lodTier, showFacade]);
 
   // Populate 48 double-chord trusses, truss web diagonals, valley cables & LED luminaire pods
   useEffect(() => {
@@ -426,6 +495,13 @@ export function RoofAndFacade({
         trussWebTieRef.current.setMatrixAt(i, dummy.matrix);
       }
 
+      if (ptfeBattenRef.current) {
+        const battenOut = pOutTop.clone().add(new THREE.Vector3(0, 0.42, 0));
+        const battenIn = pInTop.clone().add(new THREE.Vector3(0, 0.36, 0));
+        orient(battenOut, battenIn);
+        ptfeBattenRef.current.setMatrixAt(i, dummy.matrix);
+      }
+
       if (valleyCableRef.current) {
         const vTheta = ((i + 0.5) / bays) * Math.PI * 2;
         const vOut = new THREE.Vector3(
@@ -460,6 +536,35 @@ export function RoofAndFacade({
         dummy.lookAt(0, 1.5, 0);
         dummy.updateMatrix();
         ledPodRef.current.setMatrixAt(i, dummy.matrix);
+
+        if (lodTier === 1 && ledOpticLensRef.current) {
+          for (let l = 0; l < 6; l++) {
+            const latShift = (l - 2.5) * 0.68;
+            const lx = px - sin * latShift - cos * 0.34;
+            const lz = pz + cos * latShift - sin * 0.34;
+            dummy.position.set(lx, g.roofInnerRingY - 1.72, lz);
+            dummy.lookAt(0, 1.5, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            ledOpticLensRef.current.setMatrixAt(i * 6 + l, dummy.matrix);
+          }
+        }
+      }
+
+      if (lodTier === 1 && gussetPlateRef.current) {
+        const gOuter = pOutTop.clone().lerp(pOutBot, 0.45);
+        dummy.position.copy(gOuter);
+        dummy.rotation.set(0, -theta, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        gussetPlateRef.current.setMatrixAt(i * 2, dummy.matrix);
+
+        const gInner = pInTop.clone().lerp(pInBot, 0.48);
+        dummy.position.copy(gInner);
+        dummy.rotation.set(0, -theta, 0);
+        dummy.scale.set(0.82, 0.82, 0.82);
+        dummy.updateMatrix();
+        gussetPlateRef.current.setMatrixAt(i * 2 + 1, dummy.matrix);
       }
     }
 
@@ -467,13 +572,16 @@ export function RoofAndFacade({
       radialTrussRef,
       underChordStrutRef,
       trussWebTieRef,
+      ptfeBattenRef,
       valleyCableRef,
       ledHoodRef,
       ledPodRef,
+      gussetPlateRef,
+      ledOpticLensRef,
     ].forEach((ref) => {
       if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
     });
-  }, [g, showRoof]);
+  }, [g, lodTier, showRoof]);
 
   const yColHighlighted = selectedZoneId === 'y_columns';
   const roofHighlighted = selectedZoneId === 'ptfe_canopy';
@@ -508,8 +616,25 @@ export function RoofAndFacade({
             receiveShadow
           >
             <cylinderGeometry args={[1.55, 2.25, 2.3, 12]} />
-            <meshStandardMaterial color="#64748b" roughness={0.78} metalness={0.14} />
+            <meshStandardMaterial
+              color="#64748b"
+              bumpMap={textures.concreteBumpTexture ?? undefined}
+              bumpScale={0.04}
+              roughness={0.82}
+              metalness={0.12}
+            />
           </instancedMesh>
+
+          {/* LOD 1 Plinth Anchor-Bolt Studs & Washer Plates */}
+          {lodTier === 1 && (
+            <instancedMesh
+              ref={anchorBoltRef}
+              args={[undefined, undefined, g.structuralBayCount * 4]}
+            >
+              <cylinderGeometry args={[0.14, 0.16, 0.42, 6]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.22} />
+            </instancedMesh>
+          )}
 
           {/* Main Y-Column Lower Steel Trunks */}
           <instancedMesh
@@ -521,8 +646,10 @@ export function RoofAndFacade({
             <cylinderGeometry args={[0.92, 1.22, 1, 14]} />
             <meshStandardMaterial
               color="#dce4ee"
-              metalness={0.62}
-              roughness={0.3}
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.025}
+              metalness={0.66}
+              roughness={0.28}
               emissive={yColHighlighted ? '#10b981' : '#000000'}
               emissiveIntensity={yColHighlighted ? 0.35 : 0}
             />
@@ -535,7 +662,13 @@ export function RoofAndFacade({
             castShadow
           >
             <cylinderGeometry args={[1.45, 1.35, 1.85, 12]} />
-            <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.28} />
+            <meshStandardMaterial
+              color="#475569"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.82}
+              roughness={0.26}
+            />
           </instancedMesh>
 
           {/* Left Y-Column Bifurcated Compression Arms */}
@@ -547,7 +680,9 @@ export function RoofAndFacade({
             <cylinderGeometry args={[0.68, 0.86, 1, 12]} />
             <meshStandardMaterial
               color="#e2e8f0"
-              metalness={0.64}
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.025}
+              metalness={0.66}
               roughness={0.28}
               emissive={yColHighlighted ? '#10b981' : '#000000'}
               emissiveIntensity={yColHighlighted ? 0.35 : 0}
@@ -563,7 +698,9 @@ export function RoofAndFacade({
             <cylinderGeometry args={[0.68, 0.86, 1, 12]} />
             <meshStandardMaterial
               color="#e2e8f0"
-              metalness={0.64}
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.025}
+              metalness={0.66}
               roughness={0.28}
               emissive={yColHighlighted ? '#10b981' : '#000000'}
               emissiveIntensity={yColHighlighted ? 0.35 : 0}
@@ -577,7 +714,13 @@ export function RoofAndFacade({
             castShadow
           >
             <boxGeometry args={[2.1, 2.1, 2.6]} />
-            <meshStandardMaterial color="#334155" metalness={0.84} roughness={0.25} />
+            <meshStandardMaterial
+              color="#334155"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.84}
+              roughness={0.25}
+            />
           </instancedMesh>
 
           {/* Lower & Upper Segmented Architectural Louver Cassette Bands */}
@@ -588,7 +731,12 @@ export function RoofAndFacade({
             receiveShadow
           >
             <boxGeometry args={[0.52, 5.2, 16.5]} />
-            <meshStandardMaterial color="#3b4758" metalness={0.66} roughness={0.38} />
+            <meshStandardMaterial
+              color="#475569"
+              map={textures.louverCladdingTexture ?? undefined}
+              metalness={0.68}
+              roughness={0.36}
+            />
           </instancedMesh>
 
           <instancedMesh
@@ -598,7 +746,21 @@ export function RoofAndFacade({
             receiveShadow
           >
             <boxGeometry args={[0.52, 8.8, 17.2]} />
-            <meshStandardMaterial color="#2c3544" metalness={0.68} roughness={0.4} />
+            <meshStandardMaterial
+              color="#384454"
+              map={textures.louverCladdingTexture ?? undefined}
+              metalness={0.7}
+              roughness={0.38}
+            />
+          </instancedMesh>
+
+          {/* Recessed Dark Glass Curtain-Wall Spandrel Between Louver Tiers */}
+          <instancedMesh
+            ref={curtainWallSpandrelRef}
+            args={[undefined, undefined, g.structuralBayCount]}
+          >
+            <boxGeometry args={[0.28, 7.6, 17.0]} />
+            <meshStandardMaterial color="#0f2336" metalness={0.55} roughness={0.14} />
           </instancedMesh>
 
           {/* Vertical Facade Structural Fins + Mid-Height Spandrel Ring Beam */}
@@ -608,11 +770,32 @@ export function RoofAndFacade({
             castShadow
           >
             <boxGeometry args={[2.4, 30.5, 0.55]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.72} roughness={0.32} />
+            <meshStandardMaterial
+              color="#94a3b8"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.74}
+              roughness={0.3}
+            />
           </instancedMesh>
           <mesh geometry={facadeSpandrelRingGeom} castShadow>
-            <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.3} />
+            <meshStandardMaterial
+              color="#94a3b8"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.75}
+              roughness={0.3}
+            />
           </mesh>
+
+          {/* 24 Vertical Roof Drainage Downspouts */}
+          <instancedMesh
+            ref={downspoutRef}
+            args={[undefined, undefined, g.structuralBayCount / 2]}
+          >
+            <cylinderGeometry args={[0.22, 0.22, 1, 8]} />
+            <meshStandardMaterial color="#475569" metalness={0.78} roughness={0.28} />
+          </instancedMesh>
 
           {/* 4 Cardinal Architectural Portal Entrance Canopies */}
           {entranceCanopies.map((canopy) => (
@@ -669,12 +852,27 @@ export function RoofAndFacade({
             />
           </mesh>
 
-          {/* Double-Chord Outer Compression Rings */}
+          {/* Double-Chord Outer Compression Rings & Siphonic Drainage Gutter */}
           <mesh geometry={outerTopRingGeom} castShadow>
-            <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.26} />
+            <meshStandardMaterial
+              color="#cbd5e1"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.82}
+              roughness={0.26}
+            />
           </mesh>
           <mesh geometry={outerBottomRingGeom} castShadow>
-            <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.28} />
+            <meshStandardMaterial
+              color="#94a3b8"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.82}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh geometry={siphonicGutterRingGeom}>
+            <meshStandardMaterial color="#475569" metalness={0.76} roughness={0.32} />
           </mesh>
 
           {/* Underside Circumferential Structural Purlins (Visible in Spectator View) */}
@@ -687,7 +885,13 @@ export function RoofAndFacade({
 
           {/* Inner Tension Ring + Integrated Catwalk Structural Halo */}
           <mesh geometry={innerTensionRingGeom} castShadow>
-            <meshStandardMaterial color="#e2e8f0" metalness={0.84} roughness={0.24} />
+            <meshStandardMaterial
+              color="#e2e8f0"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.84}
+              roughness={0.24}
+            />
           </mesh>
           <mesh
             geometry={catwalkHaloGeom}
@@ -705,21 +909,33 @@ export function RoofAndFacade({
             />
           </mesh>
 
-          {/* 48 Radial Upper Truss Chords + Lower Underside Chords + Diagonal Web Struts */}
+          {/* 48 Radial Upper Truss Chords + Lower Underside Chords + Diagonal Web Struts + Clamp Battens */}
           <instancedMesh
             ref={radialTrussRef}
             args={[undefined, undefined, g.structuralBayCount]}
             castShadow
           >
             <cylinderGeometry args={[0.42, 0.58, 1, 8]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.26} />
+            <meshStandardMaterial
+              color="#94a3b8"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.8}
+              roughness={0.26}
+            />
           </instancedMesh>
           <instancedMesh
             ref={underChordStrutRef}
             args={[undefined, undefined, g.structuralBayCount]}
           >
             <cylinderGeometry args={[0.28, 0.36, 1, 8]} />
-            <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.28} />
+            <meshStandardMaterial
+              color="#64748b"
+              bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+              bumpScale={0.02}
+              metalness={0.82}
+              roughness={0.28}
+            />
           </instancedMesh>
           <instancedMesh
             ref={trussWebTieRef}
@@ -728,6 +944,24 @@ export function RoofAndFacade({
             <cylinderGeometry args={[0.16, 0.16, 1, 6]} />
             <meshStandardMaterial color="#94a3b8" metalness={0.84} roughness={0.25} />
           </instancedMesh>
+          <instancedMesh
+            ref={ptfeBattenRef}
+            args={[undefined, undefined, g.structuralBayCount]}
+          >
+            <boxGeometry args={[0.38, 1, 0.18]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.78} roughness={0.26} />
+          </instancedMesh>
+
+          {/* LOD 1 Truss Steel Gusset Connection Plates */}
+          {lodTier === 1 && (
+            <instancedMesh
+              ref={gussetPlateRef}
+              args={[undefined, undefined, g.structuralBayCount * 2]}
+            >
+              <boxGeometry args={[0.42, 1.9, 1.35]} />
+              <meshStandardMaterial color="#334155" metalness={0.86} roughness={0.22} />
+            </instancedMesh>
+          )}
 
           {/* 48 Valley Tension Cables */}
           <instancedMesh
@@ -766,6 +1000,22 @@ export function RoofAndFacade({
               roughness={0.18}
             />
           </instancedMesh>
+
+          {/* LOD 1 Recessed Floodlight Projector Optical Lenses */}
+          {lodTier === 1 && (
+            <instancedMesh
+              ref={ledOpticLensRef}
+              args={[undefined, undefined, g.structuralBayCount * 6]}
+            >
+              <boxGeometry args={[0.42, 0.86, 0.25]} />
+              <meshStandardMaterial
+                color="#e0f2fe"
+                emissive="#bae6fd"
+                emissiveIntensity={Math.max(0.95, lightCfg.floodlightIntensity * 1.8)}
+                roughness={0.12}
+              />
+            </instancedMesh>
+          )}
         </group>
       )}
     </group>

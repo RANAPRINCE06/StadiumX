@@ -32,6 +32,11 @@ import {
   type NmsLayerVisibility,
   type NmsLightingPresetId,
 } from '../nmsArchitectData';
+import {
+  getLodBadgeLabel,
+  type NmsLodMode,
+  type NmsLodTier,
+} from '../utils/lodUtils';
 import type { CustomCameraFocusTarget } from './NmsArchitectScene';
 
 const LazyNmsArchitectScene = lazy(() => import('./NmsArchitectScene'));
@@ -91,6 +96,8 @@ export default function NmsArchitectTwinViewer({
   const [selectedZoneId, setSelectedZoneId] =
     useState<NmsArchitecturalZoneId | null>('ptfe_canopy');
   const [selectedSectorId, setSelectedSectorId] = useState<string | null>(null);
+  const [lodMode, setLodMode] = useState<NmsLodMode>('auto');
+  const [resolvedLodTier, setResolvedLodTier] = useState<NmsLodTier>(2);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const webglAvailable = useMemo(() => isWebGlSupported(), []);
@@ -242,40 +249,75 @@ export default function NmsArchitectTwinViewer({
           </div>
         </div>
 
-        {/* Lighting Atmosphere + Reset Controls */}
+        {/* Lighting Atmosphere, Detail Level (LOD) + Reset Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div
-            role="group"
-            aria-label="Atmosphere lighting mode"
-            className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
-          >
-            {(
-              [
-                { id: 'daylight', icon: Sun },
-                { id: 'sunset', icon: Sunset },
-                { id: 'night', icon: Moon },
-              ] as const
-            ).map((opt) => {
-              const Icon = opt.icon;
-              const active = lightingMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setLightingMode(opt.id)}
-                  className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
-                    active
-                      ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{LIGHTING_PRESET_CONFIG[opt.id].label}</span>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Atmosphere lighting mode"
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
+            >
+              {(
+                [
+                  { id: 'daylight', icon: Sun },
+                  { id: 'sunset', icon: Sunset },
+                  { id: 'night', icon: Moon },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = lightingMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setLightingMode(opt.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
+                      active
+                        ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
+                        : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                    )}
+                  >
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{LIGHTING_PRESET_CONFIG[opt.id].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Geometric level of detail"
+              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
+            >
+              {(
+                [
+                  { id: 'auto', label: 'LOD Auto' },
+                  { id: 1, label: 'LOD 1' },
+                  { id: 2, label: 'LOD 2' },
+                  { id: 3, label: 'LOD 3' },
+                ] as const
+              ).map((opt) => {
+                const active = lodMode === opt.id;
+                return (
+                  <button
+                    key={String(opt.id)}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setLodMode(opt.id)}
+                    className={cn(
+                      'rounded-full px-2.5 py-1.5 font-mono text-[11px] font-medium transition-all cursor-pointer',
+                      active
+                        ? 'bg-[#10B981]/20 border border-[#10B981]/50 text-[#A7F3D0] font-semibold'
+                        : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <Button
@@ -317,6 +359,8 @@ export default function NmsArchitectTwinViewer({
               cameraToken={cameraToken}
               customCameraFocus={customCameraFocus}
               lightingMode={lightingMode}
+              lodMode={lodMode}
+              onResolvedLodChange={setResolvedLodTier}
               layers={layers}
               selectedZoneId={selectedZoneId}
               selectedSectorId={selectedSectorId}
@@ -325,7 +369,7 @@ export default function NmsArchitectTwinViewer({
             />
           </Suspense>
 
-          {/* Floating Viewport Camera Badge */}
+          {/* Floating Viewport Camera & LOD Badge */}
           <div className="pointer-events-none absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
             <div className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-white/[0.12] px-3.5 py-1.5 flex items-center gap-2 text-xs text-text-primary">
               <Camera className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
@@ -336,6 +380,13 @@ export default function NmsArchitectTwinViewer({
               <span className="font-mono text-[11px] text-text-secondary">
                 Drag to orbit • Scroll to zoom • Click structures to inspect
               </span>
+            </div>
+            <div
+              data-testid="nms-lod-badge"
+              className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-[#10B981]/40 px-3 py-1.5 font-mono text-[11px] text-[#A7F3D0]"
+            >
+              {getLodBadgeLabel(lodMode === 'auto' ? resolvedLodTier : lodMode)}
+              {lodMode === 'auto' ? ' (Auto)' : ' (Locked)'}
             </div>
           </div>
         </div>
@@ -357,7 +408,7 @@ export default function NmsArchitectTwinViewer({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {NMS_CAMERA_PRESETS.map((preset) => {
                 const isSelected = !selectedSector && preset.id === cameraPresetId;
                 return (
