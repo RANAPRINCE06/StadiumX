@@ -6,6 +6,11 @@ import { resolve } from 'node:path';
 import NmsArchitectTwinViewer from '../components/NmsArchitectTwinViewer';
 import { buildEllipticalPodiumSlabGeometry } from '../components/PodiumAndCampus';
 import {
+  buildSeatRiserBracketGeometry,
+  buildSpectatorChairShellGeometry,
+  buildVipClubReclinerPrototype,
+} from '../components/SeatingBowl';
+import {
   DEFAULT_NMS_LAYER_VISIBILITY,
   LIGHTING_PRESET_CONFIG,
   NMS_ARCHITECTURAL_SPEC,
@@ -111,17 +116,63 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(getLodBadgeLabel(3)).toContain('LOD 3');
   });
 
-  it('generates dual saffron-orange and royal-blue stadium seat palette waves', () => {
-    const colors = new Set<number>();
+  it('generates authentic lower red-orange and upper chevron royal-blue/orange/marigold seating patterns', () => {
+    const lowerColors = new Set<number>();
+    const upperColors = new Set<number>();
     for (let bay = 0; bay < 12; bay++) {
-      for (let row = 0; row < 14; row += 3) {
-        colors.add(resolveNmsSeatColorHex(bay, row, false));
-        colors.add(resolveNmsSeatColorHex(bay, row, true));
+      for (let row = 0; row < 20; row++) {
+        lowerColors.add(resolveNmsSeatColorHex(bay, row, false, 0.5, 19));
+        upperColors.add(resolveNmsSeatColorHex(bay, row, true, 0.5, 24));
       }
     }
-    expect(colors.has(0x1e40af)).toBe(true);
-    expect(colors.has(0xe85d1a)).toBe(true);
-    expect(colors.has(0xf59e0b)).toBe(true);
+    expect(lowerColors.has(0xe85d1a)).toBe(true);
+    expect(lowerColors.has(0xe04a1b)).toBe(true);
+    expect(lowerColors.has(0x1e40af)).toBe(false);
+
+    expect(upperColors.has(0x1e40af)).toBe(true);
+    expect(upperColors.has(0xe85d1a)).toBe(true);
+    expect(upperColors.has(0xf59e0b)).toBe(true);
+  });
+
+  it('builds compact armless molded spectator chairs across 3 LODs with concrete-step riser brackets and distinct VIP armchairs', () => {
+    const lod1 = buildSpectatorChairShellGeometry(1);
+    const lod2 = buildSpectatorChairShellGeometry(2);
+    const lod3 = buildSpectatorChairShellGeometry(3);
+    const bracket = buildSeatRiserBracketGeometry();
+    const vip = buildVipClubReclinerPrototype();
+
+    lod1.computeBoundingBox();
+    lod2.computeBoundingBox();
+    lod3.computeBoundingBox();
+    bracket.computeBoundingBox();
+    vip.computeBoundingBox();
+
+    const b1 = lod1.boundingBox!;
+    const bb = bracket.boundingBox!;
+    const bv = vip.boundingBox!;
+
+    // Strictly ordered LOD vertex complexity
+    expect(lod1.attributes.position.count).toBeGreaterThan(lod2.attributes.position.count);
+    expect(lod2.attributes.position.count).toBeGreaterThan(lod3.attributes.position.count);
+
+    // Compact stadium chair proportions (~0.48m wide, pan forward +Z, backrest reclined -Z)
+    const chairWidth = b1.max.x - b1.min.x;
+    const vipWidth = bv.max.x - bv.min.x;
+    expect(chairWidth).toBeGreaterThan(0.42);
+    expect(chairWidth).toBeLessThan(0.55);
+    expect(vipWidth).toBeGreaterThan(chairWidth + 0.2);
+    expect(b1.max.z).toBeGreaterThan(0.25);
+    expect(b1.min.z).toBeLessThan(-0.12);
+
+    // Riser brackets reach flush down to concrete tread (y=0)
+    expect(bb.min.y).toBeCloseTo(0, 2);
+    expect(bb.max.y).toBeGreaterThan(0.18);
+
+    lod1.dispose();
+    lod2.dispose();
+    lod3.dispose();
+    bracket.dispose();
+    vip.dispose();
   });
 
   it('renders NmsArchitectTwinViewer cleanly with provenance disclaimers, camera presets, stand sections, concourse layers, and legacy switcher', () => {

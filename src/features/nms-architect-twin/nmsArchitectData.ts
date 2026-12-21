@@ -254,11 +254,11 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     label: 'Close-Up Seating & Bowl Detail',
     shortLabel: 'Seating Detail',
     description:
-      'Close-up spectator row view displaying sculpted ergonomic bucket seats (contoured back, pan, armrests & steel pedestals), concrete stair nosings, handrails, and VIP suites.',
-    position: [89, 14.2, 4.5],
-    target: [98, 9.6, 14],
+      'Close-up spectator row view displaying armless molded polypropylene stadium chairs with contoured backrests, steel riser mounting brackets, galvanized stair handrails, and concrete steps.',
+    position: [92.5, 13.4, 7.5],
+    target: [99.5, 9.8, 14.5],
     fov: 40,
-    minDistance: 5,
+    minDistance: 4,
     maxDistance: 300,
   },
 ];
@@ -553,23 +553,47 @@ export const LIGHTING_PRESET_CONFIG: Readonly<
 };
 
 /**
- * Generates an authentic Narendra Modi Stadium dual-tier seat color palette wave
- * combining deep royal blue, vibrant saffron-orange, and ochre-gold accents.
+ * Generates an authentic Narendra Modi Stadium dual-tier seat color palette
+ * derived from interior bowl references:
+ * - Lower Bowl: cohesive vibrant red-orange & saffron spectator blocks with subtle section tone depth.
+ * - Upper Bowl: iconic 12-peak diagonal chevron wave combining deep royal navy blue, vibrant orange bands, and marigold yellow triangles.
  */
 export function resolveNmsSeatColorHex(
   bayIndex: number,
   rowIndex: number,
   isUpperTier: boolean,
+  colFraction = 0.5,
+  totalRows = isUpperTier ? 24 : 19,
 ): number {
-  const wave = (bayIndex * 3 + Math.floor(rowIndex / 3)) % 12;
+  const rowFrac = Math.min(1, Math.max(0, rowIndex / Math.max(1, totalRows - 1)));
+
   if (isUpperTier) {
-    if (wave <= 4) return 0x1e40af; // Deep royal blue
-    if (wave <= 8) return 0xe85d1a; // Saffron orange
-    if (wave === 9) return 0xf59e0b; // Marigold accent stripe
-    return 0x2563eb; // Bright stadium blue
+    // 48 bays / 4 bays per peak = 12 geometric chevron peaks around upper bowl
+    const cyclePhase = (((bayIndex + colFraction) % 4) + 4) % 4 / 4;
+    const triWave = 1 - Math.abs(cyclePhase * 2 - 1); // 0 at cycle seam -> 1 at peak center
+    const ridge = 0.14 + triWave * 0.72;
+
+    if (rowFrac > ridge + 0.08) {
+      return 0x1e40af; // Deep royal navy blue upper backdrop
+    }
+    if (rowFrac > ridge - 0.14) {
+      return 0xe85d1a; // Saffron-orange diagonal chevron band
+    }
+    if (triWave > 0.34 && rowFrac > 0.16) {
+      return 0xf59e0b; // Golden marigold chevron core triangle
+    }
+    if (rowIndex <= 1) {
+      return 0xe85d1a; // Lower orange edge border along fascia
+    }
+    return 0x1e40af; // Deep royal blue lower corner pocket
   }
-  if (wave <= 3) return 0xe85d1a;
-  if (wave <= 8) return 0x1d4ed8;
-  if (wave === 9 || wave === 10) return 0xd97706;
-  return 0xc2410c;
+
+  // Lower tier: vibrant continuous red-orange & saffron spectator blocks with subtle bay shade articulation
+  if (bayIndex % 6 === 2 && rowFrac > 0.75) {
+    return 0xe85d1a;
+  }
+  const lowerTone = bayIndex % 3;
+  if (lowerTone === 0) return 0xe04a1b; // Vibrant stadium red-orange
+  if (lowerTone === 1) return 0xe85d1a; // Bright saffron-orange
+  return 0xd63e1a; // Deeper terracotta red-orange
 }

@@ -153,61 +153,169 @@ function buildEllipticalRingBelt(params: {
   return geom;
 }
 
+function mergeNormalizedParts(
+  parts: THREE.BufferGeometry[],
+  fallbackSize: [number, number, number],
+): THREE.BufferGeometry {
+  const normalized = parts.map((part) => {
+    const nonIndexed = part.index ? part.toNonIndexed() : part;
+    if (nonIndexed !== part) part.dispose();
+    return nonIndexed;
+  });
+  const merged = mergeGeometries(normalized, false);
+  normalized.forEach((p) => p.dispose());
+  return merged ?? new THREE.BoxGeometry(...fallbackSize);
+}
+
 /**
- * Contoured 6-part ergonomic bucket-seat prototype:
- * - Sculpted seat pan + waterfall front lip
- * - Concave lower lumbar backrest + angled upper head-crest shell
- * - Left & right ergonomic armrests
- * - Central under-seat mounting pedestal spine
+ * Contoured armless injection-molded polypropylene spectator chair prototype (1:1 meters),
+ * modeled directly from Narendra Modi Stadium interior seating photographs:
+ * - LOD 1: Beveled petal/shield backrest with concave forward wrap, rear stiffening rib,
+ *   hinge knuckle bar, and dished waterfall seat pan (0.48m width x 0.35m depth).
+ * - LOD 2: Optimized curved shell without bevels or rear rib for mid-range views.
+ * - LOD 3: Lightweight low-poly L-wedge silhouette for high-FPS aerial & plan orbit.
  */
-function buildSculptedBucketSeatPrototype(): THREE.BufferGeometry {
+export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferGeometry {
+  if (lod === 3) {
+    const parts: THREE.BufferGeometry[] = [];
+    const pan = new THREE.BoxGeometry(0.45, 0.045, 0.34);
+    pan.translate(0, 0.22, 0.14);
+    parts.push(pan);
+
+    const back = new THREE.BoxGeometry(0.46, 0.42, 0.042);
+    back.rotateX(-0.19);
+    back.translate(0, 0.44, -0.11);
+    parts.push(back);
+
+    return mergeNormalizedParts(parts, [0.46, 0.64, 0.38]);
+  }
+
   const parts: THREE.BufferGeometry[] = [];
+  const curveSegments = lod === 1 ? 3 : 2;
+  const bevelEnabled = lod === 1;
 
-  // Under-seat riser mounting pedestal bracket
-  const pedestal = new THREE.BoxGeometry(0.14, 0.22, 0.18);
-  pedestal.translate(0, 0.04, -0.02);
-  parts.push(pedestal);
+  // Tapered petal backrest profile with smooth rounded top shoulders (no armrests)
+  const backShape = new THREE.Shape();
+  backShape.moveTo(-0.16, 0.0);
+  backShape.lineTo(0.16, 0.0);
+  backShape.quadraticCurveTo(0.22, 0.14, 0.23, 0.29);
+  backShape.quadraticCurveTo(0.23, 0.39, 0.15, 0.415);
+  backShape.quadraticCurveTo(0.0, 0.435, -0.15, 0.415);
+  backShape.quadraticCurveTo(-0.23, 0.39, -0.23, 0.29);
+  backShape.quadraticCurveTo(-0.22, 0.14, -0.16, 0.0);
 
-  // Cushioned seat base
-  const pan = new THREE.BoxGeometry(0.56, 0.1, 0.46);
-  pan.translate(0, 0.16, 0.09);
-  parts.push(pan);
+  const backrest = new THREE.ExtrudeGeometry(backShape, {
+    depth: 0.028,
+    bevelEnabled,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 1,
+    curveSegments,
+  });
 
-  // Rounded front waterfall lip
-  const frontLip = new THREE.CylinderGeometry(0.05, 0.05, 0.56, 8);
-  frontLip.rotateZ(Math.PI / 2);
-  frontLip.translate(0, 0.15, 0.32);
-  parts.push(frontLip);
+  // Concave ergonomic wrap-around curve so backrest cups the spectator's back
+  const backPos = backrest.attributes.position;
+  for (let i = 0; i < backPos.count; i++) {
+    const vx = backPos.getX(i);
+    const wrapZ = Math.pow(Math.min(1, Math.abs(vx) / 0.24), 2) * 0.052;
+    backPos.setZ(i, backPos.getZ(i) + wrapZ);
+  }
+  backrest.rotateX(-0.19);
+  backrest.translate(0, 0.235, -0.105);
+  backrest.computeVertexNormals();
+  parts.push(backrest);
 
-  // Contoured lumbar backrest + reclined upper crest
-  const lowerBack = new THREE.BoxGeometry(0.54, 0.3, 0.09);
-  lowerBack.rotateX(-0.14);
-  lowerBack.translate(0, 0.34, -0.14);
-  parts.push(lowerBack);
+  // Rounded-corner injection-molded seat pan (front facing +Z toward pitch)
+  const panShape = new THREE.Shape();
+  const pw = 0.22;
+  const pd = 0.33;
+  const pr = 0.055;
+  panShape.moveTo(-pw + 0.02, 0);
+  panShape.lineTo(pw - 0.02, 0);
+  panShape.quadraticCurveTo(pw, 0, pw, 0.03);
+  panShape.lineTo(pw, pd - pr);
+  panShape.quadraticCurveTo(pw, pd, pw - pr, pd);
+  panShape.lineTo(-pw + pr, pd);
+  panShape.quadraticCurveTo(-pw, pd, -pw, pd - pr);
+  panShape.lineTo(-pw, 0.03);
+  panShape.quadraticCurveTo(-pw, 0, -pw + 0.02, 0);
 
-  const upperCrest = new THREE.BoxGeometry(0.5, 0.24, 0.08);
-  upperCrest.rotateX(-0.2);
-  upperCrest.translate(0, 0.57, -0.19);
-  parts.push(upperCrest);
+  const seatPan = new THREE.ExtrudeGeometry(panShape, {
+    depth: 0.03,
+    bevelEnabled,
+    bevelThickness: 0.007,
+    bevelSize: 0.007,
+    bevelSegments: 1,
+    curveSegments,
+  });
+  // Rotate +90° around X so shape +Y (pd = 0.33) maps directly onto +Z (toward pitch)
+  seatPan.rotateX(Math.PI / 2);
+  const panPos = seatPan.attributes.position;
+  for (let i = 0; i < panPos.count; i++) {
+    const vx = panPos.getX(i);
+    const vy = panPos.getY(i);
+    const dish = Math.max(0, 0.015 - vx * vx * 0.28);
+    panPos.setY(i, vy - dish);
+  }
+  seatPan.rotateX(-0.04); // Slight upward front knee-lip pitch
+  seatPan.translate(0, 0.225, -0.02);
+  seatPan.computeVertexNormals();
+  parts.push(seatPan);
 
-  // Ergonomic side armrests
-  const leftArm = new THREE.BoxGeometry(0.06, 0.055, 0.36);
-  leftArm.translate(-0.29, 0.32, 0.06);
-  parts.push(leftArm);
+  if (lod === 1) {
+    // Molded rear structural spine rib & lower hinge pivot bar
+    const spine = new THREE.BoxGeometry(0.055, 0.27, 0.024);
+    spine.rotateX(-0.19);
+    spine.translate(0, 0.41, -0.142);
+    parts.push(spine);
 
-  const rightArm = new THREE.BoxGeometry(0.06, 0.055, 0.36);
-  rightArm.translate(0.29, 0.32, 0.06);
-  parts.push(rightArm);
+    const hingeBar = new THREE.CylinderGeometry(0.016, 0.016, 0.28, 6);
+    hingeBar.rotateZ(Math.PI / 2);
+    hingeBar.translate(0, 0.205, -0.075);
+    parts.push(hingeBar);
+  }
+
+  return mergeNormalizedParts(parts, [0.46, 0.64, 0.38]);
+}
+
+/**
+ * Separate powder-coated galvanized steel riser mounting bracket & leg assembly (LOD 1)
+ * so every spectator chair rests physically on twin metal stanchions bolted to the concrete step.
+ */
+export function buildSeatRiserBracketGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  [-0.14, 0.14].forEach((lx) => {
+    // Vertical steel stanchion leg from concrete step tread (y=0) to seat cradle
+    const leg = new THREE.BoxGeometry(0.034, 0.205, 0.044);
+    leg.translate(lx, 0.102, -0.075);
+    parts.push(leg);
+
+    // Concrete riser floor anchor footplate bolted to terrace step
+    const foot = new THREE.BoxGeometry(0.072, 0.022, 0.1);
+    foot.translate(lx, 0.011, -0.09);
+    parts.push(foot);
+
+    // Under-seat cantilevered steel support cradle arm
+    const arm = new THREE.BoxGeometry(0.03, 0.028, 0.25);
+    arm.translate(lx, 0.185, 0.05);
+    parts.push(arm);
+  });
+
+  // Cross-tie structural steel tube linking both legs
+  const tie = new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6);
+  tie.rotateZ(Math.PI / 2);
+  tie.translate(0, 0.155, -0.075);
+  parts.push(tie);
 
   const merged = mergeGeometries(parts, false);
   parts.forEach((p) => p.dispose());
-  return merged ?? new THREE.BoxGeometry(0.62, 0.62, 0.54);
+  return merged ?? new THREE.BoxGeometry(0.32, 0.2, 0.26);
 }
 
 /**
  * Wider padded VIP & Hospitality Club armchair prototype for Adani Pavilion & corporate deck.
  */
-function buildVipClubReclinerPrototype(): THREE.BufferGeometry {
+export function buildVipClubReclinerPrototype(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const base = new THREE.BoxGeometry(0.74, 0.18, 0.56);
   base.translate(0, 0.22, 0.08);
@@ -259,10 +367,14 @@ export function SeatingBowl({
   const g = NMS_ARCHITECTURAL_SPEC.geometry;
 
   const lowerSeatsRef = useRef<THREE.InstancedMesh | null>(null);
+  const lowerSeatBracketsRef = useRef<THREE.InstancedMesh | null>(null);
   const upperSeatsRef = useRef<THREE.InstancedMesh | null>(null);
+  const upperSeatBracketsRef = useRef<THREE.InstancedMesh | null>(null);
   const vipSeatsRef = useRef<THREE.InstancedMesh | null>(null);
   const lowerStairRailsRef = useRef<THREE.InstancedMesh | null>(null);
   const upperStairRailsRef = useRef<THREE.InstancedMesh | null>(null);
+  const lowerRailPostRef = useRef<THREE.InstancedMesh | null>(null);
+  const upperRailPostRef = useRef<THREE.InstancedMesh | null>(null);
   const lowerSectionDividerRef = useRef<THREE.InstancedMesh | null>(null);
   const upperSectionDividerRef = useRef<THREE.InstancedMesh | null>(null);
   const lowerVomitoryRef = useRef<THREE.InstancedMesh | null>(null);
@@ -349,7 +461,10 @@ export function SeatingBowl({
       radialSegments: 144,
     });
 
-    const seatProto = buildSculptedBucketSeatPrototype();
+    const seatProtoLod1 = buildSpectatorChairShellGeometry(1);
+    const seatProtoLod2 = buildSpectatorChairShellGeometry(2);
+    const seatProtoLod3 = buildSpectatorChairShellGeometry(3);
+    const seatBracketProto = buildSeatRiserBracketGeometry();
     const vipProto = buildVipClubReclinerPrototype();
 
     return {
@@ -360,7 +475,10 @@ export function SeatingBowl({
       accessibleRailGeom,
       ledFasciaGeom,
       balustradeGeom,
-      seatProto,
+      seatProtoLod1,
+      seatProtoLod2,
+      seatProtoLod3,
+      seatBracketProto,
       vipProto,
     };
   }, [g]);
@@ -370,6 +488,13 @@ export function SeatingBowl({
       Object.values(geometries).forEach((geom) => geom.dispose());
     };
   }, [geometries]);
+
+  const activeSeatProto =
+    lodTier === 1
+      ? geometries.seatProtoLod1
+      : lodTier === 2
+        ? geometries.seatProtoLod2
+        : geometries.seatProtoLod3;
 
   const lowerSeatTransforms = useMemo(() => {
     const items: Array<{
@@ -381,25 +506,32 @@ export function SeatingBowl({
       colorHex: number;
     }> = [];
     const bays = g.structuralBayCount;
-    const rows = 14;
-    for (let r = 0; r < rows; r++) {
-      const t = (r + 0.5) / rows;
-      const rx =
-        g.lowerBowlInnerRadiusX +
-        2.0 +
-        (g.lowerBowlOuterRadiusX - g.lowerBowlInnerRadiusX - 3.5) * t;
-      const y = g.lowerBowlStartY + 0.3 + (g.lowerBowlEndY - g.lowerBowlStartY - 0.3) * t;
-      const colsPerBay = Math.max(8, Math.round((rx * Math.PI * 2) / bays / 1.45));
+    const steps = g.lowerBowlStepCount;
+    const firstRowStep = 1;
+    const lastRowStep = steps - 3; // 19 dense rows flush on steps 1..19
+    const totalRows = lastRowStep - firstRowStep + 1;
+
+    for (let s = firstRowStep; s <= lastRowStep; s++) {
+      const tCenter = (s + 0.5) / steps;
+      const rx = g.lowerBowlInnerRadiusX + (g.lowerBowlOuterRadiusX - g.lowerBowlInnerRadiusX) * tCenter;
+      const y = g.lowerBowlStartY + (g.lowerBowlEndY - g.lowerBowlStartY) * ((s + 1) / steps);
+      const arcPerBay = (Math.PI * rx * (1 + g.bowlAspectZ)) / bays;
+      const aisleMargin = Math.min(0.18, 0.64 / arcPerBay);
+      const usableArc = arcPerBay * (1 - 2 * aisleMargin);
+      const colsInBay = Math.max(10, Math.round(usableArc / 0.62));
+      const rowIdx = s - firstRowStep;
 
       for (let b = 0; b < bays; b++) {
-        const hasVomitoryHere = b % 2 === 0 && r >= 9 && r <= 11;
-        for (let c = 1; c < colsPerBay - 1; c++) {
-          if (hasVomitoryHere && Math.abs(c - colsPerBay / 2) < 1.6) continue;
-          const theta = ((b + c / colsPerBay) / bays) * Math.PI * 2;
+        const hasVomitoryHere = b % 2 === 0 && s >= 14 && s <= 16;
+        for (let c = 0; c < colsInBay; c++) {
+          const colFrac = aisleMargin + ((c + 0.5) / colsInBay) * (1 - 2 * aisleMargin);
+          if (hasVomitoryHere && Math.abs(colFrac - 0.5) < 0.14) continue;
+          const theta = ((b + colFrac) / bays) * Math.PI * 2;
           const x = Math.cos(theta) * rx;
           const z = Math.sin(theta) * rx * g.bowlAspectZ;
           const deg = ((theta * 180) / Math.PI + 360) % 360;
-          if (r < 5 && ((deg > 84 && deg < 96) || (deg > 264 && deg < 276))) {
+          // Axial North/South sight-screen concrete concourse cutout
+          if (s < 14 && ((deg > 83 && deg < 97) || (deg > 263 && deg < 277))) {
             continue;
           }
           items.push({
@@ -407,8 +539,8 @@ export function SeatingBowl({
             y,
             z,
             theta,
-            rotY: Math.atan2(-x, -z),
-            colorHex: resolveNmsSeatColorHex(b, r, false),
+            rotY: Math.atan2(-x * g.bowlAspectZ, -z / g.bowlAspectZ),
+            colorHex: resolveNmsSeatColorHex(b, rowIdx, false, colFrac, totalRows),
           });
         }
       }
@@ -426,21 +558,27 @@ export function SeatingBowl({
       colorHex: number;
     }> = [];
     const bays = g.structuralBayCount;
-    const rows = 16;
-    for (let r = 0; r < rows; r++) {
-      const t = (r + 0.5) / rows;
-      const rx =
-        g.upperBowlInnerRadiusX +
-        2.2 +
-        (g.upperBowlOuterRadiusX - g.upperBowlInnerRadiusX - 4.0) * t;
-      const y = g.upperBowlStartY + 0.3 + (g.upperBowlEndY - g.upperBowlStartY - 0.4) * t;
-      const colsPerBay = Math.max(10, Math.round((rx * Math.PI * 2) / bays / 1.55));
+    const steps = g.upperBowlStepCount;
+    const firstRowStep = 1;
+    const lastRowStep = steps - 4; // 24 dense rows flush on steps 1..24
+    const totalRows = lastRowStep - firstRowStep + 1;
+
+    for (let s = firstRowStep; s <= lastRowStep; s++) {
+      const tCenter = (s + 0.5) / steps;
+      const rx = g.upperBowlInnerRadiusX + (g.upperBowlOuterRadiusX - g.upperBowlInnerRadiusX) * tCenter;
+      const y = g.upperBowlStartY + (g.upperBowlEndY - g.upperBowlStartY) * ((s + 1) / steps);
+      const arcPerBay = (Math.PI * rx * (1 + g.bowlAspectZ)) / bays;
+      const aisleMargin = Math.min(0.18, 0.66 / arcPerBay);
+      const usableArc = arcPerBay * (1 - 2 * aisleMargin);
+      const colsInBay = Math.max(12, Math.round(usableArc / 0.62));
+      const rowIdx = s - firstRowStep;
 
       for (let b = 0; b < bays; b++) {
-        const hasVomitoryHere = b % 2 === 1 && r >= 5 && r <= 7;
-        for (let c = 1; c < colsPerBay - 1; c++) {
-          if (hasVomitoryHere && Math.abs(c - colsPerBay / 2) < 1.6) continue;
-          const theta = ((b + c / colsPerBay) / bays) * Math.PI * 2;
+        const hasVomitoryHere = b % 2 === 1 && s >= 7 && s <= 9;
+        for (let c = 0; c < colsInBay; c++) {
+          const colFrac = aisleMargin + ((c + 0.5) / colsInBay) * (1 - 2 * aisleMargin);
+          if (hasVomitoryHere && Math.abs(colFrac - 0.5) < 0.12) continue;
+          const theta = ((b + colFrac) / bays) * Math.PI * 2;
           const x = Math.cos(theta) * rx;
           const z = Math.sin(theta) * rx * g.bowlAspectZ;
           items.push({
@@ -448,8 +586,8 @@ export function SeatingBowl({
             y,
             z,
             theta,
-            rotY: Math.atan2(-x, -z),
-            colorHex: resolveNmsSeatColorHex(b, r, true),
+            rotY: Math.atan2(-x * g.bowlAspectZ, -z / g.bowlAspectZ),
+            colorHex: resolveNmsSeatColorHex(b, rowIdx, true, colFrac, totalRows),
           });
         }
       }
@@ -480,6 +618,7 @@ export function SeatingBowl({
   useEffect(() => {
     const populate = (
       mesh: THREE.InstancedMesh | null,
+      bracketsMesh: THREE.InstancedMesh | null,
       items: readonly {
         x: number;
         y: number;
@@ -498,9 +637,12 @@ export function SeatingBowl({
         const item = items[i];
         dummy.position.set(item.x, item.y, item.z);
         dummy.rotation.set(0, item.rotY, 0);
-        dummy.scale.set(1.2, 1.2, 1.2);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
+        if (bracketsMesh && lodTier === 1) {
+          bracketsMesh.setMatrixAt(i, dummy.matrix);
+        }
 
         const inSelectedSector =
           selectedSector !== null && angularDiffDeg(item.theta, selectedSector.angleDeg) <= 22;
@@ -513,16 +655,20 @@ export function SeatingBowl({
       }
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (bracketsMesh && lodTier === 1) {
+        bracketsMesh.instanceMatrix.needsUpdate = true;
+      }
     };
 
-    populate(lowerSeatsRef.current, lowerSeatTransforms);
-    populate(upperSeatsRef.current, upperSeatTransforms);
+    populate(lowerSeatsRef.current, lowerSeatBracketsRef.current, lowerSeatTransforms);
+    populate(upperSeatsRef.current, upperSeatBracketsRef.current, upperSeatTransforms);
   }, [
     lowerSeatTransforms,
     upperSeatTransforms,
     showLowerBowl,
     showUpperBowl,
     selectedSector,
+    lodTier,
   ]);
 
   useEffect(() => {
@@ -539,7 +685,7 @@ export function SeatingBowl({
       dummy.updateMatrix();
     };
 
-    // Stair handrails & raised concrete section divider curbs
+    // Stair handrails, handrail vertical stanchions & raised concrete section divider curbs
     if (showLowerBowl) {
       for (let i = 0; i < bays; i++) {
         const theta = (i / bays) * Math.PI * 2;
@@ -550,7 +696,7 @@ export function SeatingBowl({
         );
         const pOut = new THREE.Vector3(
           Math.cos(theta) * (g.lowerBowlOuterRadiusX - 1.5),
-          g.lowerBowlEndY + 1.0,
+          g.lowerBowlEndY + 0.9,
           Math.sin(theta) * (g.lowerBowlOuterRadiusX - 1.5) * g.bowlAspectZ,
         );
         if (lowerStairRailsRef.current) {
@@ -558,14 +704,25 @@ export function SeatingBowl({
           lowerStairRailsRef.current.setMatrixAt(i, dummy.matrix);
         }
         if (lowerSectionDividerRef.current) {
-          const pInBase = pIn.clone().setY(g.lowerBowlStartY + 0.15);
-          const pOutBase = pOut.clone().setY(g.lowerBowlEndY + 0.15);
+          const pInBase = pIn.clone().setY(g.lowerBowlStartY + 0.12);
+          const pOutBase = pOut.clone().setY(g.lowerBowlEndY + 0.12);
           orientSegment(pInBase, pOutBase);
           lowerSectionDividerRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        if (lowerRailPostRef.current && lodTier <= 2) {
+          [0.12, 0.38, 0.64, 0.9].forEach((f, pIdx) => {
+            const pt = pIn.clone().lerp(pOut, f);
+            dummy.position.set(pt.x, pt.y - 0.45, pt.z);
+            dummy.rotation.set(0, -theta, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            lowerRailPostRef.current!.setMatrixAt(i * 4 + pIdx, dummy.matrix);
+          });
         }
       }
       if (lowerStairRailsRef.current) lowerStairRailsRef.current.instanceMatrix.needsUpdate = true;
       if (lowerSectionDividerRef.current) lowerSectionDividerRef.current.instanceMatrix.needsUpdate = true;
+      if (lowerRailPostRef.current && lodTier <= 2) lowerRailPostRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (showUpperBowl) {
@@ -573,12 +730,12 @@ export function SeatingBowl({
         const theta = (i / bays) * Math.PI * 2;
         const pIn = new THREE.Vector3(
           Math.cos(theta) * (g.upperBowlInnerRadiusX + 1.8),
-          g.upperBowlStartY + 1.1,
+          g.upperBowlStartY + 1.05,
           Math.sin(theta) * (g.upperBowlInnerRadiusX + 1.8) * g.bowlAspectZ,
         );
         const pOut = new THREE.Vector3(
           Math.cos(theta) * (g.upperBowlOuterRadiusX - 1.8),
-          g.upperBowlEndY + 1.0,
+          g.upperBowlEndY + 0.9,
           Math.sin(theta) * (g.upperBowlOuterRadiusX - 1.8) * g.bowlAspectZ,
         );
         if (upperStairRailsRef.current) {
@@ -586,14 +743,25 @@ export function SeatingBowl({
           upperStairRailsRef.current.setMatrixAt(i, dummy.matrix);
         }
         if (upperSectionDividerRef.current) {
-          const pInBase = pIn.clone().setY(g.upperBowlStartY + 0.15);
-          const pOutBase = pOut.clone().setY(g.upperBowlEndY + 0.15);
+          const pInBase = pIn.clone().setY(g.upperBowlStartY + 0.12);
+          const pOutBase = pOut.clone().setY(g.upperBowlEndY + 0.12);
           orientSegment(pInBase, pOutBase);
           upperSectionDividerRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        if (upperRailPostRef.current && lodTier <= 2) {
+          [0.12, 0.38, 0.64, 0.9].forEach((f, pIdx) => {
+            const pt = pIn.clone().lerp(pOut, f);
+            dummy.position.set(pt.x, pt.y - 0.45, pt.z);
+            dummy.rotation.set(0, -theta, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            upperRailPostRef.current!.setMatrixAt(i * 4 + pIdx, dummy.matrix);
+          });
         }
       }
       if (upperStairRailsRef.current) upperStairRailsRef.current.instanceMatrix.needsUpdate = true;
       if (upperSectionDividerRef.current) upperSectionDividerRef.current.instanceMatrix.needsUpdate = true;
+      if (upperRailPostRef.current && lodTier <= 2) upperRailPostRef.current.instanceMatrix.needsUpdate = true;
     }
 
     // 24 Lower + 24 Upper Vomitory Tunnels & Dark Throats
@@ -770,20 +938,20 @@ export function SeatingBowl({
             />
           </mesh>
 
-          {/* 48 Lower Bowl Stair Handrails & Section Boundary Divider Curbs */}
+          {/* 48 Lower Bowl Galvanized Tubular Stair Handrails & Section Boundary Divider Curbs */}
           <instancedMesh ref={lowerStairRailsRef} args={[undefined, undefined, g.structuralBayCount]}>
-            <cylinderGeometry args={[0.075, 0.075, 1, 6]} />
-            <meshStandardMaterial
-              color="#fbbf24"
-              emissive="#f59e0b"
-              emissiveIntensity={isFloodlit ? 0.45 : 0.1}
-              metalness={0.78}
-              roughness={0.3}
-            />
+            <cylinderGeometry args={[0.045, 0.045, 1, 6]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.78} roughness={0.34} />
           </instancedMesh>
+          {lodTier <= 2 && (
+            <instancedMesh ref={lowerRailPostRef} args={[undefined, undefined, g.structuralBayCount * 4]}>
+              <cylinderGeometry args={[0.036, 0.036, 0.9, 6]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.76} roughness={0.36} />
+            </instancedMesh>
+          )}
           <instancedMesh ref={lowerSectionDividerRef} args={[undefined, undefined, g.structuralBayCount]}>
             <boxGeometry args={[0.32, 0.45, 0.25]} />
-            <meshStandardMaterial color="#475569" roughness={0.82} />
+            <meshStandardMaterial color="#475569" roughness={0.84} />
           </instancedMesh>
 
           {/* 24 Lower Bowl Vomitory Tunnels & Dark Throats */}
@@ -807,15 +975,31 @@ export function SeatingBowl({
             />
           </instancedMesh>
 
-          {/* Lower Tier Sculpted 6-Part Ergonomic Bucket Seats (Matte Polypropylene Plastic) */}
+          {/* Lower Tier Armless Molded Polypropylene Spectator Chairs & LOD 1 Riser Brackets */}
           <instancedMesh
+            key={`lower-seats-${lodTier}`}
             ref={lowerSeatsRef}
-            args={[geometries.seatProto, undefined, lowerSeatTransforms.length]}
+            args={[activeSeatProto, undefined, lowerSeatTransforms.length]}
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial roughness={0.62} metalness={0.05} />
+            <meshStandardMaterial roughness={0.44} metalness={0.04} />
           </instancedMesh>
+          {lodTier === 1 && (
+            <instancedMesh
+              ref={lowerSeatBracketsRef}
+              args={[geometries.seatBracketProto, undefined, lowerSeatTransforms.length]}
+              castShadow
+            >
+              <meshStandardMaterial
+                color="#263140"
+                bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+                bumpScale={0.015}
+                metalness={0.74}
+                roughness={0.34}
+              />
+            </instancedMesh>
+          )}
 
           {/* Mid-Tier Hospitality / Corporate Boxes, VIP Recliners & Adani South Pavilion */}
           <group
@@ -956,18 +1140,18 @@ export function SeatingBowl({
           </mesh>
 
           <instancedMesh ref={upperStairRailsRef} args={[undefined, undefined, g.structuralBayCount]}>
-            <cylinderGeometry args={[0.075, 0.075, 1, 6]} />
-            <meshStandardMaterial
-              color="#fbbf24"
-              emissive="#f59e0b"
-              emissiveIntensity={isFloodlit ? 0.45 : 0.1}
-              metalness={0.78}
-              roughness={0.3}
-            />
+            <cylinderGeometry args={[0.045, 0.045, 1, 6]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.78} roughness={0.34} />
           </instancedMesh>
+          {lodTier <= 2 && (
+            <instancedMesh ref={upperRailPostRef} args={[undefined, undefined, g.structuralBayCount * 4]}>
+              <cylinderGeometry args={[0.036, 0.036, 0.9, 6]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.76} roughness={0.36} />
+            </instancedMesh>
+          )}
           <instancedMesh ref={upperSectionDividerRef} args={[undefined, undefined, g.structuralBayCount]}>
             <boxGeometry args={[0.32, 0.45, 0.25]} />
-            <meshStandardMaterial color="#475569" roughness={0.82} />
+            <meshStandardMaterial color="#475569" roughness={0.84} />
           </instancedMesh>
 
           <instancedMesh
@@ -1040,15 +1224,31 @@ export function SeatingBowl({
             />
           </instancedMesh>
 
-          {/* Upper Tier Sculpted 6-Part Ergonomic Bucket Seats */}
+          {/* Upper Tier Armless Molded Polypropylene Spectator Chairs & LOD 1 Riser Brackets */}
           <instancedMesh
+            key={`upper-seats-${lodTier}`}
             ref={upperSeatsRef}
-            args={[geometries.seatProto, undefined, upperSeatTransforms.length]}
+            args={[activeSeatProto, undefined, upperSeatTransforms.length]}
             castShadow
             receiveShadow
           >
-            <meshStandardMaterial roughness={0.62} metalness={0.05} />
+            <meshStandardMaterial roughness={0.44} metalness={0.04} />
           </instancedMesh>
+          {lodTier === 1 && (
+            <instancedMesh
+              ref={upperSeatBracketsRef}
+              args={[geometries.seatBracketProto, undefined, upperSeatTransforms.length]}
+              castShadow
+            >
+              <meshStandardMaterial
+                color="#263140"
+                bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+                bumpScale={0.015}
+                metalness={0.74}
+                roughness={0.34}
+              />
+            </instancedMesh>
+          )}
         </group>
       )}
     </group>
