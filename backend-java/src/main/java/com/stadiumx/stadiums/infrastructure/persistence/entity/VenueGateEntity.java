@@ -150,4 +150,81 @@ public class VenueGateEntity extends BaseEntity {
     public void setProvenanceStatus(String provenanceStatus) {
         this.provenanceStatus = provenanceStatus;
     }
+
+    @jakarta.persistence.Column(name = "local_elevation_z")
+    private Double localElevationZ;
+
+    @jakarta.persistence.Column(name = "associated_sections", length = 1000)
+    private String associatedSections;
+
+    @jakarta.persistence.Column(name = "entry_restrictions", length = 255)
+    private String entryRestrictions;
+
+    @jakarta.persistence.Column(name = "source_attribution", length = 255)
+    private String sourceAttribution;
+
+    @jakarta.persistence.Column(name = "verified_by", length = 128)
+    private String verifiedBy;
+
+    @jakarta.persistence.Column(name = "verified_at")
+    private java.time.Instant verifiedAt;
+
+    @jakarta.persistence.Column(name = "rejection_reason", length = 512)
+    private String rejectionReason;
+
+    public Double getLocalElevationZ() {
+        return localElevationZ;
+    }
+
+    public void setLocalElevationZ(Double localElevationZ) {
+        this.localElevationZ = localElevationZ;
+    }
+
+    public String getAssociatedSections() {
+        return associatedSections;
+    }
+
+    public void setAssociatedSections(String associatedSections) {
+        this.associatedSections = associatedSections;
+    }
+
+    public String getEntryRestrictions() {
+        return entryRestrictions;
+    }
+
+    public void setEntryRestrictions(String entryRestrictions) {
+        this.entryRestrictions = entryRestrictions;
+    }
+
+    public String getSourceAttribution() {
+        return sourceAttribution;
+    }
+
+    public void setSourceAttribution(String sourceAttribution) {
+        this.sourceAttribution = sourceAttribution;
+    }
+
+    public String getVerifiedBy() {
+        return verifiedBy;
+    }
+
+    public void setVerifiedBy(String verifiedBy) {
+        this.verifiedBy = verifiedBy;
+    }
+
+    public java.time.Instant getVerifiedAt() {
+        return verifiedAt;
+    }
+
+    public void setVerifiedAt(java.time.Instant verifiedAt) {
+        this.verifiedAt = verifiedAt;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
 }

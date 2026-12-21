@@ -17,10 +17,17 @@ import type {
   ProvenanceStatus,
   SeatingSectionDto,
   SpatialCoordinateReferenceDto,
+  SpatialGateMappingDto,
+  SpatialMappingDecisionCommand,
+  SpatialMappingImportCommand,
+  SpatialMappingImportResultDto,
   SpatialPointDto,
+  SpatialSeatMappingDto,
+  SpatialSectionMappingDto,
   StadiumDto,
   StadiumFacilityDto,
   StadiumLevelDto,
+  StadiumSpatialMappingBundleDto,
   Venue3DReadinessMetadata,
   VenueCoordinateReferenceState,
   VenueDataAvailabilityStatus,
@@ -455,4 +462,155 @@ export function buildVenue3DReadiness(params: {
       })),
     readinessStatus,
   };
+}
+
+/**
+ * Defensively ensures no unverified / estimated records slip into public spatial state.
+ */
+export function sanitizePublicSpatialMappingBundle(
+  bundle: StadiumSpatialMappingBundleDto,
+): StadiumSpatialMappingBundleDto {
+  const verifiedSections = (bundle.sections ?? []).filter((s) =>
+    isVerifiedProvenance(s.provenanceStatus),
+  );
+  const verifiedGates = (bundle.gates ?? []).filter((g) =>
+    isVerifiedProvenance(g.provenanceStatus),
+  );
+  const verifiedSeats = (bundle.seats ?? []).filter((seat) =>
+    isVerifiedProvenance(seat.provenanceStatus),
+  );
+  const hasVerified =
+    verifiedSections.length > 0 || verifiedGates.length > 0 || verifiedSeats.length > 0;
+  return {
+    ...bundle,
+    scope: 'PUBLIC_VERIFIED',
+    hasVerifiedMappings: hasVerified,
+    estimatedPreviewOnly: !hasVerified,
+    sections: verifiedSections,
+    gates: verifiedGates,
+    seats: verifiedSeats,
+  };
+}
+
+export async function getPublicSpatialMappings(
+  stadiumId: string,
+  sectionCode?: string | null,
+): Promise<StadiumSpatialMappingBundleDto> {
+  const query = new URLSearchParams();
+  if (sectionCode && sectionCode.trim().length > 0) {
+    query.set('sectionCode', sectionCode.trim());
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const raw = await springFetch<StadiumSpatialMappingBundleDto>(
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings${suffix}`,
+    { method: 'GET' },
+  );
+  return sanitizePublicSpatialMappingBundle(raw);
+}
+
+export async function getPublicVerifiedSectionSeats(
+  stadiumId: string,
+  sectionCode: string,
+): Promise<SpatialSeatMappingDto[]> {
+  const query = new URLSearchParams({ sectionCode: sectionCode.trim() });
+  const raw = await springFetch<SpatialSeatMappingDto[]>(
+    `/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings/seats?${query.toString()}`,
+    { method: 'GET' },
+  );
+  return raw.filter((seat) => isVerifiedProvenance(seat.provenanceStatus));
+}
+
+export async function getOperatorSpatialMappings(
+  stadiumId: string,
+  auth: OperatorAuthContext,
+  sectionCode?: string | null,
+): Promise<StadiumSpatialMappingBundleDto> {
+  assertOperatorNavigationAccess(auth, 'load full operator spatial mappings');
+  const query = new URLSearchParams();
+  if (sectionCode && sectionCode.trim().length > 0) {
+    query.set('sectionCode', sectionCode.trim());
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return springFetch<StadiumSpatialMappingBundleDto>(
+    `/staff/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings${suffix}`,
+    { method: 'GET' },
+  );
+}
+
+export async function previewSpatialMappingImport(
+  stadiumId: string,
+  command: SpatialMappingImportCommand,
+  auth: OperatorAuthContext,
+): Promise<SpatialMappingImportResultDto> {
+  assertOperatorNavigationAccess(auth, 'preview spatial mapping imports');
+  return springFetch<SpatialMappingImportResultDto>(
+    `/staff/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings/import/preview`,
+    {
+      method: 'POST',
+      body: JSON.stringify(command),
+    },
+  );
+}
+
+export async function commitSpatialMappingImport(
+  stadiumId: string,
+  command: SpatialMappingImportCommand,
+  auth: OperatorAuthContext,
+): Promise<SpatialMappingImportResultDto> {
+  assertOperatorNavigationAccess(auth, 'commit spatial mapping imports');
+  return springFetch<SpatialMappingImportResultDto>(
+    `/staff/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings/import`,
+    {
+      method: 'POST',
+      body: JSON.stringify(command),
+    },
+  );
+}
+
+export async function governSpatialMappingSection(
+  stadiumId: string,
+  sectionId: string,
+  command: SpatialMappingDecisionCommand,
+  auth: OperatorAuthContext,
+): Promise<SpatialSectionMappingDto> {
+  assertOperatorNavigationAccess(auth, 'govern seating section mappings');
+  return springFetch<SpatialSectionMappingDto>(
+    `/admin/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings/sections/${encodePathSegment(sectionId, 'sectionId')}/decision`,
+    {
+      method: 'POST',
+      body: JSON.stringify(command),
+    },
+  );
+}
+
+export async function governSpatialMappingGate(
+  stadiumId: string,
+  gateId: string,
+  command: SpatialMappingDecisionCommand,
+  auth: OperatorAuthContext,
+): Promise<SpatialGateMappingDto> {
+  assertOperatorNavigationAccess(auth, 'govern gate mappings');
+  return springFetch<SpatialGateMappingDto>(
+    `/admin/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings/gates/${encodePathSegment(gateId, 'gateId')}/decision`,
+    {
+      method: 'POST',
+      body: JSON.stringify(command),
+    },
+  );
+}
+
+export async function governSpatialMappingSeat(
+  stadiumId: string,
+  seatId: string,
+  command: SpatialMappingDecisionCommand,
+  auth: OperatorAuthContext,
+): Promise<SpatialSeatMappingDto> {
+  assertOperatorNavigationAccess(auth, 'govern official seat mappings');
+  return springFetch<SpatialSeatMappingDto>(
+    `/admin/stadiums/${encodePathSegment(stadiumId, 'stadiumId')}/spatial-mappings/seats/${encodePathSegment(seatId, 'seatId')}/decision`,
+    {
+      method: 'POST',
+      body: JSON.stringify(command),
+    },
+  );
 }

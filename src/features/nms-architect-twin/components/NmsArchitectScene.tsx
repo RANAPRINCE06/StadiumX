@@ -42,6 +42,11 @@ import { SeatingBowl } from './SeatingBowl';
 import { RoofAndFacade } from './RoofAndFacade';
 import { InteriorConcourse } from './InteriorConcourse';
 import { PodiumAndCampus } from './PodiumAndCampus';
+import { GateAndSectionOverlay } from './GateAndSectionOverlay';
+import type {
+  NmsResolvedGateMarker,
+  NmsResolvedSectionOverlay,
+} from '../utils/spatialMappingUtils';
 
 interface ErrorBoundaryProps {
   onReset?: () => void;
@@ -313,6 +318,11 @@ export interface NmsArchitectSceneProps {
   onSelectZone: (zone: NmsArchitecturalZoneId) => void;
   onHoverSeat?: (seat: NmsSeatSelectionRecord | null) => void;
   onSelectSeat?: (seat: NmsSeatSelectionRecord) => void;
+  showGateAndSectionOverlay?: boolean;
+  gateMarkers?: readonly NmsResolvedGateMarker[];
+  selectedGateCode?: string | null;
+  selectedSectionOverlay?: NmsResolvedSectionOverlay | null;
+  onSelectGate?: (gate: NmsResolvedGateMarker) => void;
   heightClassName?: string;
 }
 
@@ -333,6 +343,11 @@ function NmsArchitectSceneComponent({
   onSelectZone,
   onHoverSeat,
   onSelectSeat,
+  showGateAndSectionOverlay = true,
+  gateMarkers = [],
+  selectedGateCode = null,
+  selectedSectionOverlay = null,
+  onSelectGate,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
   const [contextLostMessage, setContextLostMessage] = useState<string | null>(null);
@@ -621,6 +636,14 @@ function NmsArchitectSceneComponent({
             onSelectZone={onSelectZone}
           />
 
+          <GateAndSectionOverlay
+            visible={showGateAndSectionOverlay && interactionMode !== 'spectator_view'}
+            gates={gateMarkers}
+            selectedGateCode={selectedGateCode}
+            selectedSection={selectedSectionOverlay}
+            onSelectGate={(gate) => onSelectGate?.(gate)}
+          />
+
           <LodMonitor
             lodMode={lodMode}
             onTierChange={setAutoLodTier}
@@ -628,7 +651,7 @@ function NmsArchitectSceneComponent({
           />
 
           <DemandSceneInvalidator
-            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
+            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
           />
 
           <SmoothCameraController

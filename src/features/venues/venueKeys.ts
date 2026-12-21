@@ -127,4 +127,15 @@ export const venueKeys = {
     ['venues', 'ticketing', 'wallet', 'ticket', ticketId] as const,
   checkoutStatus: (checkoutId: string) =>
     ['venues', 'ticketing', 'checkout', checkoutId] as const,
+  spatialMappings: (
+    stadiumId: string,
+    scope: VenueProvenanceScope = 'verified',
+    sectionCode?: string | null,
+  ) =>
+    [
+      ...venueKeys.stadium(stadiumId),
+      'spatial-mappings',
+      scope,
+      sectionCode && sectionCode.trim().length > 0 ? sectionCode.trim().toUpperCase() : 'ALL',
+    ] as const,
 };

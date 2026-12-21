@@ -162,3 +162,172 @@ export interface Venue3DReadinessMetadata {
   levels: VenueLevelElevationSummary[];
   readinessStatus: Venue3DReadinessStatus;
 }
+
+export interface SpatialSectionMappingDto {
+  id: string;
+  stadiumId: string;
+  levelId: string | null;
+  levelIndex: number | null;
+  sectionCode: string;
+  name: string;
+  tier: string;
+  standName: string | null;
+  blockCode: string | null;
+  capacity: number;
+  localCenterX: number | null;
+  localCenterY: number | null;
+  localCenterZ: number | null;
+  associatedGateCodes: string[];
+  mappedSeatCount: number;
+  status: string;
+  provenanceStatus: ProvenanceStatus | string;
+  sourceAttribution: string | null;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+export interface SpatialGateMappingDto {
+  id: string;
+  stadiumId: string;
+  levelId: string | null;
+  levelIndex: number | null;
+  gateCode: string;
+  name: string;
+  gateType: string;
+  geographicLongitude: number | null;
+  geographicLatitude: number | null;
+  localX: number | null;
+  localY: number | null;
+  localZ: number | null;
+  turnstileCount: number;
+  accessible: boolean;
+  entryRestrictions: string | null;
+  associatedSectionCodes: string[];
+  status: string;
+  provenanceStatus: ProvenanceStatus | string;
+  sourceAttribution: string | null;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+export interface SpatialSeatMappingDto {
+  id: string;
+  stadiumId: string;
+  seatingSectionId: string | null;
+  tier: string | null;
+  standName: string | null;
+  sectionCode: string;
+  blockCode: string | null;
+  rowCode: string;
+  seatNumber: string;
+  officialSeatCode: string;
+  localX: number | null;
+  localY: number | null;
+  localZ: number | null;
+  availabilityStatus: string;
+  provenanceStatus: ProvenanceStatus | string;
+  sourceAttribution: string | null;
+  verifiedBy: string | null;
+  rejectionReason: string | null;
+  createdAt: string;
+}
+
+export interface StadiumSpatialMappingBundleDto {
+  stadiumId: string;
+  stadiumCode: string;
+  stadiumName: string;
+  scope: 'PUBLIC_VERIFIED' | 'OPERATOR_ALL' | string;
+  hasVerifiedMappings: boolean;
+  estimatedPreviewOnly: boolean;
+  provenanceNotice: string;
+  sections: SpatialSectionMappingDto[];
+  gates: SpatialGateMappingDto[];
+  seats: SpatialSeatMappingDto[];
+  provenanceCounts: Record<string, number>;
+  generatedAt: string;
+}
+
+export interface SpatialMappingImportCommand {
+  dryRun: boolean;
+  sourceAttribution?: string;
+  defaultProvenanceMode?: 'PENDING_VERIFICATION' | 'ESTIMATED' | string;
+  sections?: Array<{
+    sectionCode: string;
+    name: string;
+    tier?: string;
+    standName?: string;
+    blockCode?: string;
+    levelIndex: number;
+    capacity?: number;
+    localCenterX?: number;
+    localCenterY?: number;
+    localCenterZ?: number;
+    sourceAttribution?: string;
+  }>;
+  gates?: Array<{
+    gateCode: string;
+    name: string;
+    gateType?: string;
+    levelIndex?: number;
+    longitude?: number;
+    latitude?: number;
+    localX?: number;
+    localY?: number;
+    localZ?: number;
+    turnstileCount?: number;
+    accessible?: boolean;
+    entryRestrictions?: string;
+    associatedSectionCodes?: string[];
+    sourceAttribution?: string;
+  }>;
+  seats?: Array<{
+    tier?: string;
+    standName?: string;
+    sectionCode: string;
+    blockCode?: string;
+    rowCode: string;
+    seatNumber: string;
+    officialSeatCode: string;
+    localX?: number;
+    localY?: number;
+    localZ?: number;
+    providerCode?: string;
+    externalSeatRef?: string;
+    sourceAttribution?: string;
+  }>;
+}
+
+export interface SpatialMappingValidationIssueDto {
+  entityType: 'SECTION' | 'GATE' | 'SEAT' | 'IMPORT' | string;
+  referenceCode: string;
+  errorCode: string;
+  severity: 'ERROR' | 'WARNING' | string;
+  message: string;
+}
+
+export interface SpatialMappingImportResultDto {
+  stadiumId: string;
+  stadiumCode: string;
+  dryRun: boolean;
+  valid: boolean;
+  assignedProvenance: string;
+  sectionsProcessed: number;
+  gatesProcessed: number;
+  seatsProcessed: number;
+  errorCount: number;
+  warningCount: number;
+  issues: SpatialMappingValidationIssueDto[];
+  createdSectionIds: string[];
+  createdGateIds: string[];
+  createdSeatIds: string[];
+}
+
+export interface SpatialMappingDecisionCommand {
+  action?: 'VERIFY' | 'PUBLISH' | 'REJECT' | 'WITHDRAW';
+  reason?: string;
+  associatedSectionCodes?: string[];
+}

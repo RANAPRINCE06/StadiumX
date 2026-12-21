@@ -138,4 +138,103 @@ public class SeatingSectionEntity extends BaseEntity {
     public void setProvenanceStatus(String provenanceStatus) {
         this.provenanceStatus = provenanceStatus;
     }
+
+    @jakarta.persistence.Column(name = "stand_name", length = 128)
+    private String standName;
+
+    @jakarta.persistence.Column(name = "block_code", length = 32)
+    private String blockCode;
+
+    @jakarta.persistence.Column(name = "local_center_x")
+    private Double localCenterX;
+
+    @jakarta.persistence.Column(name = "local_center_y")
+    private Double localCenterY;
+
+    @jakarta.persistence.Column(name = "local_center_z")
+    private Double localCenterZ;
+
+    @jakarta.persistence.Column(name = "source_attribution", length = 255)
+    private String sourceAttribution;
+
+    @jakarta.persistence.Column(name = "verified_by", length = 128)
+    private String verifiedBy;
+
+    @jakarta.persistence.Column(name = "verified_at")
+    private java.time.Instant verifiedAt;
+
+    @jakarta.persistence.Column(name = "rejection_reason", length = 512)
+    private String rejectionReason;
+
+    public String getStandName() {
+        return standName;
+    }
+
+    public void setStandName(String standName) {
+        this.standName = standName;
+    }
+
+    public String getBlockCode() {
+        return blockCode;
+    }
+
+    public void setBlockCode(String blockCode) {
+        this.blockCode = blockCode;
+    }
+
+    public Double getLocalCenterX() {
+        return localCenterX;
+    }
+
+    public void setLocalCenterX(Double localCenterX) {
+        this.localCenterX = localCenterX;
+    }
+
+    public Double getLocalCenterY() {
+        return localCenterY;
+    }
+
+    public void setLocalCenterY(Double localCenterY) {
+        this.localCenterY = localCenterY;
+    }
+
+    public Double getLocalCenterZ() {
+        return localCenterZ;
+    }
+
+    public void setLocalCenterZ(Double localCenterZ) {
+        this.localCenterZ = localCenterZ;
+    }
+
+    public String getSourceAttribution() {
+        return sourceAttribution;
+    }
+
+    public void setSourceAttribution(String sourceAttribution) {
+        this.sourceAttribution = sourceAttribution;
+    }
+
+    public String getVerifiedBy() {
+        return verifiedBy;
+    }
+
+    public void setVerifiedBy(String verifiedBy) {
+        this.verifiedBy = verifiedBy;
+    }
+
+    public java.time.Instant getVerifiedAt() {
+        return verifiedAt;
+    }
+
+    public void setVerifiedAt(java.time.Instant verifiedAt) {
+        this.verifiedAt = verifiedAt;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
 }

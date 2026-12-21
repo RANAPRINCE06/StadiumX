@@ -239,4 +239,81 @@ public class OfficialSeatInventoryEntity extends BaseEntity {
     public void setPublishedAt(Instant publishedAt) {
         this.publishedAt = publishedAt;
     }
+
+    @jakarta.persistence.Column(name = "tier", length = 32)
+    private String tier;
+
+    @jakarta.persistence.Column(name = "stand_name", length = 128)
+    private String standName;
+
+    @jakarta.persistence.Column(name = "block_code", length = 32)
+    private String blockCode;
+
+    @jakarta.persistence.Column(name = "local_x")
+    private Double localX;
+
+    @jakarta.persistence.Column(name = "local_y")
+    private Double localY;
+
+    @jakarta.persistence.Column(name = "local_z")
+    private Double localZ;
+
+    @jakarta.persistence.Column(name = "rejection_reason", length = 512)
+    private String rejectionReason;
+
+    public String getTier() {
+        return tier;
+    }
+
+    public void setTier(String tier) {
+        this.tier = tier;
+    }
+
+    public String getStandName() {
+        return standName;
+    }
+
+    public void setStandName(String standName) {
+        this.standName = standName;
+    }
+
+    public String getBlockCode() {
+        return blockCode;
+    }
+
+    public void setBlockCode(String blockCode) {
+        this.blockCode = blockCode;
+    }
+
+    public Double getLocalX() {
+        return localX;
+    }
+
+    public void setLocalX(Double localX) {
+        this.localX = localX;
+    }
+
+    public Double getLocalY() {
+        return localY;
+    }
+
+    public void setLocalY(Double localY) {
+        this.localY = localY;
+    }
+
+    public Double getLocalZ() {
+        return localZ;
+    }
+
+    public void setLocalZ(Double localZ) {
+        this.localZ = localZ;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
 }

@@ -26,6 +26,25 @@ public interface OfficialSeatInventoryRepository extends JpaRepository<OfficialS
     @Query("""
             SELECT s FROM OfficialSeatInventoryEntity s
             WHERE s.stadiumId = :stadiumId
+              AND UPPER(s.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+              AND UPPER(s.sectionCode) = UPPER(:sectionCode)
+            ORDER BY s.rowCode ASC, s.seatNumber ASC
+            """)
+    List<OfficialSeatInventoryEntity> findPublishedByStadiumIdAndSectionCode(
+            @Param("stadiumId") UUID stadiumId,
+            @Param("sectionCode") String sectionCode
+    );
+
+    List<OfficialSeatInventoryEntity> findByStadiumIdOrderBySectionCodeAscRowCodeAscSeatNumberAsc(UUID stadiumId);
+
+    java.util.Optional<OfficialSeatInventoryEntity> findByStadiumIdAndOfficialSeatCodeIgnoreCase(
+            UUID stadiumId,
+            String officialSeatCode
+    );
+
+    @Query("""
+            SELECT s FROM OfficialSeatInventoryEntity s
+            WHERE s.stadiumId = :stadiumId
               AND (:eventId IS NULL OR s.eventId = :eventId)
             ORDER BY s.sectionCode ASC, s.rowCode ASC, s.seatNumber ASC
             """)

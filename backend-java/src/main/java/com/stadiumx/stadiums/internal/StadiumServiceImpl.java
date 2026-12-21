@@ -597,6 +597,8 @@ public class StadiumServiceImpl implements StadiumPublicService {
         Double locX = entity.getLocalLocation() != null ? entity.getLocalLocation().getX() : null;
         Double locY = entity.getLocalLocation() != null ? entity.getLocalLocation().getY() : null;
 
+        List<String> associatedSections = parseCsvTokens(entity.getAssociatedSections());
+
         return new VenueGateDto(
                 entity.getId(),
                 entity.getStadiumId(),
@@ -612,7 +614,11 @@ public class StadiumServiceImpl implements StadiumPublicService {
                 entity.isAccessible(),
                 entity.getStatus(),
                 entity.getProvenanceStatus(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getLocalElevationZ(),
+                associatedSections,
+                entity.getEntryRestrictions(),
+                entity.getSourceAttribution()
         );
     }
 
@@ -627,8 +633,25 @@ public class StadiumServiceImpl implements StadiumPublicService {
                 entity.getCapacity(),
                 entity.getStatus(),
                 entity.getProvenanceStatus(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getStandName(),
+                entity.getBlockCode(),
+                entity.getLocalCenterX(),
+                entity.getLocalCenterY(),
+                entity.getLocalCenterZ(),
+                entity.getSourceAttribution()
         );
+    }
+
+    private static List<String> parseCsvTokens(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(token -> !token.isEmpty())
+                .distinct()
+                .toList();
     }
 
     private StadiumFacilityDto toFacilityDto(StadiumFacilityEntity entity) {

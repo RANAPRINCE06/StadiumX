@@ -82,11 +82,34 @@ public class OfficialSeatInventoryServiceImpl implements OfficialSeatInventorySe
             String submittedBy,
             List<RegisterOfficialSeatCommand> seats
     ) {
+        return registerSeatsWithInitialProvenance(stadiumId, submittedBy, "PENDING_VERIFICATION", seats);
+    }
+
+    @Override
+    @Transactional
+    public List<UUID> registerSeatsWithInitialProvenance(
+            UUID stadiumId,
+            String submittedBy,
+            String provenanceStatus,
+            List<RegisterOfficialSeatCommand> seats
+    ) {
         if (stadiumId == null) {
             throw new BusinessValidationException("Stadium ID is required for official seat registration");
         }
         if (seats == null || seats.isEmpty()) {
             return List.of();
+        }
+        String normalizedInitialProvenance = normalizeOptional(provenanceStatus);
+        if (normalizedInitialProvenance == null) {
+            normalizedInitialProvenance = "PENDING_VERIFICATION";
+        } else {
+            normalizedInitialProvenance = normalizedInitialProvenance.toUpperCase(Locale.ROOT);
+        }
+        if (!"PENDING_VERIFICATION".equals(normalizedInitialProvenance)
+                && !"ESTIMATED".equals(normalizedInitialProvenance)) {
+            throw new BusinessValidationException(
+                    "Imported seats can only enter PENDING_VERIFICATION or ESTIMATED status, not: "
+                            + normalizedInitialProvenance);
         }
 
         List<OfficialSeatInventoryEntity> toSave = new ArrayList<>(seats.size());
@@ -102,7 +125,9 @@ public class OfficialSeatInventoryServiceImpl implements OfficialSeatInventorySe
             String sectionCode = requireNonBlank(cmd.sectionCode(), "sectionCode", 32);
             String rowCode = requireNonBlank(cmd.rowCode(), "rowCode", 16);
             String seatNumber = requireNonBlank(cmd.seatNumber(), "seatNumber", 32);
-            String officialCode = validateOfficialSeatCode(cmd.officialSeatCode());
+            String officialCode = "ESTIMATED".equals(normalizedInitialProvenance)
+                    ? requireNonBlank(cmd.officialSeatCode(), "officialSeatCode", 64)
+                    : validateOfficialSeatCode(cmd.officialSeatCode());
             String normalizedKey = officialCode.toUpperCase(Locale.ROOT);
 
             if (!seenCodes.add(normalizedKey)) {
@@ -133,8 +158,14 @@ public class OfficialSeatInventoryServiceImpl implements OfficialSeatInventorySe
             entity.setProviderCode(normalizeOptional(cmd.providerCode()));
             entity.setExternalSeatRef(normalizeOptional(cmd.externalSeatRef()));
             entity.setSourceAttribution(normalizeOptional(cmd.sourceAttribution()));
+            entity.setTier(normalizeOptional(cmd.tier()));
+            entity.setStandName(normalizeOptional(cmd.standName()));
+            entity.setBlockCode(normalizeOptional(cmd.blockCode()));
+            entity.setLocalX(cmd.localX());
+            entity.setLocalY(cmd.localY());
+            entity.setLocalZ(cmd.localZ());
             // Security invariant: onboarding imports MUST remain non-public until verified/published
-            entity.setProvenanceStatus("PENDING_VERIFICATION");
+            entity.setProvenanceStatus(normalizedInitialProvenance);
             entity.setAvailabilityStatus("UNKNOWN");
             entity.setCreatedBy(normalizeOptional(submittedBy));
             toSave.add(entity);
@@ -178,6 +209,71 @@ public class OfficialSeatInventoryServiceImpl implements OfficialSeatInventorySe
             }
         }
         seatRepository.saveAll(seats);
+    }
+
+    @Override
+    @Transactional
+    public OfficialSeatInventoryDto transitionSeatDecision(
+            UUID stadiumId,
+            UUID seatId,
+            String targetProvenance,
+            String rejectionReason,
+            String actor
+    ) {
+        if (stadiumId == null || seatId == null) {
+            throw new BusinessValidationException("stadiumId and seatId are required");
+        }
+        String normalizedTarget = requireNonBlank(targetProvenance, "targetProvenance", 32)
+                .toUpperCase(Locale.ROOT);
+        if (!ALLOWED_TRANSITIONS.contains(normalizedTarget)) {
+            throw new BusinessValidationException("Unsupported seat provenance transition: " + targetProvenance);
+        }
+        OfficialSeatInventoryEntity seat = seatRepository.findById(seatId)
+                .filter(s -> stadiumId.equals(s.getStadiumId()))
+                .orElseThrow(() -> new ResourceNotFoundException("OfficialSeatInventory", seatId));
+
+        if ("ESTIMATED".equalsIgnoreCase(seat.getProvenanceStatus())
+                && ("VERIFIED".equals(normalizedTarget) || "PUBLISHED".equals(normalizedTarget))) {
+            throw new BusinessValidationException(
+                    "Estimated seat coordinates cannot be directly promoted to VERIFIED or PUBLISHED. Re-import surveyed data instead.");
+        }
+        if ("REJECTED".equals(normalizedTarget) && (rejectionReason == null || rejectionReason.isBlank())) {
+            throw new BusinessValidationException("rejectionReason is required when rejecting a seat mapping");
+        }
+
+        Instant now = Instant.now(clock);
+        String normalizedActor = normalizeOptional(actor);
+        seat.setProvenanceStatus(normalizedTarget);
+        if ("VERIFIED".equals(normalizedTarget)) {
+            seat.setVerifiedBy(normalizedActor);
+            seat.setVerifiedAt(now);
+            seat.setRejectionReason(null);
+        } else if ("PUBLISHED".equals(normalizedTarget)) {
+            if (seat.getVerifiedAt() == null) {
+                seat.setVerifiedBy(normalizedActor);
+                seat.setVerifiedAt(now);
+            }
+            seat.setPublishedBy(normalizedActor);
+            seat.setPublishedAt(now);
+            seat.setRejectionReason(null);
+        } else if ("REJECTED".equals(normalizedTarget) || "WITHDRAWN".equals(normalizedTarget)) {
+            seat.setRejectionReason(normalizeOptional(rejectionReason));
+        }
+
+        return toDto(seatRepository.save(seat));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OfficialSeatInventoryDto> getPublishedSeatsForSection(UUID stadiumId, String sectionCode) {
+        if (stadiumId == null || sectionCode == null || sectionCode.isBlank()) {
+            return List.of();
+        }
+        return seatRepository.findPublishedByStadiumIdAndSectionCode(stadiumId, sectionCode.trim())
+                .stream()
+                .filter(s -> isPublicProvenance(s.getProvenanceStatus()))
+                .map(this::toDto)
+                .toList();
     }
 
     @Override
@@ -230,7 +326,14 @@ public class OfficialSeatInventoryServiceImpl implements OfficialSeatInventorySe
                 entity.getCreatedBy(),
                 entity.getVerifiedBy(),
                 entity.getPublishedBy(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getTier(),
+                entity.getStandName(),
+                entity.getBlockCode(),
+                entity.getLocalX(),
+                entity.getLocalY(),
+                entity.getLocalZ(),
+                entity.getRejectionReason()
         );
     }
 

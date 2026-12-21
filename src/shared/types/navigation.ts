@@ -45,6 +45,7 @@ export type ProvenanceStatus =
   | 'UNVERIFIED'
   | 'PLACEHOLDER'
   | 'REJECTED'
+  | 'WITHDRAWN'
   | 'IMPORTED'
   | 'SYNTHESIZED'
   | 'SURVEYED';

@@ -1,5 +1,6 @@
 import {
   queryOptions,
+  useMutation,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -16,10 +17,16 @@ import { useAppStore } from '@/shared/store/useAppStore';
 import type {
   FacilityType,
   SeatingSectionDto,
+  SpatialMappingDecisionCommand,
+  SpatialMappingImportCommand,
+  SpatialGateMappingDto,
   SpatialPointDto,
+  SpatialSeatMappingDto,
+  SpatialSectionMappingDto,
   StadiumDto,
   StadiumFacilityDto,
   StadiumLevelDto,
+  StadiumSpatialMappingBundleDto,
   VenueCoordinateReferenceState,
   VenueFilteredCollection,
   VenueGateDto,
@@ -30,17 +37,24 @@ import type {
 } from '@/shared/types/venue';
 import {
   buildVenue3DReadiness,
+  commitSpatialMappingImport,
   fetchScopedCoordinateReference,
   fetchScopedNearbyFacilities,
   fetchScopedNearbyGates,
   fetchScopedVenueFacilities,
   fetchScopedVenueGates,
   fetchScopedVenueSections,
+  getOperatorSpatialMappings,
+  getPublicSpatialMappings,
   getStadiumByCode,
   getStadiumById,
   getStadiumLevels,
   getStadiums,
+  governSpatialMappingGate,
+  governSpatialMappingSeat,
+  governSpatialMappingSection,
   hasValidGeographicCoordinates,
+  previewSpatialMappingImport,
   transformCoordinatesToLocal,
   type OperatorAuthContext,
 } from '../venueApi';
@@ -583,4 +597,135 @@ export function useVenueExplorerData(
       coordinateReferenceQuery.error ??
       null,
   };
+}
+
+export function usePublicSpatialMappings(
+  stadiumId?: string | null,
+  options: { sectionCode?: string | null; enabled?: boolean } = {},
+) {
+  const id = hasText(stadiumId) ? stadiumId.trim() : '';
+  const enabled = options.enabled ?? true;
+  return useQuery<StadiumSpatialMappingBundleDto, SpringApiError | Error>({
+    queryKey: venueKeys.spatialMappings(id, 'verified', options.sectionCode),
+    queryFn: () => getPublicSpatialMappings(id, options.sectionCode),
+    enabled: Boolean(enabled && id.length > 0),
+    staleTime: STRUCTURE_STALE_TIME_MS,
+    gcTime: STRUCTURE_GC_TIME_MS,
+    retry: shouldRetryVenueQuery,
+  });
+}
+
+export function useOperatorSpatialMappings(
+  stadiumId?: string | null,
+  options: { sectionCode?: string | null; enabled?: boolean; auth?: OperatorAuthContext } = {},
+) {
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const auth: OperatorAuthContext = options.auth ?? {
+    backendRole,
+    isAuthenticated: backendSyncStatus === 'authenticated',
+  };
+  const id = hasText(stadiumId) ? stadiumId.trim() : '';
+  const canAccess =
+    Boolean(auth.isAuthenticated) && isOperatorNavigationRole(auth.backendRole);
+  const enabled = options.enabled ?? true;
+
+  return useQuery<StadiumSpatialMappingBundleDto, SpringApiError | Error>({
+    queryKey: venueKeys.spatialMappings(id, 'operator_all', options.sectionCode),
+    queryFn: () => getOperatorSpatialMappings(id, auth, options.sectionCode),
+    enabled: Boolean(enabled && canAccess && id.length > 0),
+    staleTime: 60_000,
+    gcTime: STRUCTURE_GC_TIME_MS,
+    retry: shouldRetryVenueQuery,
+  });
+}
+
+export function usePreviewSpatialMappingImportMutation(
+  stadiumId?: string | null,
+  authOverride?: OperatorAuthContext,
+) {
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const auth: OperatorAuthContext = authOverride ?? {
+    backendRole,
+    isAuthenticated: backendSyncStatus === 'authenticated',
+  };
+  return useMutation({
+    mutationFn: (command: SpatialMappingImportCommand) => {
+      if (!stadiumId) {
+        throw new Error('stadiumId is required to preview spatial mapping import.');
+      }
+      return previewSpatialMappingImport(stadiumId, command, auth);
+    },
+  });
+}
+
+export function useCommitSpatialMappingImportMutation(
+  stadiumId?: string | null,
+  authOverride?: OperatorAuthContext,
+) {
+  const queryClient = useQueryClient();
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const auth: OperatorAuthContext = authOverride ?? {
+    backendRole,
+    isAuthenticated: backendSyncStatus === 'authenticated',
+  };
+  return useMutation({
+    mutationFn: (command: SpatialMappingImportCommand) => {
+      if (!stadiumId) {
+        throw new Error('stadiumId is required to commit spatial mapping import.');
+      }
+      return commitSpatialMappingImport(stadiumId, command, auth);
+    },
+    onSuccess: () => {
+      if (stadiumId) {
+        void queryClient.invalidateQueries({
+          queryKey: venueKeys.stadium(stadiumId),
+        });
+      }
+    },
+  });
+}
+
+export function useGovernSpatialMappingMutation(
+  stadiumId?: string | null,
+  authOverride?: OperatorAuthContext,
+) {
+  const queryClient = useQueryClient();
+  const backendRole = useAppStore((state) => state.backendRole);
+  const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
+  const auth: OperatorAuthContext = authOverride ?? {
+    backendRole,
+    isAuthenticated: backendSyncStatus === 'authenticated',
+  };
+  return useMutation<
+    SpatialSectionMappingDto | SpatialGateMappingDto | SpatialSeatMappingDto,
+    SpringApiError | Error,
+    {
+      entityType: 'section' | 'gate' | 'seat';
+      entityId: string;
+      command: SpatialMappingDecisionCommand;
+    }
+  >({
+    mutationFn: (params) => {
+      if (!stadiumId) {
+        throw new Error('stadiumId is required for spatial mapping governance.');
+      }
+      if (params.entityType === 'section') {
+        return governSpatialMappingSection(stadiumId, params.entityId, params.command, auth);
+      }
+      if (params.entityType === 'gate') {
+        return governSpatialMappingGate(stadiumId, params.entityId, params.command, auth);
+      }
+      return governSpatialMappingSeat(stadiumId, params.entityId, params.command, auth);
+    },
+    onSuccess: () => {
+      if (stadiumId) {
+        void queryClient.invalidateQueries({
+          queryKey: venueKeys.stadium(stadiumId),
+        });
+      }
+    },
+  });
 }

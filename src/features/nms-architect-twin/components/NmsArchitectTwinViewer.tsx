@@ -8,18 +8,23 @@ import {
   CheckCircle2,
   Compass,
   Crosshair,
+  DoorOpen,
   Eye,
   Layers,
+  MapPin,
   Maximize2,
   Minimize2,
   Moon,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Sun,
   Sunset,
   X,
 } from 'lucide-react';
+import { getPublicSpatialMappings } from '@/features/venues/venueApi';
+import type { StadiumSpatialMappingBundleDto } from '@/shared/types/venue';
 import { Button, StatusBadge, SurfaceCard } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -45,6 +50,13 @@ import {
   type NmsInteractionMode,
   type NmsSeatSelectionRecord,
 } from '../utils/seatSelectionUtils';
+import {
+  resolveNmsGateMarkers,
+  resolveNmsSectionMappings,
+  resolveSeatMappingContext,
+  type NmsGateCategory,
+  type NmsResolvedGateMarker,
+} from '../utils/spatialMappingUtils';
 import type { CustomCameraFocusTarget } from './NmsArchitectScene';
 
 const LazyNmsArchitectScene = lazy(() => import('./NmsArchitectScene'));
@@ -83,11 +95,15 @@ const PROVENANCE_CHIP_META: Readonly<
 };
 
 export interface NmsArchitectTwinViewerProps {
+  stadiumId?: string | null;
+  spatialMappings?: StadiumSpatialMappingBundleDto | null;
   onClose?: () => void;
   onSwitchToLegacyReference?: () => void;
 }
 
 function NmsArchitectTwinViewerComponent({
+  stadiumId = null,
+  spatialMappings,
   onClose,
   onSwitchToLegacyReference,
 }: NmsArchitectTwinViewerProps) {
@@ -104,6 +120,13 @@ function NmsArchitectTwinViewerComponent({
   const [selectedZoneId, setSelectedZoneId] =
     useState<NmsArchitecturalZoneId | null>('ptfe_canopy');
   const [selectedSectorId, setSelectedSectorId] = useState<string | null>(null);
+  const [selectedGateCode, setSelectedGateCode] = useState<string | null>(null);
+  const [gateCategoryFilter, setGateCategoryFilter] =
+    useState<NmsGateCategory>('all');
+  const [showGateAndSectionOverlay, setShowGateAndSectionOverlay] =
+    useState(true);
+  const [fetchedBundle, setFetchedBundle] =
+    useState<StadiumSpatialMappingBundleDto | null>(null);
   const [lodMode, setLodMode] = useState<NmsLodMode>('auto');
   const [resolvedLodTier, setResolvedLodTier] = useState<NmsLodTier>(2);
   const [interactionMode, setInteractionMode] =
@@ -115,6 +138,72 @@ function NmsArchitectTwinViewerComponent({
   const [hoveredSeat, setHoveredSeat] =
     useState<NmsSeatSelectionRecord | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!stadiumId || spatialMappings !== undefined) {
+      return;
+    }
+    let cancelled = false;
+    getPublicSpatialMappings(stadiumId)
+      .then((bundle) => {
+        if (!cancelled) {
+          setFetchedBundle(bundle);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFetchedBundle(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stadiumId, spatialMappings]);
+
+  const effectiveBundle =
+    spatialMappings !== undefined ? spatialMappings : fetchedBundle;
+
+  const gateMarkers = useMemo(
+    () => resolveNmsGateMarkers(effectiveBundle),
+    [effectiveBundle],
+  );
+  const filteredGates = useMemo(
+    () =>
+      gateCategoryFilter === 'all'
+        ? gateMarkers
+        : gateMarkers.filter((g) => g.category === gateCategoryFilter),
+    [gateMarkers, gateCategoryFilter],
+  );
+  const sectionOverlays = useMemo(
+    () => resolveNmsSectionMappings(effectiveBundle, gateMarkers),
+    [effectiveBundle, gateMarkers],
+  );
+  const selectedGate = useMemo(
+    () =>
+      gateMarkers.find((g) => g.gateCode === selectedGateCode) ?? null,
+    [gateMarkers, selectedGateCode],
+  );
+  const selectedSectionOverlay = useMemo(
+    () =>
+      sectionOverlays.find(
+        (s) =>
+          s.sectorId === selectedSectorId ||
+          s.sectionCode === selectedSectorId,
+      ) ?? null,
+    [sectionOverlays, selectedSectorId],
+  );
+  const seatMappingContext = useMemo(
+    () =>
+      selectedSeat
+        ? resolveSeatMappingContext({
+            seat: selectedSeat,
+            sections: sectionOverlays,
+            gates: gateMarkers,
+            verifiedSeats: effectiveBundle?.seats ?? [],
+          })
+        : null,
+    [effectiveBundle?.seats, gateMarkers, sectionOverlays, selectedSeat],
+  );
 
   const webglAvailable = useMemo(() => isWebGlSupported(), []);
 
@@ -149,21 +238,49 @@ function NmsArchitectTwinViewerComponent({
 
   const handleSelectSector = useCallback((sectorId: string | null) => {
     setSelectedSectorId(sectorId);
+    setSelectedGateCode(null);
     if (!sectorId) {
       setCustomCameraFocus(null);
       setCameraToken((t) => t + 1);
       return;
     }
-    const found = NMS_STAND_SECTORS.find((s) => s.id === sectorId);
-    if (found) {
+    const foundOverlay = sectionOverlays.find(
+      (s) => s.sectionCode === sectorId || s.sectorId === sectorId,
+    );
+    const foundSector = NMS_STAND_SECTORS.find((s) => s.id === sectorId);
+    const cameraPos = foundOverlay?.cameraPosition ?? foundSector?.cameraPosition;
+    const cameraTgt = foundOverlay?.cameraTarget ?? foundSector?.cameraTarget;
+    if (cameraPos && cameraTgt) {
       setInteractionMode((prev) => (prev === 'spectator_view' ? 'select_seat' : prev));
       setSelectedZoneId('seating_bowl');
       setCustomCameraFocus({
-        position: found.cameraPosition,
-        target: found.cameraTarget,
+        position: cameraPos,
+        target: cameraTgt,
       });
       setCameraToken((t) => t + 1);
     }
+  }, [sectionOverlays]);
+
+  const handleSelectGate = useCallback((gate: NmsResolvedGateMarker | null) => {
+    if (!gate) {
+      setSelectedGateCode(null);
+      setCustomCameraFocus(null);
+      setCameraToken((t) => t + 1);
+      return;
+    }
+    setSelectedGateCode(gate.gateCode);
+    setInteractionMode((prev) => (prev === 'spectator_view' ? 'explore' : prev));
+    setShowGateAndSectionOverlay(true);
+    setLayers((prev) => ({
+      ...prev,
+      podiumAndCampus: true,
+      concourseAndAmenities: true,
+    }));
+    setCustomCameraFocus({
+      position: gate.cameraPosition,
+      target: gate.cameraTarget,
+    });
+    setCameraToken((t) => t + 1);
   }, []);
 
   const handleSetInteractionMode = useCallback(
@@ -331,7 +448,11 @@ function NmsArchitectTwinViewerComponent({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
                 <Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                <span>Explore Seating Sections (Estimated)</span>
+                <span>
+                  {effectiveBundle?.hasVerifiedMappings
+                    ? 'Explore Mapped Seating Sections'
+                    : 'Explore Seating Sections (Estimated)'}
+                </span>
               </div>
               {selectedSector && (
                 <button
@@ -345,16 +466,17 @@ function NmsArchitectTwinViewerComponent({
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {NMS_STAND_SECTORS.map((sector) => {
-                const isActive = sector.id === selectedSectorId;
+              {sectionOverlays.map((sec) => {
+                const lookupKey = sec.sectorId ?? sec.sectionCode;
+                const isActive =
+                  selectedSectorId === sec.sectionCode ||
+                  selectedSectorId === lookupKey;
                 return (
                   <button
-                    key={sector.id}
+                    key={sec.id}
                     type="button"
                     aria-pressed={isActive}
-                    onClick={() =>
-                      handleSelectSector(isActive ? null : sector.id)
-                    }
+                    onClick={() => handleSelectSector(isActive ? null : lookupKey)}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-colors cursor-pointer',
                       isActive
@@ -362,14 +484,175 @@ function NmsArchitectTwinViewerComponent({
                         : 'border-white/[0.1] bg-[#080B10] text-text-secondary hover:text-text-primary',
                     )}
                   >
-                    <span>{sector.shortLabel}</span>
-                    <span className="font-mono text-[9px] text-text-secondary">
-                      {sector.gateRef}
-                    </span>
+                    <span
+                      className={cn(
+                        'w-1.5 h-1.5 rounded-full',
+                        sec.isVerified ? 'bg-[#10B981]' : 'bg-[#F59E0B]',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span>{sec.standName || sec.name}</span>
+                    {sec.associatedGateCodes[0] && (
+                      <span className="font-mono text-[9px] text-text-secondary">
+                        {sec.associatedGateCodes[0]}
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
+          </div>
+
+          <div
+            data-testid="nms-gate-directory"
+            className="pt-3 border-t border-white/[0.08] space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
+                <DoorOpen className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span>
+                  Stadium Gates &amp; Entrances (
+                  {effectiveBundle?.hasVerifiedMappings
+                    ? 'Verified Registry'
+                    : 'Estimated Anchors'}
+                  )
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={showGateAndSectionOverlay}
+                  onClick={() => setShowGateAndSectionOverlay((v) => !v)}
+                  className={cn(
+                    'rounded-full border px-2.5 py-0.5 font-mono text-[10px] cursor-pointer',
+                    showGateAndSectionOverlay
+                      ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#A7F3D0]'
+                      : 'border-white/[0.1] text-text-secondary',
+                  )}
+                >
+                  {showGateAndSectionOverlay ? '3D Pins On' : '3D Pins Off'}
+                </button>
+                {selectedGate && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectGate(null)}
+                    className="font-mono text-[11px] text-[#34D399] hover:underline cursor-pointer"
+                  >
+                    Clear Gate
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  { id: 'all', label: 'All Gates' },
+                  { id: 'spectator', label: 'Spectator' },
+                  { id: 'vip', label: 'VIP' },
+                  { id: 'staff', label: 'Staff' },
+                  { id: 'emergency', label: 'Emergency' },
+                ] as const
+              ).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setGateCategoryFilter(cat.id)}
+                  className={cn(
+                    'rounded-full px-2.5 py-0.5 font-mono text-[10px] border cursor-pointer',
+                    gateCategoryFilter === cat.id
+                      ? 'border-[#38BDF8]/50 bg-[#38BDF8]/15 text-[#7DD3FC]'
+                      : 'border-white/[0.08] bg-[#080B10] text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {filteredGates.map((gate) => {
+                const active = gate.gateCode === selectedGateCode;
+                return (
+                  <button
+                    key={gate.id}
+                    type="button"
+                    onClick={() => handleSelectGate(active ? null : gate)}
+                    aria-pressed={active}
+                    className={cn(
+                      'text-left rounded-xl border p-2.5 transition-colors cursor-pointer space-y-1',
+                      active
+                        ? 'border-[#38BDF8]/60 bg-[#38BDF8]/12'
+                        : 'border-white/[0.08] bg-[#080B10] hover:border-white/20',
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-text-primary">
+                        {gate.gateCode}
+                      </span>
+                      <span
+                        className={cn(
+                          'font-mono text-[9px] uppercase px-1.5 py-0.5 rounded-full border',
+                          gate.isVerified
+                            ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#A7F3D0]'
+                            : 'border-[#F59E0B]/40 bg-[#F59E0B]/15 text-[#FDE68A]',
+                        )}
+                      >
+                        {gate.provenanceStatus}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-text-secondary line-clamp-1">
+                      {gate.name}
+                    </div>
+                    <div className="text-[10px] font-mono text-text-secondary flex flex-wrap gap-x-2">
+                      <span>{gate.gateType}</span>
+                      <span>• {gate.accessible ? 'Accessible' : 'Standard'}</span>
+                      {gate.associatedSectionCodes.length > 0 && (
+                        <span className="text-[#7DD3FC]">
+                          • Sections: {gate.associatedSectionCodes.slice(0, 3).join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedGate && (
+              <div
+                data-testid="nms-selected-gate-card"
+                className="rounded-xl border border-[#38BDF8]/40 bg-[#38BDF8]/10 p-3 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[#7DD3FC]">
+                    {selectedGate.gateCode} — {selectedGate.name}
+                  </span>
+                  <span className="font-mono text-[10px] text-text-secondary">
+                    {selectedGate.turnstileCount} turnstiles
+                  </span>
+                </div>
+                {selectedGate.entryRestrictions && (
+                  <p className="text-[11px] text-text-secondary">
+                    Restrictions: {selectedGate.entryRestrictions}
+                  </p>
+                )}
+                {selectedGate.associatedSectionCodes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[10px] text-text-secondary">Serves sections:</span>
+                    {selectedGate.associatedSectionCodes.map((secCode) => (
+                      <button
+                        key={secCode}
+                        type="button"
+                        onClick={() => handleSelectSector(secCode)}
+                        className="rounded-full border border-white/[0.15] bg-black/30 px-2 py-0.5 font-mono text-[10px] text-text-primary hover:border-[#10B981]/50 cursor-pointer"
+                      >
+                        {secCode}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
@@ -515,13 +798,21 @@ function NmsArchitectTwinViewerComponent({
     [
       activePreset,
       cameraPresetId,
+      filteredGates,
+      gateCategoryFilter,
       handleSelectCamera,
+      handleSelectGate,
       handleSelectSector,
       handleToggleLayer,
       layers,
+      sectionOverlays,
+      selectedGate,
+      selectedGateCode,
       selectedSector,
       selectedSectorId,
       selectedZone,
+      showGateAndSectionOverlay,
+      effectiveBundle?.hasVerifiedMappings,
     ],
   );
 
@@ -605,13 +896,20 @@ function NmsArchitectTwinViewerComponent({
           className="rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 flex items-start gap-3 text-xs text-[#FEF3C7]"
         >
           <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <p className="font-semibold text-[#FDE68A]">
               {NMS_ARCHITECTURAL_SPEC.disclaimerTitle}
             </p>
             <p className="text-[#FDE68A]/85 leading-relaxed">
               {NMS_ARCHITECTURAL_SPEC.disclaimerMessage}
             </p>
+            {effectiveBundle?.hasVerifiedMappings && (
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#A7F3D0]">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
+                Verified Spatial Overlay Active: {effectiveBundle.sections.length} section(s),{' '}
+                {effectiveBundle.gates.length} gate(s), {effectiveBundle.seats.length} official seat(s).
+              </p>
+            )}
           </div>
         </div>
 
@@ -803,6 +1101,11 @@ function NmsArchitectTwinViewerComponent({
               onSelectZone={setSelectedZoneId}
               onHoverSeat={setHoveredSeat}
               onSelectSeat={handleSelectSeatFromScene}
+              showGateAndSectionOverlay={showGateAndSectionOverlay}
+              gateMarkers={gateMarkers}
+              selectedGateCode={selectedGateCode}
+              selectedSectionOverlay={selectedSectionOverlay}
+              onSelectGate={handleSelectGate}
               heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
             />
           </Suspense>
@@ -864,16 +1167,28 @@ function NmsArchitectTwinViewerComponent({
                     <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-[#A7F3D0]">
                       {selectedSeat.tier === 'LOWER' ? 'Lower Tier' : 'Upper Tier'}
                     </span>
-                    <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#FDE68A]">
-                      ESTIMATED
+                    <span
+                      className={cn(
+                        'font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border',
+                        seatMappingContext?.isVerifiedOfficialSeat
+                          ? 'bg-[#10B981]/15 border-[#10B981]/45 text-[#A7F3D0]'
+                          : 'bg-[#F59E0B]/15 border-[#F59E0B]/35 text-[#FDE68A]',
+                      )}
+                    >
+                      {seatMappingContext?.provenanceStatus ?? 'ESTIMATED'}
                     </span>
                   </div>
                   <h4 className="font-headline font-bold text-sm text-text-primary truncate pt-1">
                     {NMS_ARCHITECTURAL_SPEC.stadiumName}
                   </h4>
                   <p className="font-mono text-[11px] text-[#34D399] truncate">
-                    {selectedSeat.seatId}
+                    {seatMappingContext?.officialSeatCode ?? selectedSeat.seatId}
                   </p>
+                  {seatMappingContext && (
+                    <p className="text-[10px] text-text-secondary truncate">
+                      {seatMappingContext.hierarchyPath}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -919,6 +1234,23 @@ function NmsArchitectTwinViewerComponent({
               </div>
 
               <div className="flex flex-col gap-2 pt-1">
+                {seatMappingContext && seatMappingContext.recommendedGates.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-2 text-[10px]">
+                    <MapPin className="w-3 h-3 text-[#38BDF8] shrink-0" aria-hidden="true" />
+                    <span className="text-text-secondary">Entry Gate:</span>
+                    {seatMappingContext.recommendedGates.slice(0, 2).map((gate) => (
+                      <button
+                        key={gate.id}
+                        type="button"
+                        onClick={() => handleSelectGate(gate)}
+                        className="font-mono text-[#7DD3FC] hover:underline cursor-pointer"
+                      >
+                        {gate.gateCode} ({gate.isVerified ? 'VERIFIED' : 'EST.'})
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {interactionMode === 'spectator_view' ? (
                   <Button
                     variant="primary"

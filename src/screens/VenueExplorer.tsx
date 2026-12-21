@@ -30,6 +30,7 @@ import {
   type VenueStructureTab,
 } from '@/features/venues/components/VenueStructurePanel';
 import {
+  usePublicSpatialMappings,
   useVenueExplorerData,
   useVenueStadiums,
 } from '@/features/venues/hooks/useVenueExplorer';
@@ -149,6 +150,7 @@ export default function VenueExplorer() {
 
   const publishedModelQuery = usePublishedDigitalTwinManifest(effectiveStadiumId);
   const bookingReadinessQuery = usePublicBookingReadiness(effectiveStadiumId);
+  const publicSpatialMappingsQuery = usePublicSpatialMappings(effectiveStadiumId);
 
   const activeStadium =
     explorerData.stadium ??
@@ -425,6 +427,8 @@ export default function VenueExplorer() {
               }
             >
               <LazyNmsArchitectTwinViewer
+                stadiumId={activeStadium?.id ?? null}
+                spatialMappings={publicSpatialMappingsQuery.data ?? null}
                 onClose={() => setIsArchitectTwinOpen(false)}
                 onSwitchToLegacyReference={() => {
                   setIsArchitectTwinOpen(false);

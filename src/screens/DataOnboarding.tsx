@@ -39,16 +39,8 @@ import {
 } from '@/shared/components/ui';
 import { useAppStore } from '@/shared/store/useAppStore';
 import { ExternalImportPanel } from '@/features/onboarding/components/ExternalImportPanel';
-import {
-  useCheckProviderHealthMutation,
-  useOnboardingDecisionMutation,
-  useOnboardingPackages,
-  useOperatorBookingReadiness,
-  useOperatorOfficialSeats,
-  usePreviewOnboardingMutation,
-  useSubmitOnboardingMutation,
-  useTicketingProviderStatuses,
-} from '@/features/onboarding/hooks/useOnboardingData';
+import { useOnboardingPackages, useOperatorBookingReadiness, useOperatorOfficialSeats, usePreviewOnboardingMutation, useSubmitOnboardingMutation, useTicketingProviderStatuses, useOnboardingDecisionMutation, useCheckProviderHealthMutation } from '@/features/onboarding/hooks/useOnboardingData';
+import { SpatialMappingGovernancePanel } from '@/features/onboarding/components/SpatialMappingGovernancePanel';
 import type {
   CreateOnboardingPackageCommand,
   OnboardingPackageDto,
@@ -785,6 +777,14 @@ export default function DataOnboarding({ authOverride }: DataOnboardingProps = {
           )}
         </SurfaceCard>
       </div>
+
+      {effectiveStadiumId && (
+        <SpatialMappingGovernancePanel
+          stadiumId={effectiveStadiumId}
+          stadiumCode={effectiveStadium?.code ?? 'NMS-AHM'}
+          authState={authState}
+        />
+      )}
     </div>
   );
 }

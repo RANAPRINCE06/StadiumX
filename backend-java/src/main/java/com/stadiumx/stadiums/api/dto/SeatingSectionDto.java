@@ -13,6 +13,30 @@ public record SeatingSectionDto(
         int capacity,
         String status,
         String provenanceStatus,
-        Instant createdAt
+        Instant createdAt,
+        String standName,
+        String blockCode,
+        Double localCenterX,
+        Double localCenterY,
+        Double localCenterZ,
+        String sourceAttribution
 ) {
+    public SeatingSectionDto(
+            UUID id,
+            UUID stadiumId,
+            UUID levelId,
+            String sectionCode,
+            String name,
+            String tier,
+            int capacity,
+            String status,
+            String provenanceStatus,
+            Instant createdAt
+    ) {
+        this(
+                id, stadiumId, levelId, sectionCode, name, tier, capacity,
+                status, provenanceStatus, createdAt,
+                null, null, null, null, null, null
+        );
+    }
 }
