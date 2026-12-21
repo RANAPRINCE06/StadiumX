@@ -1,5 +1,6 @@
 import {
   Component,
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -9,7 +10,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
@@ -27,6 +28,15 @@ import {
   type NmsLodMode,
   type NmsLodTier,
 } from '../utils/lodUtils';
+import {
+  clampSpectatorHeadLookOffset,
+  NMS_QUADRANT_CENTER_POINTS,
+  NMS_QUADRANT_IDS,
+  type NmsInteractionMode,
+  type NmsQuadrantId,
+  type NmsSeatSelectionRecord,
+  type NmsSpectatorCameraRig,
+} from '../utils/seatSelectionUtils';
 import { CricketGround } from './CricketGround';
 import { SeatingBowl } from './SeatingBowl';
 import { RoofAndFacade } from './RoofAndFacade';
@@ -89,36 +99,85 @@ interface CameraTransitionState {
   active: boolean;
   position: THREE.Vector3;
   target: THREE.Vector3;
+  fov: number;
+}
+
+function computeQuadrantLodsAtPos(
+  camX: number,
+  camY: number,
+  camZ: number,
+  prev?: Readonly<Record<NmsQuadrantId, NmsLodTier>>,
+): Record<NmsQuadrantId, NmsLodTier> {
+  const next = {} as Record<NmsQuadrantId, NmsLodTier>;
+  for (let i = 0; i < NMS_QUADRANT_IDS.length; i++) {
+    const qId = NMS_QUADRANT_IDS[i];
+    const [qx, qy, qz] = NMS_QUADRANT_CENTER_POINTS[qId];
+    const dist = Math.hypot(camX - qx, camY - qy, camZ - qz);
+    next[qId] = resolveLodFromDistance(dist, prev?.[qId] ?? 2);
+  }
+  return next;
 }
 
 function SmoothCameraController({
   transitionRef,
   cameraRef,
   controlsRef,
+  interactionMode,
+  spectatorRig,
 }: {
   transitionRef: MutableRefObject<CameraTransitionState>;
   cameraRef: MutableRefObject<THREE.PerspectiveCamera | null>;
   controlsRef: MutableRefObject<ComponentRef<typeof OrbitControls> | null>;
+  interactionMode: NmsInteractionMode;
+  spectatorRig: NmsSpectatorCameraRig | null;
 }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const offsetVecRef = useRef(new THREE.Vector3());
+  const prevCamPosRef = useRef(new THREE.Vector3(Infinity, Infinity, Infinity));
+
   useFrame((_, delta) => {
     const state = transitionRef.current;
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
-    if (!state.active || !cam || !ctrl) return;
+    if (!cam || !ctrl) return;
 
-    const alpha = Math.min(1, Math.max(0.06, delta * 5.5));
-    cam.position.lerp(state.position, alpha);
-    ctrl.target.lerp(state.target, alpha);
-    ctrl.update();
-
-    if (
-      cam.position.distanceTo(state.position) < 0.08 &&
-      ctrl.target.distanceTo(state.target) < 0.08
-    ) {
-      cam.position.copy(state.position);
-      ctrl.target.copy(state.target);
+    if (state.active) {
+      const alpha = Math.min(1, Math.max(0.06, delta * 5.2));
+      cam.position.lerp(state.position, alpha);
+      ctrl.target.lerp(state.target, alpha);
+      if (Math.abs(cam.fov - state.fov) > 0.05) {
+        cam.fov = THREE.MathUtils.lerp(cam.fov, state.fov, alpha);
+        cam.updateProjectionMatrix();
+      }
       ctrl.update();
-      state.active = false;
+      invalidate();
+
+      if (
+        cam.position.distanceTo(state.position) < 0.04 &&
+        ctrl.target.distanceTo(state.target) < 0.04
+      ) {
+        cam.position.copy(state.position);
+        ctrl.target.copy(state.target);
+        cam.fov = state.fov;
+        cam.updateProjectionMatrix();
+        ctrl.update();
+        state.active = false;
+      }
+      return;
+    }
+
+    // In anchored View From Seat mode, clamp head-look yaw & pitch only when camera moved
+    if (interactionMode === 'spectator_view' && spectatorRig) {
+      if (cam.position.distanceToSquared(prevCamPosRef.current) < 1e-10) return;
+      const pivotTarget = ctrl.target;
+      pivotTarget.set(...spectatorRig.headPivotTarget);
+      offsetVecRef.current.subVectors(cam.position, pivotTarget);
+      if (offsetVecRef.current.lengthSq() > 1e-6) {
+        clampSpectatorHeadLookOffset(offsetVecRef.current, spectatorRig.forwardDirection, 0.08);
+        cam.position.copy(pivotTarget).add(offsetVecRef.current);
+        cam.lookAt(pivotTarget);
+        prevCamPosRef.current.copy(cam.position);
+      }
     }
   });
 
@@ -128,22 +187,59 @@ function SmoothCameraController({
 function LodMonitor({
   lodMode,
   onTierChange,
+  onQuadrantLodsChange,
 }: {
   lodMode: NmsLodMode;
   onTierChange: (tier: NmsLodTier) => void;
+  onQuadrantLodsChange: (lods: Record<NmsQuadrantId, NmsLodTier>) => void;
 }) {
   const lastTierRef = useRef<NmsLodTier>(2);
+  const lastQuadrantsRef = useRef<Record<NmsQuadrantId, NmsLodTier>>({
+    E: 2,
+    S: 2,
+    W: 2,
+    N: 2,
+  });
+  const lastCheckPosRef = useRef(new THREE.Vector3(Infinity, Infinity, Infinity));
 
   useFrame(({ camera }) => {
     if (lodMode !== 'auto') return;
+    if (camera.position.distanceToSquared(lastCheckPosRef.current) < 0.5625) return;
+    lastCheckPosRef.current.copy(camera.position);
+
     const dist = camera.position.length();
     const nextTier = resolveLodFromDistance(dist, lastTierRef.current);
     if (nextTier !== lastTierRef.current) {
       lastTierRef.current = nextTier;
       onTierChange(nextTier);
     }
+
+    const nextQuad = computeQuadrantLodsAtPos(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      lastQuadrantsRef.current,
+    );
+    const prev = lastQuadrantsRef.current;
+    if (
+      nextQuad.E !== prev.E ||
+      nextQuad.S !== prev.S ||
+      nextQuad.W !== prev.W ||
+      nextQuad.N !== prev.N
+    ) {
+      lastQuadrantsRef.current = nextQuad;
+      onQuadrantLodsChange(nextQuad);
+    }
   });
 
+  return null;
+}
+
+function DemandSceneInvalidator({ trigger }: { trigger: unknown }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    invalidate();
+  }, [invalidate, trigger]);
   return null;
 }
 
@@ -204,31 +300,44 @@ export interface NmsArchitectSceneProps {
   cameraPresetId: NmsCameraPresetId;
   cameraToken: number;
   customCameraFocus?: CustomCameraFocusTarget | null;
+  interactionMode?: NmsInteractionMode;
+  spectatorRig?: NmsSpectatorCameraRig | null;
   lightingMode: NmsLightingPresetId;
   lodMode?: NmsLodMode;
   onResolvedLodChange?: (tier: NmsLodTier) => void;
   layers: NmsLayerVisibility;
   selectedZoneId: NmsArchitecturalZoneId | null;
   selectedSectorId?: string | null;
+  selectedSeat?: NmsSeatSelectionRecord | null;
+  hoveredSeat?: NmsSeatSelectionRecord | null;
   onSelectZone: (zone: NmsArchitecturalZoneId) => void;
+  onHoverSeat?: (seat: NmsSeatSelectionRecord | null) => void;
+  onSelectSeat?: (seat: NmsSeatSelectionRecord) => void;
   heightClassName?: string;
 }
 
-export default function NmsArchitectScene({
+function NmsArchitectSceneComponent({
   cameraPresetId,
   cameraToken,
   customCameraFocus = null,
+  interactionMode = 'explore',
+  spectatorRig = null,
   lightingMode,
   lodMode = 'auto',
   onResolvedLodChange,
   layers,
   selectedZoneId,
   selectedSectorId = null,
+  selectedSeat = null,
+  hoveredSeat = null,
   onSelectZone,
+  onHoverSeat,
+  onSelectSeat,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
   const [contextLostMessage, setContextLostMessage] = useState<string | null>(null);
   const [canvasKey, setCanvasKey] = useState(0);
+  const [isOrbitDragging, setIsOrbitDragging] = useState(false);
 
   const activePreset = useMemo(
     () =>
@@ -236,17 +345,32 @@ export default function NmsArchitectScene({
     [cameraPresetId],
   );
 
-  const desiredCamera = customCameraFocus ?? {
-    position: activePreset.position,
-    target: activePreset.target,
-  };
+  const desiredCamera =
+    interactionMode === 'spectator_view' && spectatorRig
+      ? {
+          position: spectatorRig.initialCameraPosition,
+          target: spectatorRig.headPivotTarget,
+          fov: spectatorRig.fov,
+        }
+      : {
+          position: (customCameraFocus ?? activePreset).position,
+          target: (customCameraFocus ?? activePreset).target,
+          fov: activePreset.fov,
+        };
 
   const [autoLodTier, setAutoLodTier] = useState<NmsLodTier>(() => {
     const [x, y, z] = desiredCamera.position;
     return resolveLodFromDistance(Math.hypot(x, y, z));
   });
+  const [autoQuadrantLods, setAutoQuadrantLods] = useState<Record<NmsQuadrantId, NmsLodTier>>(() =>
+    computeQuadrantLodsAtPos(...desiredCamera.position),
+  );
 
   const effectiveLod: NmsLodTier = lodMode === 'auto' ? autoLodTier : lodMode;
+  const effectiveQuadrantLods: Readonly<Record<NmsQuadrantId, NmsLodTier>> =
+    lodMode === 'auto'
+      ? autoQuadrantLods
+      : { E: lodMode, S: lodMode, W: lodMode, N: lodMode };
 
   useEffect(() => {
     onResolvedLodChange?.(effectiveLod);
@@ -259,6 +383,7 @@ export default function NmsArchitectScene({
     active: false,
     position: new THREE.Vector3(...desiredCamera.position),
     target: new THREE.Vector3(...desiredCamera.target),
+    fov: desiredCamera.fov,
   });
 
   const textures = useMemo(() => createNmsProceduralTextures(), []);
@@ -274,8 +399,9 @@ export default function NmsArchitectScene({
       active: true,
       position: new THREE.Vector3(...desiredCamera.position),
       target: new THREE.Vector3(...desiredCamera.target),
+      fov: desiredCamera.fov,
     };
-  }, [desiredCamera.position, desiredCamera.target, cameraToken]);
+  }, [desiredCamera.position, desiredCamera.target, desiredCamera.fov, cameraToken]);
 
   const handleRetryCanvas = useCallback(() => {
     setContextLostMessage(null);
@@ -317,12 +443,13 @@ export default function NmsArchitectScene({
       >
         <Canvas
           key={canvasKey}
+          frameloop="demand"
           shadows
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           camera={{
             position: [...activePreset.position],
             fov: activePreset.fov,
-            near: 0.5,
+            near: 0.15,
             far: 2200,
           }}
           gl={{
@@ -386,14 +513,14 @@ export default function NmsArchitectScene({
             intensity={lightCfg.sunIntensity}
             color={lightCfg.sunColor}
             castShadow
-            shadow-mapSize-width={2048}
-            shadow-mapSize-height={2048}
+            shadow-mapSize-width={1536}
+            shadow-mapSize-height={1536}
             shadow-camera-near={30}
-            shadow-camera-far={820}
-            shadow-camera-left={-260}
-            shadow-camera-right={260}
-            shadow-camera-top={260}
-            shadow-camera-bottom={-260}
+            shadow-camera-far={760}
+            shadow-camera-left={-235}
+            shadow-camera-right={235}
+            shadow-camera-top={235}
+            shadow-camera-bottom={-235}
             shadow-bias={-0.0004}
           />
 
@@ -452,10 +579,18 @@ export default function NmsArchitectScene({
             showUpperBowl={layers.upperBowlAndFascia}
             lightingMode={lightingMode}
             lodTier={effectiveLod}
+            quadrantLods={effectiveQuadrantLods}
             textures={textures}
             selectedZoneId={selectedZoneId}
             selectedSectorId={selectedSectorId}
+            selectedSeat={selectedSeat}
+            hoveredSeat={hoveredSeat}
+            selectionEnabled={interactionMode !== 'spectator_view'}
+            hoverPickingEnabled={interactionMode === 'select_seat' || effectiveLod <= 2}
+            isOrbitDragging={isOrbitDragging}
             onSelectZone={onSelectZone}
+            onHoverSeat={onHoverSeat}
+            onSelectSeat={onSelectSeat}
           />
 
           <RoofAndFacade
@@ -486,12 +621,22 @@ export default function NmsArchitectScene({
             onSelectZone={onSelectZone}
           />
 
-          <LodMonitor lodMode={lodMode} onTierChange={setAutoLodTier} />
+          <LodMonitor
+            lodMode={lodMode}
+            onTierChange={setAutoLodTier}
+            onQuadrantLodsChange={setAutoQuadrantLods}
+          />
+
+          <DemandSceneInvalidator
+            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
+          />
 
           <SmoothCameraController
             transitionRef={transitionRef}
             cameraRef={cameraRef}
             controlsRef={controlsRef}
+            interactionMode={interactionMode}
+            spectatorRig={spectatorRig}
           />
 
           <OrbitControls
@@ -499,13 +644,24 @@ export default function NmsArchitectScene({
             makeDefault
             enableDamping
             dampingFactor={0.07}
-            enablePan
-            enableZoom
-            minDistance={activePreset.minDistance}
-            maxDistance={activePreset.maxDistance}
-            maxPolarAngle={Math.PI * 0.495}
+            enablePan={interactionMode !== 'spectator_view'}
+            enableZoom={interactionMode !== 'spectator_view'}
+            minDistance={
+              interactionMode === 'spectator_view' ? 0.08 : activePreset.minDistance
+            }
+            maxDistance={
+              interactionMode === 'spectator_view' ? 0.08 : activePreset.maxDistance
+            }
+            minPolarAngle={interactionMode === 'spectator_view' ? Math.PI * 0.28 : 0.05}
+            maxPolarAngle={
+              interactionMode === 'spectator_view' ? Math.PI * 0.72 : Math.PI * 0.495
+            }
             onStart={() => {
               transitionRef.current.active = false;
+              setIsOrbitDragging(true);
+            }}
+            onEnd={() => {
+              setIsOrbitDragging(false);
             }}
           />
         </Canvas>
@@ -513,3 +669,6 @@ export default function NmsArchitectScene({
     </SceneErrorBoundary>
   );
 }
+
+const NmsArchitectScene = memo(NmsArchitectSceneComponent);
+export default NmsArchitectScene;

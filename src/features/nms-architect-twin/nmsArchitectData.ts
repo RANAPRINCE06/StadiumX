@@ -21,9 +21,14 @@ export type NmsCameraPresetId =
   | 'top_plan'
   | 'interior_bowl'
   | 'bowler_runup'
+  | 'pitch_inspection'
+  | 'lower_tier_inspection'
+  | 'upper_tier_inspection'
   | 'upper_spectator'
   | 'facade_closeup'
   | 'concourse_interior'
+  | 'vomitory_entrance'
+  | 'vip_club_interior'
   | 'roof_inspection'
   | 'seating_inspection';
 
@@ -143,14 +148,14 @@ export const NMS_ARCHITECTURAL_SPEC = {
 export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
   {
     id: 'hero_aerial',
-    label: 'Hero Aerial Establish',
-    shortLabel: 'Aerial Hero',
+    label: 'Stadium Overview',
+    shortLabel: 'Stadium Overview',
     description:
       'Elevated northwest architectural sweep showing the 48-bay PTFE tensile roof, perimeter Y-column colonnade, elevated 12m podium, and surrounding campus.',
     position: [-235, 162, -255],
     target: [0, 14, 0],
     fov: 40,
-    minDistance: 45,
+    minDistance: 8,
     maxDistance: 580,
   },
   {
@@ -162,7 +167,7 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     position: [52, 29, -305],
     target: [0, 22, -135],
     fov: 44,
-    minDistance: 20,
+    minDistance: 6,
     maxDistance: 540,
   },
   {
@@ -174,7 +179,7 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     position: [0, 395, 22],
     target: [0, 0, 0],
     fov: 42,
-    minDistance: 60,
+    minDistance: 12,
     maxDistance: 640,
   },
   {
@@ -182,24 +187,60 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     label: 'Two-Tier Bowl & Suites Sweep',
     shortLabel: 'Bowl Interior',
     description:
-      'Interior mid-tier perspective across the saffron & royal blue tiers, vomitory tunnels, accessible decks, glazed hospitality lounges, and jumbo scoreboards.',
+      'Interior mid-tier perspective across the red-orange lower tier, blue-orange-gold chevron upper tier, vomitory tunnels, hospitality boxes, and jumbo scoreboards.',
     position: [-94, 34, -46],
     target: [28, 9, 22],
     fov: 48,
-    minDistance: 18,
+    minDistance: 2,
     maxDistance: 480,
   },
   {
     id: 'bowler_runup',
-    label: "Pitch Level (Reliance End Run-Up)",
-    shortLabel: 'Pitch Level',
+    label: 'Ground Level (Reliance End Run-Up)',
+    shortLabel: 'Ground Level',
     description:
       'Field-level view behind the North bowling crease looking across the wickets, boundary dugouts, LED fascia, and South Adani Pavilion sight screen.',
     position: [0, 2.35, -24],
     target: [0, 3.0, 72],
     fov: 46,
-    minDistance: 5,
+    minDistance: 2,
     maxDistance: 420,
+  },
+  {
+    id: 'pitch_inspection',
+    label: 'Central 11-Strip Pitch Inspection',
+    shortLabel: 'Pitch Inspection',
+    description:
+      'Close-up ground view over the 11-strip red/black soil square, crease oak wickets, LED Zing bails, stump-cam housing, and 30-yard oval markings.',
+    position: [7.5, 3.6, -15.5],
+    target: [0, 0.35, 0],
+    fov: 40,
+    minDistance: 2,
+    maxDistance: 360,
+  },
+  {
+    id: 'lower_tier_inspection',
+    label: 'Lower Tier Seating Inspection',
+    shortLabel: 'Lower Tier',
+    description:
+      'Close interior framing across the red-orange lower seating tier, concrete riser steps, front balustrade parapet, and radial stair handrails.',
+    position: [78, 12.2, -12],
+    target: [99, 8.6, 8],
+    fov: 44,
+    minDistance: 2,
+    maxDistance: 360,
+  },
+  {
+    id: 'upper_tier_inspection',
+    label: 'Upper Tier Chevron Gallery',
+    shortLabel: 'Upper Tier',
+    description:
+      'Upper-gallery inspection showing the royal-blue, saffron-orange, and marigold-yellow chevron bands under the PTFE cantilever roof trusses.',
+    position: [110, 37.5, -24],
+    target: [136, 33.8, 10],
+    fov: 46,
+    minDistance: 2,
+    maxDistance: 380,
   },
   {
     id: 'upper_spectator',
@@ -210,7 +251,7 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     position: [128, 39.5, -52],
     target: [0, 2.5, 0],
     fov: 50,
-    minDistance: 8,
+    minDistance: 2,
     maxDistance: 460,
   },
   {
@@ -222,31 +263,55 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     position: [135, 22, -198],
     target: [96, 22, -138],
     fov: 42,
-    minDistance: 12,
+    minDistance: 3,
     maxDistance: 360,
   },
   {
     id: 'concourse_interior',
-    label: 'Concourse Corridor & Amenities',
-    shortLabel: 'Concourse Walk',
+    label: 'Interior Concourse & Amenities',
+    shortLabel: 'Interior Concourse',
     description:
-      'Elevated podium & mid-concourse circulation view highlighting F&B outlets, restroom/exit portals, ticket scanning gates, and elevator/stairway cores.',
-    position: [176, 13.5, -45],
-    target: [152, 13.5, 18],
-    fov: 48,
-    minDistance: 10,
+      'Walkthrough inside the covered concourse corridor showing structural columns, beams, soffit lighting strips, F&B counters, digital menu boards, fire exits, and turnstiles.',
+    position: [160, 12.2, -26],
+    target: [154, 11.4, 24],
+    fov: 50,
+    minDistance: 2,
+    maxDistance: 320,
+  },
+  {
+    id: 'vomitory_entrance',
+    label: 'Vomitory Tunnel & Seating Access',
+    shortLabel: 'Vomitory Access',
+    description:
+      'Close-up view of a recessed concrete vomitory tunnel portal, retaining cheek walls, illuminated bowl-access signage, stairs, and safety guardrails.',
+    position: [86, 14.5, 16.5],
+    target: [108, 13.8, 7.2],
+    fov: 44,
+    minDistance: 2,
+    maxDistance: 320,
+  },
+  {
+    id: 'vip_club_interior',
+    label: 'VIP Club & Hospitality Suite Lounge',
+    shortLabel: 'VIP Club Lounge',
+    description:
+      'Mid-concourse hospitality deck showcasing upholstered navy VIP club armchairs, glazed corporate box mullions, bistro tables, and accessible viewing bays.',
+    position: [105, 21.2, 16.5],
+    target: [120, 19.2, 7.5],
+    fov: 44,
+    minDistance: 2,
     maxDistance: 320,
   },
   {
     id: 'roof_inspection',
-    label: 'Roof Engineering Inspection',
-    shortLabel: 'Roof Inspection',
+    label: 'Roof Underside & Ring Trusses',
+    shortLabel: 'Roof Underside',
     description:
       'Close-up structural inspection of bolted double-chord steel compression rings, Y-column clevis gusset plates, siphonic drainage gutters, radial purlin cross-bracing, and LED pods.',
     position: [88, 52, -135],
     target: [118, 46.2, -94],
     fov: 40,
-    minDistance: 8,
+    minDistance: 3,
     maxDistance: 340,
   },
   {
@@ -258,7 +323,7 @@ export const NMS_CAMERA_PRESETS: readonly NmsCameraPreset[] = [
     position: [92.5, 13.4, 7.5],
     target: [99.5, 9.8, 14.5],
     fov: 40,
-    minDistance: 4,
+    minDistance: 2,
     maxDistance: 300,
   },
 ];

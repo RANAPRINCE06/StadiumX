@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   NMS_ARCHITECTURAL_SPEC,
@@ -133,7 +133,7 @@ function buildArrivalRampGeometry(width: number, length: number, height: number)
  * East & West surface parking lots with instanced vehicles, South VIP/Team bus apron,
  * perimeter security checkpoints, and net-enclosed practice cricket grounds.
  */
-export function PodiumAndCampus({
+function PodiumAndCampusComponent({
   visible,
   lightingMode,
   lodTier = 2,
@@ -412,7 +412,6 @@ export function PodiumAndCampus({
         <instancedMesh
           ref={parkedCarRef}
           args={[undefined, undefined, parkedVehicles.length]}
-          castShadow
         >
           <boxGeometry args={[2.1, 1.35, 4.4]} />
           <meshStandardMaterial roughness={0.42} metalness={0.55} />
@@ -461,7 +460,7 @@ export function PodiumAndCampus({
         </group>
 
         {/* Campus Perimeter Boundary Wall Columns & Security Checkpoints */}
-        <instancedMesh ref={boundaryPostRef} args={[undefined, undefined, 64]} castShadow>
+        <instancedMesh ref={boundaryPostRef} args={[undefined, undefined, 64]}>
           <boxGeometry args={[1.6, 3.0, 22]} />
           <meshStandardMaterial color="#334155" roughness={0.8} />
         </instancedMesh>
@@ -613,3 +612,5 @@ export function PodiumAndCampus({
     </group>
   );
 }
+
+export const PodiumAndCampus = memo(PodiumAndCampusComponent);

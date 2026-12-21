@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   LIGHTING_PRESET_CONFIG,
@@ -112,7 +112,7 @@ function buildScallopedPtfeMembraneGeometry(params: {
  * - Double-chord compression & inner tension ring trusses + visible underside purlins & tie struts
  * - 48-bay anticlastic translucent PTFE membrane canopy + recessed multi-emitter LED floodlight halo
  */
-export function RoofAndFacade({
+function RoofAndFacadeComponent({
   showFacade,
   showRoof,
   lightingMode,
@@ -659,7 +659,6 @@ export function RoofAndFacade({
           <instancedMesh
             ref={yForkCollarRef}
             args={[undefined, undefined, g.structuralBayCount]}
-            castShadow
           >
             <cylinderGeometry args={[1.45, 1.35, 1.85, 12]} />
             <meshStandardMaterial
@@ -711,7 +710,6 @@ export function RoofAndFacade({
           <instancedMesh
             ref={yClevisCapRef}
             args={[undefined, undefined, g.structuralBayCount]}
-            castShadow
           >
             <boxGeometry args={[2.1, 2.1, 2.6]} />
             <meshStandardMaterial
@@ -838,12 +836,14 @@ export function RoofAndFacade({
             <meshPhysicalMaterial
               map={textures.ptfeMembraneTexture ?? undefined}
               color="#f8fafc"
-              roughness={0.35}
+              roughness={0.38}
               metalness={0.04}
-              transmission={0.28}
-              thickness={0.75}
-              clearcoat={0.25}
+              transparent
+              opacity={0.94}
+              clearcoat={0.22}
               clearcoatRoughness={0.35}
+              sheen={0.35}
+              sheenColor="#fff8ed"
               emissive={roofHighlighted ? '#10b981' : '#fff8ed'}
               emissiveIntensity={
                 roofHighlighted ? 0.35 : lightCfg.membraneEmissiveIntensity
@@ -1021,3 +1021,5 @@ export function RoofAndFacade({
     </group>
   );
 }
+
+export const RoofAndFacade = memo(RoofAndFacadeComponent);

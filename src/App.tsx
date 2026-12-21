@@ -46,20 +46,18 @@ function ScreenLoadingFallback() {
 }
 
 export default function App() {
-  const {
-    currentScreen,
-    setCurrentScreen,
-    user,
-    setUser,
-    setActiveRole,
-    setBackendUserLoading,
-    setBackendUser,
-    setBackendSyncError,
-    clearBackendUser,
-    clearNavigationContext,
-    clearVenueExplorerContext,
-    addToast
-  } = useAppStore();
+  const currentScreen = useAppStore((s) => s.currentScreen);
+  const setCurrentScreen = useAppStore((s) => s.setCurrentScreen);
+  const user = useAppStore((s) => s.user);
+  const setUser = useAppStore((s) => s.setUser);
+  const setActiveRole = useAppStore((s) => s.setActiveRole);
+  const setBackendUserLoading = useAppStore((s) => s.setBackendUserLoading);
+  const setBackendUser = useAppStore((s) => s.setBackendUser);
+  const setBackendSyncError = useAppStore((s) => s.setBackendSyncError);
+  const clearBackendUser = useAppStore((s) => s.clearBackendUser);
+  const clearNavigationContext = useAppStore((s) => s.clearNavigationContext);
+  const clearVenueExplorerContext = useAppStore((s) => s.clearVenueExplorerContext);
+  const addToast = useAppStore((s) => s.addToast);
 
   const [isInitializing, setIsInitializing] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<StadiumEvent | null>(null);

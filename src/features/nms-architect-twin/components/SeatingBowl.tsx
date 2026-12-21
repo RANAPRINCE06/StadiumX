@@ -1,25 +1,45 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   NMS_ARCHITECTURAL_SPEC,
   NMS_STAND_SECTORS,
-  resolveNmsSeatColorHex,
   type NmsArchitecturalZoneId,
   type NmsLightingPresetId,
+  type NmsStandSectorSpec,
 } from '../nmsArchitectData';
 import type { NmsLodTier } from '../utils/lodUtils';
 import type { NmsProceduralTextureSet } from '../utils/proceduralTextures';
+import {
+  buildSeatSpatialIndex,
+  generateNmsSeatCatalog,
+  NMS_QUADRANT_IDS,
+  partitionSeatCatalogByQuadrant,
+  pickNmsSeatByInstanceId,
+  raycastQuadrantSeatsAccelerated,
+  resolveQuadrantFromTheta,
+  type NmsQuadrantId,
+  type NmsSeatSelectionRecord,
+} from '../utils/seatSelectionUtils';
 
 interface SeatingBowlProps {
   showLowerBowl: boolean;
   showUpperBowl: boolean;
   lightingMode: NmsLightingPresetId;
   lodTier: NmsLodTier;
+  quadrantLods?: Readonly<Record<NmsQuadrantId, NmsLodTier>>;
   textures: NmsProceduralTextureSet;
   selectedZoneId: NmsArchitecturalZoneId | null;
   selectedSectorId?: string | null;
+  selectedSeat?: NmsSeatSelectionRecord | null;
+  hoveredSeat?: NmsSeatSelectionRecord | null;
+  selectionEnabled?: boolean;
+  hoverPickingEnabled?: boolean;
+  isOrbitDragging?: boolean;
   onSelectZone: (zone: NmsArchitecturalZoneId) => void;
+  onHoverSeat?: (seat: NmsSeatSelectionRecord | null) => void;
+  onSelectSeat?: (seat: NmsSeatSelectionRecord) => void;
 }
 
 /**
@@ -169,11 +189,11 @@ function mergeNormalizedParts(
 
 /**
  * Contoured armless injection-molded polypropylene spectator chair prototype (1:1 meters),
- * modeled directly from Narendra Modi Stadium interior seating photographs:
- * - LOD 1: Beveled petal/shield backrest with concave forward wrap, rear stiffening rib,
- *   hinge knuckle bar, and dished waterfall seat pan (0.48m width x 0.35m depth).
- * - LOD 2: Optimized curved shell without bevels or rear rib for mid-range views.
- * - LOD 3: Lightweight low-poly L-wedge silhouette for high-FPS aerial & plan orbit.
+ * tuned for low triangle budgets while preserving sculpted silhouette & physical depth:
+ * - LOD 1: Smooth curved petal/shield backrest (`curveSegments: 2`) with concave wrap,
+ *   rear stiffening rib, lower hinge knuckle, and dished waterfall seat pan (~124 tris).
+ * - LOD 2: Streamlined curved shell (`curveSegments: 1`) without rear rib/hinge (~54 tris).
+ * - LOD 3: Lightweight low-poly L-wedge silhouette (24 tris) + raycast proxy geometry.
  */
 export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferGeometry {
   if (lod === 3) {
@@ -191,8 +211,7 @@ export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferG
   }
 
   const parts: THREE.BufferGeometry[] = [];
-  const curveSegments = lod === 1 ? 3 : 2;
-  const bevelEnabled = lod === 1;
+  const curveSegments = lod === 1 ? 2 : 1;
 
   // Tapered petal backrest profile with smooth rounded top shoulders (no armrests)
   const backShape = new THREE.Shape();
@@ -205,11 +224,8 @@ export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferG
   backShape.quadraticCurveTo(-0.22, 0.14, -0.16, 0.0);
 
   const backrest = new THREE.ExtrudeGeometry(backShape, {
-    depth: 0.028,
-    bevelEnabled,
-    bevelThickness: 0.008,
-    bevelSize: 0.008,
-    bevelSegments: 1,
+    depth: 0.032,
+    bevelEnabled: false,
     curveSegments,
   });
 
@@ -241,14 +257,10 @@ export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferG
   panShape.quadraticCurveTo(-pw, 0, -pw + 0.02, 0);
 
   const seatPan = new THREE.ExtrudeGeometry(panShape, {
-    depth: 0.03,
-    bevelEnabled,
-    bevelThickness: 0.007,
-    bevelSize: 0.007,
-    bevelSegments: 1,
+    depth: 0.034,
+    bevelEnabled: false,
     curveSegments,
   });
-  // Rotate +90° around X so shape +Y (pd = 0.33) maps directly onto +Z (toward pitch)
   seatPan.rotateX(Math.PI / 2);
   const panPos = seatPan.attributes.position;
   for (let i = 0; i < panPos.count; i++) {
@@ -257,7 +269,7 @@ export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferG
     const dish = Math.max(0, 0.015 - vx * vx * 0.28);
     panPos.setY(i, vy - dish);
   }
-  seatPan.rotateX(-0.04); // Slight upward front knee-lip pitch
+  seatPan.rotateX(-0.04);
   seatPan.translate(0, 0.225, -0.02);
   seatPan.computeVertexNormals();
   parts.push(seatPan);
@@ -269,7 +281,7 @@ export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferG
     spine.translate(0, 0.41, -0.142);
     parts.push(spine);
 
-    const hingeBar = new THREE.CylinderGeometry(0.016, 0.016, 0.28, 6);
+    const hingeBar = new THREE.CylinderGeometry(0.016, 0.016, 0.28, 5);
     hingeBar.rotateZ(Math.PI / 2);
     hingeBar.translate(0, 0.205, -0.075);
     parts.push(hingeBar);
@@ -280,31 +292,23 @@ export function buildSpectatorChairShellGeometry(lod: NmsLodTier): THREE.BufferG
 
 /**
  * Separate powder-coated galvanized steel riser mounting bracket & leg assembly (LOD 1)
- * so every spectator chair rests physically on twin metal stanchions bolted to the concrete step.
+ * rendered only in the active close-up quadrant (60 tris per chair).
  */
 export function buildSeatRiserBracketGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   [-0.14, 0.14].forEach((lx) => {
-    // Vertical steel stanchion leg from concrete step tread (y=0) to seat cradle
     const leg = new THREE.BoxGeometry(0.034, 0.205, 0.044);
     leg.translate(lx, 0.102, -0.075);
     parts.push(leg);
 
-    // Concrete riser floor anchor footplate bolted to terrace step
     const foot = new THREE.BoxGeometry(0.072, 0.022, 0.1);
     foot.translate(lx, 0.011, -0.09);
     parts.push(foot);
-
-    // Under-seat cantilevered steel support cradle arm
-    const arm = new THREE.BoxGeometry(0.03, 0.028, 0.25);
-    arm.translate(lx, 0.185, 0.05);
-    parts.push(arm);
   });
 
-  // Cross-tie structural steel tube linking both legs
-  const tie = new THREE.CylinderGeometry(0.015, 0.015, 0.28, 6);
-  tie.rotateZ(Math.PI / 2);
-  tie.translate(0, 0.155, -0.075);
+  // Cross-tie structural steel bar linking both riser legs under seat pan
+  const tie = new THREE.BoxGeometry(0.3, 0.028, 0.036);
+  tie.translate(0, 0.175, -0.075);
   parts.push(tie);
 
   const merged = mergeGeometries(parts, false);
@@ -346,30 +350,165 @@ function angularDiffDeg(thetaRad: number, targetDeg: number): number {
   return Math.min(diff, 360 - diff);
 }
 
+interface QuadrantSeatBatchProps {
+  seats: readonly NmsSeatSelectionRecord[];
+  quadrantLod: NmsLodTier;
+  seatProto: THREE.BufferGeometry;
+  pickingProxyGeom: THREE.BufferGeometry;
+  bracketProto: THREE.BufferGeometry;
+  seatMaterial: THREE.MeshStandardMaterial;
+  bracketMaterial: THREE.MeshStandardMaterial;
+  selectedSector: NmsStandSectorSpec | null;
+  selectionEnabled: boolean;
+  hoverPickingEnabled: boolean;
+  isOrbitDragging: boolean;
+  onPointerDown: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerMove: (e: ThreeEvent<PointerEvent>, seats: readonly NmsSeatSelectionRecord[]) => void;
+  onPointerOut: () => void;
+  onClick: (e: ThreeEvent<MouseEvent>, seats: readonly NmsSeatSelectionRecord[]) => void;
+}
+
+const QuadrantSeatBatch = memo(function QuadrantSeatBatch({
+  seats,
+  quadrantLod,
+  seatProto,
+  pickingProxyGeom,
+  bracketProto,
+  seatMaterial,
+  bracketMaterial,
+  selectedSector,
+  selectionEnabled,
+  hoverPickingEnabled,
+  isOrbitDragging,
+  onPointerDown,
+  onPointerMove,
+  onPointerOut,
+  onClick,
+}: QuadrantSeatBatchProps) {
+  const seatsRef = useRef<THREE.InstancedMesh | null>(null);
+  const bracketsRef = useRef<THREE.InstancedMesh | null>(null);
+  const spatialIndex = useMemo(() => buildSeatSpatialIndex(seats), [seats]);
+  const proxyMesh = useMemo(
+    () => new THREE.Mesh(pickingProxyGeom, seatMaterial),
+    [pickingProxyGeom, seatMaterial],
+  );
+
+  // Install 2-level bay AABB + LOD 3 proxy raycast so hover picking runs in sub-millisecond time
+  useEffect(() => {
+    const mesh = seatsRef.current;
+    if (!mesh) return;
+    mesh.raycast = (raycaster, intersects) => {
+      if (!selectionEnabled) return;
+      raycastQuadrantSeatsAccelerated(mesh, spatialIndex, proxyMesh, raycaster, intersects);
+    };
+  }, [proxyMesh, spatialIndex, selectionEnabled, quadrantLod]);
+
+  // Populate instance matrices once per quadrant mount/LOD geometry change + tight bounds for frustum culling
+  useEffect(() => {
+    const mesh = seatsRef.current;
+    if (!mesh || seats.length === 0) return;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < seats.length; i++) {
+      const item = seats[i];
+      dummy.position.set(
+        item.worldPosition[0],
+        item.worldPosition[1],
+        item.worldPosition[2],
+      );
+      dummy.rotation.set(0, item.rotY, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      if (bracketsRef.current && quadrantLod === 1) {
+        bracketsRef.current.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
+
+    if (bracketsRef.current && quadrantLod === 1) {
+      bracketsRef.current.instanceMatrix.needsUpdate = true;
+      bracketsRef.current.computeBoundingBox();
+      bracketsRef.current.computeBoundingSphere();
+    }
+  }, [seats, quadrantLod]);
+
+  // Update only instance colors when selected sector changes (skips all matrix recomputation)
+  useEffect(() => {
+    const mesh = seatsRef.current;
+    if (!mesh || seats.length === 0) return;
+    const color = new THREE.Color();
+    const highlightColor = new THREE.Color('#34d399');
+
+    for (let i = 0; i < seats.length; i++) {
+      const item = seats[i];
+      const inSelectedSector =
+        selectedSector !== null && angularDiffDeg(item.theta, selectedSector.angleDeg) <= 22;
+      if (inSelectedSector) {
+        mesh.setColorAt(i, highlightColor);
+      } else {
+        color.setHex(item.colorHex);
+        mesh.setColorAt(i, color);
+      }
+    }
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [seats, selectedSector, quadrantLod]);
+
+  if (seats.length === 0) return null;
+
+  const enableHoverHandlers = selectionEnabled && hoverPickingEnabled && !isOrbitDragging;
+
+  return (
+    <group>
+      <instancedMesh
+        key={`q-seats-${quadrantLod}`}
+        ref={seatsRef}
+        args={[seatProto, seatMaterial, seats.length]}
+        receiveShadow
+        onPointerDown={selectionEnabled ? onPointerDown : undefined}
+        onPointerMove={enableHoverHandlers ? (e) => onPointerMove(e, seats) : undefined}
+        onPointerOut={enableHoverHandlers ? onPointerOut : undefined}
+        onClick={selectionEnabled ? (e) => onClick(e, seats) : undefined}
+      />
+      {quadrantLod === 1 && (
+        <instancedMesh
+          ref={bracketsRef}
+          args={[bracketProto, bracketMaterial, seats.length]}
+        />
+      )}
+    </group>
+  );
+});
+
 /**
  * Renders Narendra Modi Stadium's massive 2-tier precast concrete bowl with:
- * - Sculpted 6-part ergonomic bucket seats & VIP Club Hospitality Recliners
- * - 48 radial staircase handrails & block section boundary curbs
- * - 48 recessed vomitory spectator entry tunnels + illuminated section signage lintels
- * - Accessible wheelchair promenade & glazed corporate suite lounges with interior tables
+ * - Frustum-culled quadrant-partitioned molded polypropylene spectator chairs across 3 LODs
+ * - Separate galvanized steel riser mounting brackets in active LOD 1 quadrants
+ * - 48 radial staircase handrails, block curbs & 48 recessed vomitory tunnel entrances
+ * - Accessible wheelchair promenade, glazed corporate suites & VIP Club recliners
  * - Adani South Pavilion complex + twin upper-bowl HD Jumbo LED Video Walls
  */
-export function SeatingBowl({
+function SeatingBowlComponent({
   showLowerBowl,
   showUpperBowl,
   lightingMode,
   lodTier,
+  quadrantLods,
   textures,
   selectedZoneId,
   selectedSectorId = null,
+  selectedSeat = null,
+  hoveredSeat = null,
+  selectionEnabled = true,
+  hoverPickingEnabled = true,
+  isOrbitDragging = false,
   onSelectZone,
+  onHoverSeat,
+  onSelectSeat,
 }: SeatingBowlProps) {
   const g = NMS_ARCHITECTURAL_SPEC.geometry;
 
-  const lowerSeatsRef = useRef<THREE.InstancedMesh | null>(null);
-  const lowerSeatBracketsRef = useRef<THREE.InstancedMesh | null>(null);
-  const upperSeatsRef = useRef<THREE.InstancedMesh | null>(null);
-  const upperSeatBracketsRef = useRef<THREE.InstancedMesh | null>(null);
   const vipSeatsRef = useRef<THREE.InstancedMesh | null>(null);
   const lowerStairRailsRef = useRef<THREE.InstancedMesh | null>(null);
   const upperStairRailsRef = useRef<THREE.InstancedMesh | null>(null);
@@ -381,11 +520,21 @@ export function SeatingBowl({
   const upperVomitoryRef = useRef<THREE.InstancedMesh | null>(null);
   const lowerVomThroatRef = useRef<THREE.InstancedMesh | null>(null);
   const upperVomThroatRef = useRef<THREE.InstancedMesh | null>(null);
+  const vomPortalSignRef = useRef<THREE.InstancedMesh | null>(null);
+  const vomCheekWallRef = useRef<THREE.InstancedMesh | null>(null);
+  const vomAccessStairsRef = useRef<THREE.InstancedMesh | null>(null);
   const wheelchairBayRef = useRef<THREE.InstancedMesh | null>(null);
   const suiteInteriorPodRef = useRef<THREE.InstancedMesh | null>(null);
   const suiteDiningTableRef = useRef<THREE.InstancedMesh | null>(null);
   const rakerFinsRef = useRef<THREE.InstancedMesh | null>(null);
   const mullionRef = useRef<THREE.InstancedMesh | null>(null);
+
+  const pointerDownScreenRef = useRef<{ x: number; y: number } | null>(null);
+  const lastHoverScreenRef = useRef<{ x: number; y: number }>({ x: -999, y: -999 });
+  const hoverRafRef = useRef<number | null>(null);
+  const pendingHoverSeatRef = useRef<NmsSeatSelectionRecord | null>(null);
+  const prevCursorRef = useRef<string>('');
+  const isHoveringSeatRef = useRef<boolean>(false);
 
   const isBowlHighlighted = selectedZoneId === 'seating_bowl';
   const isSuiteHighlighted = selectedZoneId === 'pavilion_suites';
@@ -461,6 +610,24 @@ export function SeatingBowl({
       radialSegments: 144,
     });
 
+    const concreteFrontWallGeom = buildEllipticalRingBelt({
+      innerRadiusX: g.lowerBowlInnerRadiusX - 0.55,
+      outerRadiusX: g.lowerBowlInnerRadiusX + 0.05,
+      aspectZ: g.bowlAspectZ,
+      bottomY: 0,
+      topY: g.lowerBowlStartY + 0.1,
+      radialSegments: 144,
+    });
+
+    const upperTierRetainingGeom = buildEllipticalRingBelt({
+      innerRadiusX: g.upperBowlOuterRadiusX + 0.8,
+      outerRadiusX: g.upperBowlOuterRadiusX + 2.2,
+      aspectZ: g.bowlAspectZ,
+      bottomY: g.upperBowlEndY - 0.6,
+      topY: g.upperBowlEndY + 1.5,
+      radialSegments: 144,
+    });
+
     const seatProtoLod1 = buildSpectatorChairShellGeometry(1);
     const seatProtoLod2 = buildSpectatorChairShellGeometry(2);
     const seatProtoLod3 = buildSpectatorChairShellGeometry(3);
@@ -475,6 +642,8 @@ export function SeatingBowl({
       accessibleRailGeom,
       ledFasciaGeom,
       balustradeGeom,
+      concreteFrontWallGeom,
+      upperTierRetainingGeom,
       seatProtoLod1,
       seatProtoLod2,
       seatProtoLod3,
@@ -489,111 +658,159 @@ export function SeatingBowl({
     };
   }, [geometries]);
 
-  const activeSeatProto =
-    lodTier === 1
-      ? geometries.seatProtoLod1
-      : lodTier === 2
-        ? geometries.seatProtoLod2
-        : geometries.seatProtoLod3;
+  const materials = useMemo(() => {
+    const seatMaterial = new THREE.MeshStandardMaterial({
+      roughness: 0.44,
+      metalness: 0.04,
+    });
+    const bracketMaterial = new THREE.MeshStandardMaterial({
+      color: '#263140',
+      bumpMap: textures.brushedSteelBumpTexture ?? undefined,
+      bumpScale: 0.015,
+      metalness: 0.74,
+      roughness: 0.34,
+    });
+    return { seatMaterial, bracketMaterial };
+  }, [textures.brushedSteelBumpTexture]);
 
-  const lowerSeatTransforms = useMemo(() => {
-    const items: Array<{
-      x: number;
-      y: number;
-      z: number;
-      theta: number;
-      rotY: number;
-      colorHex: number;
-    }> = [];
-    const bays = g.structuralBayCount;
-    const steps = g.lowerBowlStepCount;
-    const firstRowStep = 1;
-    const lastRowStep = steps - 3; // 19 dense rows flush on steps 1..19
-    const totalRows = lastRowStep - firstRowStep + 1;
+  useEffect(() => {
+    return () => {
+      materials.seatMaterial.dispose();
+      materials.bracketMaterial.dispose();
+    };
+  }, [materials]);
 
-    for (let s = firstRowStep; s <= lastRowStep; s++) {
-      const tCenter = (s + 0.5) / steps;
-      const rx = g.lowerBowlInnerRadiusX + (g.lowerBowlOuterRadiusX - g.lowerBowlInnerRadiusX) * tCenter;
-      const y = g.lowerBowlStartY + (g.lowerBowlEndY - g.lowerBowlStartY) * ((s + 1) / steps);
-      const arcPerBay = (Math.PI * rx * (1 + g.bowlAspectZ)) / bays;
-      const aisleMargin = Math.min(0.18, 0.64 / arcPerBay);
-      const usableArc = arcPerBay * (1 - 2 * aisleMargin);
-      const colsInBay = Math.max(10, Math.round(usableArc / 0.62));
-      const rowIdx = s - firstRowStep;
+  const effectiveQuadrantLods: Readonly<Record<NmsQuadrantId, NmsLodTier>> = quadrantLods ?? {
+    E: lodTier,
+    S: lodTier,
+    W: lodTier,
+    N: lodTier,
+  };
 
-      for (let b = 0; b < bays; b++) {
-        const hasVomitoryHere = b % 2 === 0 && s >= 14 && s <= 16;
-        for (let c = 0; c < colsInBay; c++) {
-          const colFrac = aisleMargin + ((c + 0.5) / colsInBay) * (1 - 2 * aisleMargin);
-          if (hasVomitoryHere && Math.abs(colFrac - 0.5) < 0.14) continue;
-          const theta = ((b + colFrac) / bays) * Math.PI * 2;
-          const x = Math.cos(theta) * rx;
-          const z = Math.sin(theta) * rx * g.bowlAspectZ;
-          const deg = ((theta * 180) / Math.PI + 360) % 360;
-          // Axial North/South sight-screen concrete concourse cutout
-          if (s < 14 && ((deg > 83 && deg < 97) || (deg > 263 && deg < 277))) {
-            continue;
-          }
-          items.push({
-            x,
-            y,
-            z,
-            theta,
-            rotY: Math.atan2(-x * g.bowlAspectZ, -z / g.bowlAspectZ),
-            colorHex: resolveNmsSeatColorHex(b, rowIdx, false, colFrac, totalRows),
-          });
-        }
+  const getProtoForLod = useCallback(
+    (tier: NmsLodTier) =>
+      tier === 1
+        ? geometries.seatProtoLod1
+        : tier === 2
+          ? geometries.seatProtoLod2
+          : geometries.seatProtoLod3,
+    [geometries],
+  );
+
+  const hoveredSeatProto = hoveredSeat
+    ? getProtoForLod(effectiveQuadrantLods[resolveQuadrantFromTheta(hoveredSeat.theta)])
+    : geometries.seatProtoLod2;
+
+  const selectedSeatProto = selectedSeat
+    ? getProtoForLod(effectiveQuadrantLods[resolveQuadrantFromTheta(selectedSeat.theta)])
+    : geometries.seatProtoLod2;
+
+  const lowerSeatsByQuadrant = useMemo(
+    () => partitionSeatCatalogByQuadrant(generateNmsSeatCatalog('LOWER')),
+    [],
+  );
+  const upperSeatsByQuadrant = useMemo(
+    () => partitionSeatCatalogByQuadrant(generateNmsSeatCatalog('UPPER')),
+    [],
+  );
+
+  // Safe cursor restoration + rAF hover cleanup on unmount, drag start, or bowl toggle
+  useEffect(() => {
+    const restoreCursor = () => {
+      if (hoverRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(hoverRafRef.current);
+        hoverRafRef.current = null;
       }
-    }
-    return items;
-  }, [g]);
-
-  const upperSeatTransforms = useMemo(() => {
-    const items: Array<{
-      x: number;
-      y: number;
-      z: number;
-      theta: number;
-      rotY: number;
-      colorHex: number;
-    }> = [];
-    const bays = g.structuralBayCount;
-    const steps = g.upperBowlStepCount;
-    const firstRowStep = 1;
-    const lastRowStep = steps - 4; // 24 dense rows flush on steps 1..24
-    const totalRows = lastRowStep - firstRowStep + 1;
-
-    for (let s = firstRowStep; s <= lastRowStep; s++) {
-      const tCenter = (s + 0.5) / steps;
-      const rx = g.upperBowlInnerRadiusX + (g.upperBowlOuterRadiusX - g.upperBowlInnerRadiusX) * tCenter;
-      const y = g.upperBowlStartY + (g.upperBowlEndY - g.upperBowlStartY) * ((s + 1) / steps);
-      const arcPerBay = (Math.PI * rx * (1 + g.bowlAspectZ)) / bays;
-      const aisleMargin = Math.min(0.18, 0.66 / arcPerBay);
-      const usableArc = arcPerBay * (1 - 2 * aisleMargin);
-      const colsInBay = Math.max(12, Math.round(usableArc / 0.62));
-      const rowIdx = s - firstRowStep;
-
-      for (let b = 0; b < bays; b++) {
-        const hasVomitoryHere = b % 2 === 1 && s >= 7 && s <= 9;
-        for (let c = 0; c < colsInBay; c++) {
-          const colFrac = aisleMargin + ((c + 0.5) / colsInBay) * (1 - 2 * aisleMargin);
-          if (hasVomitoryHere && Math.abs(colFrac - 0.5) < 0.12) continue;
-          const theta = ((b + colFrac) / bays) * Math.PI * 2;
-          const x = Math.cos(theta) * rx;
-          const z = Math.sin(theta) * rx * g.bowlAspectZ;
-          items.push({
-            x,
-            y,
-            z,
-            theta,
-            rotY: Math.atan2(-x * g.bowlAspectZ, -z / g.bowlAspectZ),
-            colorHex: resolveNmsSeatColorHex(b, rowIdx, true, colFrac, totalRows),
-          });
-        }
+      if (typeof document !== 'undefined' && isHoveringSeatRef.current) {
+        document.body.style.cursor = prevCursorRef.current || '';
+        isHoveringSeatRef.current = false;
       }
+      onHoverSeat?.(null);
+    };
+
+    if (!selectionEnabled || !hoverPickingEnabled || isOrbitDragging || (!showLowerBowl && !showUpperBowl)) {
+      restoreCursor();
     }
-    return items;
-  }, [g]);
+
+    return () => {
+      if (hoverRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(hoverRafRef.current);
+        hoverRafRef.current = null;
+      }
+      if (typeof document !== 'undefined' && isHoveringSeatRef.current) {
+        document.body.style.cursor = prevCursorRef.current || '';
+        isHoveringSeatRef.current = false;
+      }
+    };
+  }, [selectionEnabled, hoverPickingEnabled, isOrbitDragging, showLowerBowl, showUpperBowl, onHoverSeat]);
+
+  const handleSeatPointerDown = useCallback((e: ThreeEvent<PointerEvent>) => {
+    pointerDownScreenRef.current = { x: e.clientX, y: e.clientY };
+  }, []);
+
+  const handleSeatPointerMove = useCallback(
+    (e: ThreeEvent<PointerEvent>, catalog: readonly NmsSeatSelectionRecord[]) => {
+      if (!selectionEnabled || !hoverPickingEnabled || isOrbitDragging || e.buttons !== 0) {
+        return;
+      }
+      e.stopPropagation();
+
+      const dx = e.clientX - lastHoverScreenRef.current.x;
+      const dy = e.clientY - lastHoverScreenRef.current.y;
+      if (dx * dx + dy * dy < 9) return; // Skip micro-jitter (< 3px)
+      lastHoverScreenRef.current.x = e.clientX;
+      lastHoverScreenRef.current.y = e.clientY;
+
+      const seat = pickNmsSeatByInstanceId(catalog, e.instanceId);
+      pendingHoverSeatRef.current = seat;
+
+      if (seat && typeof document !== 'undefined' && !isHoveringSeatRef.current) {
+        prevCursorRef.current = document.body.style.cursor;
+        document.body.style.cursor = 'pointer';
+        isHoveringSeatRef.current = true;
+      }
+
+      if (hoverRafRef.current === null && typeof requestAnimationFrame === 'function') {
+        hoverRafRef.current = requestAnimationFrame(() => {
+          hoverRafRef.current = null;
+          onHoverSeat?.(pendingHoverSeatRef.current);
+        });
+      } else if (typeof requestAnimationFrame !== 'function') {
+        onHoverSeat?.(seat);
+      }
+    },
+    [selectionEnabled, hoverPickingEnabled, isOrbitDragging, onHoverSeat],
+  );
+
+  const handleSeatPointerOut = useCallback(() => {
+    if (hoverRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(hoverRafRef.current);
+      hoverRafRef.current = null;
+    }
+    pendingHoverSeatRef.current = null;
+    if (typeof document !== 'undefined' && isHoveringSeatRef.current) {
+      document.body.style.cursor = prevCursorRef.current || '';
+      isHoveringSeatRef.current = false;
+    }
+    onHoverSeat?.(null);
+  }, [onHoverSeat]);
+
+  const handleSeatClick = useCallback(
+    (e: ThreeEvent<MouseEvent>, catalog: readonly NmsSeatSelectionRecord[]) => {
+      if (!selectionEnabled) return;
+      if (pointerDownScreenRef.current) {
+        const dx = e.clientX - pointerDownScreenRef.current.x;
+        const dy = e.clientY - pointerDownScreenRef.current.y;
+        if (Math.hypot(dx, dy) > 5) return;
+      }
+      const seat = pickNmsSeatByInstanceId(catalog, e.instanceId);
+      if (seat) {
+        e.stopPropagation();
+        onSelectSeat?.(seat);
+      }
+    },
+    [selectionEnabled, onSelectSeat],
+  );
 
   // 192 VIP Club Recliners on Mid-Concourse Terrace & South Adani Members Balcony
   const vipSeatCount = 192;
@@ -613,63 +830,8 @@ export function SeatingBowl({
       vip.setMatrixAt(i, dummy.matrix);
     }
     vip.instanceMatrix.needsUpdate = true;
+    vip.computeBoundingSphere();
   }, [g, showLowerBowl]);
-
-  useEffect(() => {
-    const populate = (
-      mesh: THREE.InstancedMesh | null,
-      bracketsMesh: THREE.InstancedMesh | null,
-      items: readonly {
-        x: number;
-        y: number;
-        z: number;
-        theta: number;
-        rotY: number;
-        colorHex: number;
-      }[],
-    ) => {
-      if (!mesh) return;
-      const dummy = new THREE.Object3D();
-      const color = new THREE.Color();
-      const highlightColor = new THREE.Color('#34d399');
-
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        dummy.position.set(item.x, item.y, item.z);
-        dummy.rotation.set(0, item.rotY, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        if (bracketsMesh && lodTier === 1) {
-          bracketsMesh.setMatrixAt(i, dummy.matrix);
-        }
-
-        const inSelectedSector =
-          selectedSector !== null && angularDiffDeg(item.theta, selectedSector.angleDeg) <= 22;
-        if (inSelectedSector) {
-          mesh.setColorAt(i, highlightColor);
-        } else {
-          color.setHex(item.colorHex);
-          mesh.setColorAt(i, color);
-        }
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      if (bracketsMesh && lodTier === 1) {
-        bracketsMesh.instanceMatrix.needsUpdate = true;
-      }
-    };
-
-    populate(lowerSeatsRef.current, lowerSeatBracketsRef.current, lowerSeatTransforms);
-    populate(upperSeatsRef.current, upperSeatBracketsRef.current, upperSeatTransforms);
-  }, [
-    lowerSeatTransforms,
-    upperSeatTransforms,
-    showLowerBowl,
-    showUpperBowl,
-    selectedSector,
-    lodTier,
-  ]);
 
   useEffect(() => {
     const bays = g.structuralBayCount;
@@ -764,54 +926,118 @@ export function SeatingBowl({
       if (upperRailPostRef.current && lodTier <= 2) upperRailPostRef.current.instanceMatrix.needsUpdate = true;
     }
 
-    // 24 Lower + 24 Upper Vomitory Tunnels & Dark Throats
+    // 24 Lower + 24 Upper Recessed Vomitory Tunnels, Cheek Retaining Walls, Signage & Stairs
     const vomCount = bays / 2;
     if (lowerVomitoryRef.current && lowerVomThroatRef.current && showLowerBowl) {
       for (let i = 0; i < vomCount; i++) {
         const b = i * 2;
         const theta = ((b + 0.5) / bays) * Math.PI * 2;
+        const cos = Math.cos(theta);
+        const sin = Math.sin(theta);
         const rx = g.lowerBowlInnerRadiusX + (g.lowerBowlOuterRadiusX - g.lowerBowlInnerRadiusX) * 0.72;
         const y = g.lowerBowlStartY + (g.lowerBowlEndY - g.lowerBowlStartY) * 0.72;
-        dummy.position.set(Math.cos(theta) * rx, y + 1.4, Math.sin(theta) * rx * g.bowlAspectZ);
+        dummy.position.set(cos * rx, y + 1.4, sin * rx * g.bowlAspectZ);
         dummy.rotation.set(0, -theta + Math.PI / 2, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         lowerVomitoryRef.current.setMatrixAt(i, dummy.matrix);
 
         dummy.position.set(
-          Math.cos(theta) * (rx + 0.6),
+          cos * (rx + 0.6),
           y + 1.1,
-          Math.sin(theta) * (rx + 0.6) * g.bowlAspectZ,
+          sin * (rx + 0.6) * g.bowlAspectZ,
         );
         dummy.updateMatrix();
         lowerVomThroatRef.current.setMatrixAt(i, dummy.matrix);
+
+        if (vomPortalSignRef.current) {
+          dummy.position.set(cos * (rx - 0.9), y + 2.55, sin * (rx - 0.9) * g.bowlAspectZ);
+          dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+          dummy.updateMatrix();
+          vomPortalSignRef.current.setMatrixAt(i, dummy.matrix);
+        }
+
+        if (vomCheekWallRef.current) {
+          [-1.85, 1.85].forEach((lat, wIdx) => {
+            dummy.position.set(
+              cos * rx - sin * lat,
+              y + 1.0,
+              sin * rx * g.bowlAspectZ + cos * lat,
+            );
+            dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+            dummy.updateMatrix();
+            vomCheekWallRef.current!.setMatrixAt(i * 2 + wIdx, dummy.matrix);
+          });
+        }
+
+        if (vomAccessStairsRef.current) {
+          dummy.position.set(cos * (rx - 1.9), y - 0.15, sin * (rx - 1.9) * g.bowlAspectZ);
+          dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+          dummy.updateMatrix();
+          vomAccessStairsRef.current.setMatrixAt(i, dummy.matrix);
+        }
       }
       lowerVomitoryRef.current.instanceMatrix.needsUpdate = true;
       lowerVomThroatRef.current.instanceMatrix.needsUpdate = true;
+      if (vomPortalSignRef.current) vomPortalSignRef.current.instanceMatrix.needsUpdate = true;
+      if (vomCheekWallRef.current) vomCheekWallRef.current.instanceMatrix.needsUpdate = true;
+      if (vomAccessStairsRef.current) vomAccessStairsRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (upperVomitoryRef.current && upperVomThroatRef.current && showUpperBowl) {
       for (let i = 0; i < vomCount; i++) {
         const b = i * 2 + 1;
         const theta = ((b + 0.5) / bays) * Math.PI * 2;
+        const cos = Math.cos(theta);
+        const sin = Math.sin(theta);
         const rx = g.upperBowlInnerRadiusX + (g.upperBowlOuterRadiusX - g.upperBowlInnerRadiusX) * 0.36;
         const y = g.upperBowlStartY + (g.upperBowlEndY - g.upperBowlStartY) * 0.36;
-        dummy.position.set(Math.cos(theta) * rx, y + 1.5, Math.sin(theta) * rx * g.bowlAspectZ);
+        dummy.position.set(cos * rx, y + 1.5, sin * rx * g.bowlAspectZ);
         dummy.rotation.set(0, -theta + Math.PI / 2, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         upperVomitoryRef.current.setMatrixAt(i, dummy.matrix);
 
         dummy.position.set(
-          Math.cos(theta) * (rx + 0.6),
+          cos * (rx + 0.6),
           y + 1.2,
-          Math.sin(theta) * (rx + 0.6) * g.bowlAspectZ,
+          sin * (rx + 0.6) * g.bowlAspectZ,
         );
         dummy.updateMatrix();
         upperVomThroatRef.current.setMatrixAt(i, dummy.matrix);
+
+        if (vomPortalSignRef.current) {
+          dummy.position.set(cos * (rx - 0.9), y + 2.65, sin * (rx - 0.9) * g.bowlAspectZ);
+          dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+          dummy.updateMatrix();
+          vomPortalSignRef.current.setMatrixAt(vomCount + i, dummy.matrix);
+        }
+
+        if (vomCheekWallRef.current) {
+          [-1.85, 1.85].forEach((lat, wIdx) => {
+            dummy.position.set(
+              cos * rx - sin * lat,
+              y + 1.05,
+              sin * rx * g.bowlAspectZ + cos * lat,
+            );
+            dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+            dummy.updateMatrix();
+            vomCheekWallRef.current!.setMatrixAt(vomCount * 2 + i * 2 + wIdx, dummy.matrix);
+          });
+        }
+
+        if (vomAccessStairsRef.current) {
+          dummy.position.set(cos * (rx - 1.9), y - 0.15, sin * (rx - 1.9) * g.bowlAspectZ);
+          dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+          dummy.updateMatrix();
+          vomAccessStairsRef.current.setMatrixAt(vomCount + i, dummy.matrix);
+        }
       }
       upperVomitoryRef.current.instanceMatrix.needsUpdate = true;
       upperVomThroatRef.current.instanceMatrix.needsUpdate = true;
+      if (vomPortalSignRef.current) vomPortalSignRef.current.instanceMatrix.needsUpdate = true;
+      if (vomCheekWallRef.current) vomCheekWallRef.current.instanceMatrix.needsUpdate = true;
+      if (vomAccessStairsRef.current) vomAccessStairsRef.current.instanceMatrix.needsUpdate = true;
     }
 
     if (wheelchairBayRef.current && showLowerBowl) {
@@ -927,6 +1153,15 @@ export function SeatingBowl({
             />
           </mesh>
 
+          <mesh geometry={geometries.concreteFrontWallGeom} receiveShadow>
+            <meshStandardMaterial
+              color="#64748b"
+              bumpMap={textures.concreteBumpTexture ?? undefined}
+              bumpScale={0.035}
+              roughness={0.86}
+            />
+          </mesh>
+
           <mesh geometry={geometries.balustradeGeom}>
             <meshStandardMaterial
               color="#93c5fd"
@@ -975,31 +1210,30 @@ export function SeatingBowl({
             />
           </instancedMesh>
 
-          {/* Lower Tier Armless Molded Polypropylene Spectator Chairs & LOD 1 Riser Brackets */}
-          <instancedMesh
-            key={`lower-seats-${lodTier}`}
-            ref={lowerSeatsRef}
-            args={[activeSeatProto, undefined, lowerSeatTransforms.length]}
-            castShadow
-            receiveShadow
-          >
-            <meshStandardMaterial roughness={0.44} metalness={0.04} />
-          </instancedMesh>
-          {lodTier === 1 && (
-            <instancedMesh
-              ref={lowerSeatBracketsRef}
-              args={[geometries.seatBracketProto, undefined, lowerSeatTransforms.length]}
-              castShadow
-            >
-              <meshStandardMaterial
-                color="#263140"
-                bumpMap={textures.brushedSteelBumpTexture ?? undefined}
-                bumpScale={0.015}
-                metalness={0.74}
-                roughness={0.34}
+          {/* Lower Tier Frustum-Culled Quadrant Spectator Chairs & Local LOD 1 Riser Brackets */}
+          {NMS_QUADRANT_IDS.map((qId) => {
+            const qLod = effectiveQuadrantLods[qId];
+            return (
+              <QuadrantSeatBatch
+                key={`lower-quad-${qId}`}
+                seats={lowerSeatsByQuadrant[qId]}
+                quadrantLod={qLod}
+                seatProto={getProtoForLod(qLod)}
+                pickingProxyGeom={geometries.seatProtoLod3}
+                bracketProto={geometries.seatBracketProto}
+                seatMaterial={materials.seatMaterial}
+                bracketMaterial={materials.bracketMaterial}
+                selectedSector={selectedSector}
+                selectionEnabled={selectionEnabled}
+                hoverPickingEnabled={hoverPickingEnabled}
+                isOrbitDragging={isOrbitDragging}
+                onPointerDown={handleSeatPointerDown}
+                onPointerMove={handleSeatPointerMove}
+                onPointerOut={handleSeatPointerOut}
+                onClick={handleSeatClick}
               />
-            </instancedMesh>
-          )}
+            );
+          })}
 
           {/* Mid-Tier Hospitality / Corporate Boxes, VIP Recliners & Adani South Pavilion */}
           <group
@@ -1022,7 +1256,7 @@ export function SeatingBowl({
             <instancedMesh
               ref={vipSeatsRef}
               args={[geometries.vipProto, undefined, vipSeatCount]}
-              castShadow
+              receiveShadow
             >
               <meshStandardMaterial color="#1e3a8a" roughness={0.55} metalness={0.12} />
             </instancedMesh>
@@ -1083,7 +1317,7 @@ export function SeatingBowl({
               />
             </mesh>
 
-            <instancedMesh ref={mullionRef} args={[undefined, undefined, 96]} castShadow>
+            <instancedMesh ref={mullionRef} args={[undefined, undefined, 96]}>
               <boxGeometry args={[0.38, g.corporateBoxTopY - g.corporateBoxBottomY + 0.3, 0.7]} />
               <meshStandardMaterial
                 color="#cbd5e1"
@@ -1211,7 +1445,6 @@ export function SeatingBowl({
           <instancedMesh
             ref={rakerFinsRef}
             args={[undefined, undefined, g.structuralBayCount]}
-            castShadow
             receiveShadow
           >
             <boxGeometry args={[1.6, 34, 4.2]} />
@@ -1224,33 +1457,128 @@ export function SeatingBowl({
             />
           </instancedMesh>
 
-          {/* Upper Tier Armless Molded Polypropylene Spectator Chairs & LOD 1 Riser Brackets */}
-          <instancedMesh
-            key={`upper-seats-${lodTier}`}
-            ref={upperSeatsRef}
-            args={[activeSeatProto, undefined, upperSeatTransforms.length]}
-            castShadow
-            receiveShadow
-          >
-            <meshStandardMaterial roughness={0.44} metalness={0.04} />
-          </instancedMesh>
-          {lodTier === 1 && (
-            <instancedMesh
-              ref={upperSeatBracketsRef}
-              args={[geometries.seatBracketProto, undefined, upperSeatTransforms.length]}
-              castShadow
-            >
-              <meshStandardMaterial
-                color="#263140"
-                bumpMap={textures.brushedSteelBumpTexture ?? undefined}
-                bumpScale={0.015}
-                metalness={0.74}
-                roughness={0.34}
+          {/* Upper Tier Frustum-Culled Quadrant Spectator Chairs & Local LOD 1 Riser Brackets */}
+          {NMS_QUADRANT_IDS.map((qId) => {
+            const qLod = effectiveQuadrantLods[qId];
+            return (
+              <QuadrantSeatBatch
+                key={`upper-quad-${qId}`}
+                seats={upperSeatsByQuadrant[qId]}
+                quadrantLod={qLod}
+                seatProto={getProtoForLod(qLod)}
+                pickingProxyGeom={geometries.seatProtoLod3}
+                bracketProto={geometries.seatBracketProto}
+                seatMaterial={materials.seatMaterial}
+                bracketMaterial={materials.bracketMaterial}
+                selectedSector={selectedSector}
+                selectionEnabled={selectionEnabled}
+                hoverPickingEnabled={hoverPickingEnabled}
+                isOrbitDragging={isOrbitDragging}
+                onPointerDown={handleSeatPointerDown}
+                onPointerMove={handleSeatPointerMove}
+                onPointerOut={handleSeatPointerOut}
+                onClick={handleSeatClick}
               />
-            </instancedMesh>
-          )}
+            );
+          })}
+
+          <mesh geometry={geometries.upperTierRetainingGeom} receiveShadow>
+            <meshStandardMaterial
+              color="#475569"
+              bumpMap={textures.concreteBumpTexture ?? undefined}
+              bumpScale={0.035}
+              roughness={0.86}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {/* 48 Vomitory Tunnel Cheek Retaining Walls, Illuminated Overhead Signs & Access Steps */}
+      {(showLowerBowl || showUpperBowl) && (
+        <group>
+          <instancedMesh ref={vomPortalSignRef} args={[undefined, undefined, g.structuralBayCount]}>
+            <boxGeometry args={[3.8, 0.72, 0.24]} />
+            <meshStandardMaterial
+              map={textures.vomitoryPortalSignTexture ?? undefined}
+              color="#ffffff"
+              emissive="#10b981"
+              emissiveMap={textures.vomitoryPortalSignTexture ?? undefined}
+              emissiveIntensity={isFloodlit ? 1.05 : 0.48}
+            />
+          </instancedMesh>
+          <instancedMesh ref={vomCheekWallRef} args={[undefined, undefined, g.structuralBayCount * 2]}>
+            <boxGeometry args={[0.38, 2.2, 4.2]} />
+            <meshStandardMaterial
+              color="#64748b"
+              bumpMap={textures.concreteBumpTexture ?? undefined}
+              bumpScale={0.03}
+              roughness={0.84}
+            />
+          </instancedMesh>
+          <instancedMesh ref={vomAccessStairsRef} args={[undefined, undefined, g.structuralBayCount]} receiveShadow>
+            <boxGeometry args={[3.2, 0.35, 2.6]} />
+            <meshStandardMaterial color="#475569" roughness={0.88} />
+          </instancedMesh>
+        </group>
+      )}
+
+      {/* Single-Instance Interactive Hover & Selection Highlights (LOD-Safe, Zero Neighbor Interference) */}
+      {hoveredSeat && hoveredSeat.seatId !== selectedSeat?.seatId && (
+        <mesh
+          raycast={() => null}
+          geometry={hoveredSeatProto}
+          position={[...hoveredSeat.worldPosition]}
+          rotation={[0, hoveredSeat.rotY, 0]}
+          scale={[1.05, 1.05, 1.05]}
+        >
+          <meshStandardMaterial
+            color="#38bdf8"
+            emissive="#38bdf8"
+            emissiveIntensity={0.85}
+            transparent
+            opacity={0.78}
+            roughness={0.32}
+          />
+        </mesh>
+      )}
+
+      {selectedSeat && (
+        <group>
+          <mesh
+            raycast={() => null}
+            geometry={selectedSeatProto}
+            position={[...selectedSeat.worldPosition]}
+            rotation={[0, selectedSeat.rotY, 0]}
+            scale={[1.08, 1.08, 1.08]}
+          >
+            <meshStandardMaterial
+              color="#10b981"
+              emissive="#34d399"
+              emissiveIntensity={1.15}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh
+            raycast={() => null}
+            position={[
+              selectedSeat.worldPosition[0],
+              selectedSeat.worldPosition[1] + 0.04,
+              selectedSeat.worldPosition[2],
+            ]}
+            rotation={[-Math.PI / 2, 0, 0]}
+          >
+            <ringGeometry args={[0.38, 0.52, 24]} />
+            <meshStandardMaterial
+              color="#34d399"
+              emissive="#10b981"
+              emissiveIntensity={1.2}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
         </group>
       )}
     </group>
   );
 }
+
+export const SeatingBowl = memo(SeatingBowlComponent);

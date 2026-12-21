@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -24,6 +25,16 @@ import {
   NMS_LOD_THRESHOLDS,
   resolveLodFromDistance,
 } from '../utils/lodUtils';
+import {
+  buildSeatSpatialIndex,
+  clampSpectatorHeadLookOffset,
+  computeSpectatorCameraFromSeat,
+  generateNmsSeatCatalog,
+  NMS_QUADRANT_IDS,
+  partitionSeatCatalogByQuadrant,
+  pickNmsSeatByInstanceId,
+  raycastQuadrantSeatsAccelerated,
+} from '../utils/seatSelectionUtils';
 
 describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
   it('preserves original v1 GLB model and verified backup archive unchanged', () => {
@@ -76,16 +87,21 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(provClasses.has('ESTIMATED_GEOMETRY')).toBe(true);
   });
 
-  it('provides 10 camera perspectives covering aerial, exterior gates, concourses, roof/seating close-ups, bowl, pitch, and upper spectator eye-level', () => {
+  it('provides 15 camera perspectives covering stadium overview, ground/pitch, lower/upper tiers, concourses, vomitories, VIP lounge, roof underside, and close inspection', () => {
     expect(NMS_CAMERA_PRESETS.map((p) => p.id)).toEqual([
       'hero_aerial',
       'north_ramp',
       'top_plan',
       'interior_bowl',
       'bowler_runup',
+      'pitch_inspection',
+      'lower_tier_inspection',
+      'upper_tier_inspection',
       'upper_spectator',
       'facade_closeup',
       'concourse_interior',
+      'vomitory_entrance',
+      'vip_club_interior',
       'roof_inspection',
       'seating_inspection',
     ]);
@@ -175,7 +191,142 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     vip.dispose();
   });
 
-  it('renders NmsArchitectTwinViewer cleanly with provenance disclaimers, camera presets, stand sections, concourse layers, and legacy switcher', () => {
+  it('generates globally unique seat IDs and accurately maps Three.js InstancedMesh raycasts across LOD geometries', () => {
+    const lowerCatalog = generateNmsSeatCatalog('LOWER');
+    const upperCatalog = generateNmsSeatCatalog('UPPER');
+    expect(lowerCatalog.length).toBeGreaterThan(10000);
+    expect(upperCatalog.length).toBeGreaterThan(15000);
+
+    const allIds = new Set([
+      ...lowerCatalog.map((s) => s.seatId),
+      ...upperCatalog.map((s) => s.seatId),
+    ]);
+    expect(allIds.size).toBe(lowerCatalog.length + upperCatalog.length);
+
+    // Quadrant partitioning preserves every seat exactly once across E, S, W, N
+    const lowerQuadrants = partitionSeatCatalogByQuadrant(lowerCatalog);
+    const partitionedCount = NMS_QUADRANT_IDS.reduce(
+      (sum, qId) => sum + lowerQuadrants[qId].length,
+      0,
+    );
+    expect(partitionedCount).toBe(lowerCatalog.length);
+    for (const qId of NMS_QUADRANT_IDS) {
+      expect(lowerQuadrants[qId].length).toBeGreaterThan(2000);
+    }
+
+    // Raycast against an actual Three.js InstancedMesh populated with lowerCatalog seats across LODs
+    const targetSeat = lowerCatalog[Math.floor(lowerCatalog.length / 2)];
+    for (const lod of [1, 2, 3] as const) {
+      const geom = buildSpectatorChairShellGeometry(lod);
+      const mat = new THREE.MeshBasicMaterial();
+      const mesh = new THREE.InstancedMesh(geom, mat, lowerCatalog.length);
+      const dummy = new THREE.Object3D();
+
+      for (let i = 0; i < lowerCatalog.length; i++) {
+        const s = lowerCatalog[i];
+        dummy.position.set(...s.worldPosition);
+        dummy.rotation.set(0, s.rotY, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.updateMatrixWorld(true);
+
+      const [sx, sy, sz] = targetSeat.worldPosition;
+      const [fx, , fz] = targetSeat.forwardDirection;
+      const rayOrigin = new THREE.Vector3(sx + fx * 1.4, sy + 0.42, sz + fz * 1.4);
+      const rayDir = new THREE.Vector3(-fx, -0.05, -fz).normalize();
+      const raycaster = new THREE.Raycaster(rayOrigin, rayDir, 0.1, 4);
+      const hits = raycaster.intersectObject(mesh, false);
+
+      expect(hits.length).toBeGreaterThan(0);
+      expect(hits[0].instanceId).toBe(targetSeat.instanceIndex);
+      const picked = pickNmsSeatByInstanceId(lowerCatalog, hits[0].instanceId);
+      expect(picked?.seatId).toBe(targetSeat.seatId);
+
+      geom.dispose();
+      mat.dispose();
+      mesh.dispose();
+    }
+
+    // Spatial bay-bucket raycast matches exact seat instance within East quadrant
+    const eastSeats = lowerQuadrants.E;
+    const eastTargetIdx = Math.floor(eastSeats.length / 2);
+    const eastTarget = eastSeats[eastTargetIdx];
+    const proxyGeom = buildSpectatorChairShellGeometry(3);
+    const matAcc = new THREE.MeshBasicMaterial();
+    const proxyMesh = new THREE.Mesh(proxyGeom, matAcc);
+    const instMesh = new THREE.InstancedMesh(proxyGeom, matAcc, eastSeats.length);
+    const d2 = new THREE.Object3D();
+    for (let i = 0; i < eastSeats.length; i++) {
+      d2.position.set(...eastSeats[i].worldPosition);
+      d2.rotation.set(0, eastSeats[i].rotY, 0);
+      d2.updateMatrix();
+      instMesh.setMatrixAt(i, d2.matrix);
+    }
+    instMesh.instanceMatrix.needsUpdate = true;
+    instMesh.updateMatrixWorld(true);
+    const spatialIdx = buildSeatSpatialIndex(eastSeats);
+    const [ex, ey, ez] = eastTarget.worldPosition;
+    const [efx, , efz] = eastTarget.forwardDirection;
+    const accRay = new THREE.Raycaster(
+      new THREE.Vector3(ex + efx * 1.4, ey + 0.42, ez + efz * 1.4),
+      new THREE.Vector3(-efx, -0.05, -efz).normalize(),
+      0.1,
+      4,
+    );
+    const accHits: THREE.Intersection[] = [];
+    raycastQuadrantSeatsAccelerated(instMesh, spatialIdx, proxyMesh, accRay, accHits);
+    expect(accHits.length).toBeGreaterThan(0);
+    expect(accHits[0].instanceId).toBe(eastTargetIdx);
+    proxyGeom.dispose();
+    matAcc.dispose();
+    instMesh.dispose();
+  });
+
+  it('computes distinct eye-level spectator camera rigs oriented toward the pitch and clamps head-look rotation safely', () => {
+    const lowerCatalog = generateNmsSeatCatalog('LOWER');
+    const upperCatalog = generateNmsSeatCatalog('UPPER');
+
+    const lowerSouthSeat =
+      lowerCatalog.find((s) => s.sectionCode.startsWith('S') && s.rowNumber >= 8) ??
+      lowerCatalog[0];
+    const upperWestSeat =
+      upperCatalog.find((s) => s.sectionCode.startsWith('W') && s.rowNumber >= 12) ??
+      upperCatalog[0];
+
+    const lowerRig = computeSpectatorCameraFromSeat(lowerSouthSeat);
+    const upperRig = computeSpectatorCameraFromSeat(upperWestSeat);
+
+    // Eye position sits ~1.20m above 0.23m seat pan = 1.43m above step tread, shifted forward along seat normal
+    expect(lowerRig.eyePosition[1] - lowerSouthSeat.worldPosition[1]).toBeCloseTo(1.43, 2);
+    expect(upperRig.eyePosition[1] - upperWestSeat.worldPosition[1]).toBeCloseTo(1.43, 2);
+
+    // Initial camera sits 8cm behind eye pivot toward pitch aim, never inside backrest (-0.11m..0)
+    const camToSeatBackDist =
+      (lowerRig.initialCameraPosition[0] - lowerSouthSeat.worldPosition[0]) *
+        lowerSouthSeat.forwardDirection[0] +
+      (lowerRig.initialCameraPosition[2] - lowerSouthSeat.worldPosition[2]) *
+        lowerSouthSeat.forwardDirection[2];
+    expect(camToSeatBackDist).toBeGreaterThan(0.05);
+
+    // Distinct seat locations & tiers produce meaningfully different positions and viewing elevations
+    expect(Math.abs(upperRig.eyePosition[1] - lowerRig.eyePosition[1])).toBeGreaterThan(10);
+    expect(
+      Math.hypot(
+        upperRig.eyePosition[0] - lowerRig.eyePosition[0],
+        upperRig.eyePosition[2] - lowerRig.eyePosition[2],
+      ),
+    ).toBeGreaterThan(80);
+
+    // Head-look offset clamping preserves 0.08m pivot radius and clamps extreme backward/upward drags
+    const extremeOffset = new THREE.Vector3(0, -1, 0);
+    clampSpectatorHeadLookOffset(extremeOffset, upperWestSeat.forwardDirection, 0.08);
+    expect(extremeOffset.length()).toBeCloseTo(0.08, 4);
+  });
+
+  it('renders NmsArchitectTwinViewer cleanly with interaction modes, provenance disclaimers, camera presets, stand sections, concourse layers, and legacy switcher', () => {
     const html = renderToStaticMarkup(
       <NmsArchitectTwinViewer
         onClose={vi.fn()}
@@ -186,18 +337,23 @@ describe('Narendra Modi Stadium Architectural 3D Digital Twin (v2)', () => {
     expect(html).toContain('Narendra Modi Stadium — Architectural Digital Twin');
     expect(html).toContain('ESTIMATED 3D GEOMETRY');
     expect(html).toContain('Architectural Visualization Preview — ESTIMATED 3D Geometry');
+    expect(html).toContain('Explore Stadium');
+    expect(html).toContain('Select Seat');
+    expect(html).toContain('View From Seat');
     expect(html).toContain('Open Legacy Seat Explorer (v1)');
-    expect(html).toContain('Aerial Hero');
+    expect(html).toContain('Stadium Overview');
     expect(html).toContain('North Ramp');
     expect(html).toContain('Facade &amp; Joints');
-    expect(html).toContain('Concourse Walk');
-    expect(html).toContain('Roof Inspection');
+    expect(html).toContain('Interior Concourse');
+    expect(html).toContain('Vomitory Access');
+    expect(html).toContain('VIP Club Lounge');
+    expect(html).toContain('Roof Underside');
     expect(html).toContain('Seating Detail');
     expect(html).toContain('LOD Auto');
     expect(html).toContain('LOD 1');
     expect(html).toContain('LOD 2');
     expect(html).toContain('LOD 3');
-    expect(html).toContain('Pitch Level');
+    expect(html).toContain('Ground Level');
     expect(html).toContain('Spectator View');
     expect(html).toContain('Explore Seating Sections (Estimated)');
     expect(html).toContain('North (Reliance)');

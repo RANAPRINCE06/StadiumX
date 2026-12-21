@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   NMS_ARCHITECTURAL_SPEC,
@@ -26,7 +26,7 @@ interface CricketGroundProps {
  * - Padded boundary cushions (InstancedMesh), drainage apron, and 360° perimeter LED boards
  * - Rail-mounted wind-louvered Sight Screens at North & South ends + South Player Dugouts
  */
-export function CricketGround({
+function CricketGroundComponent({
   visible,
   lodTier,
   textures,
@@ -224,7 +224,7 @@ export function CricketGround({
       {[-10.06, 10.06].map((zPos) => (
         <group key={`wicket-${zPos}`} position={[0, 0.16, zPos]}>
           {[-0.105, 0, 0.105].map((xOffset) => (
-            <mesh key={`stump-${xOffset}`} castShadow position={[xOffset, 0.36, 0]}>
+            <mesh key={`stump-${xOffset}`} position={[xOffset, 0.36, 0]}>
               <cylinderGeometry args={[0.022, 0.022, 0.72, 8]} />
               <meshStandardMaterial color="#f5e6c8" roughness={0.45} />
             </mesh>
@@ -261,7 +261,6 @@ export function CricketGround({
       <instancedMesh
         ref={cushionMeshRef}
         args={[undefined, undefined, cushionCount]}
-        castShadow
         receiveShadow
       >
         <boxGeometry args={[0.52, 0.28, 3.8]} />
@@ -374,3 +373,5 @@ export function CricketGround({
     </group>
   );
 }
+
+export const CricketGround = memo(CricketGroundComponent);

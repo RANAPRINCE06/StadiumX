@@ -256,17 +256,15 @@ interface LayoutProps {
 }
 
 export default function Layout({ children, onLogout }: LayoutProps) {
-  const {
-    currentScreen,
-    setCurrentScreen,
-    user,
-    activeRole,
-    backendRole,
-    backendSyncStatus,
-    toasts,
-    removeToast,
-    triggerSimulatedAlert,
-  } = useAppStore();
+  const currentScreen = useAppStore((s) => s.currentScreen);
+  const setCurrentScreen = useAppStore((s) => s.setCurrentScreen);
+  const user = useAppStore((s) => s.user);
+  const activeRole = useAppStore((s) => s.activeRole);
+  const backendRole = useAppStore((s) => s.backendRole);
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const toasts = useAppStore((s) => s.toasts);
+  const removeToast = useAppStore((s) => s.removeToast);
+  const triggerSimulatedAlert = useAppStore((s) => s.triggerSimulatedAlert);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 

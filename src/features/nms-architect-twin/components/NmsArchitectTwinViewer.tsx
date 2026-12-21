@@ -1,11 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRightLeft,
   Box,
   Camera,
   CheckCircle2,
   Compass,
+  Crosshair,
   Eye,
   Layers,
   Maximize2,
@@ -16,6 +18,7 @@ import {
   Sparkles,
   Sun,
   Sunset,
+  X,
 } from 'lucide-react';
 import { Button, StatusBadge, SurfaceCard } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/utils';
@@ -37,6 +40,11 @@ import {
   type NmsLodMode,
   type NmsLodTier,
 } from '../utils/lodUtils';
+import {
+  computeSpectatorCameraFromSeat,
+  type NmsInteractionMode,
+  type NmsSeatSelectionRecord,
+} from '../utils/seatSelectionUtils';
 import type { CustomCameraFocusTarget } from './NmsArchitectScene';
 
 const LazyNmsArchitectScene = lazy(() => import('./NmsArchitectScene'));
@@ -79,7 +87,7 @@ export interface NmsArchitectTwinViewerProps {
   onSwitchToLegacyReference?: () => void;
 }
 
-export default function NmsArchitectTwinViewer({
+function NmsArchitectTwinViewerComponent({
   onClose,
   onSwitchToLegacyReference,
 }: NmsArchitectTwinViewerProps) {
@@ -98,21 +106,42 @@ export default function NmsArchitectTwinViewer({
   const [selectedSectorId, setSelectedSectorId] = useState<string | null>(null);
   const [lodMode, setLodMode] = useState<NmsLodMode>('auto');
   const [resolvedLodTier, setResolvedLodTier] = useState<NmsLodTier>(2);
+  const [interactionMode, setInteractionMode] =
+    useState<NmsInteractionMode>('explore');
+  const [selectedSeat, setSelectedSeat] =
+    useState<NmsSeatSelectionRecord | null>(null);
+  const [previousSeat, setPreviousSeat] =
+    useState<NmsSeatSelectionRecord | null>(null);
+  const [hoveredSeat, setHoveredSeat] =
+    useState<NmsSeatSelectionRecord | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const webglAvailable = useMemo(() => isWebGlSupported(), []);
 
+  const spectatorRig = useMemo(
+    () => (selectedSeat ? computeSpectatorCameraFromSeat(selectedSeat) : null),
+    [selectedSeat],
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isFullscreen) {
-        setIsFullscreen(false);
+      if (e.key === 'Escape') {
+        if (interactionMode === 'spectator_view') {
+          setInteractionMode('select_seat');
+          setCameraToken((t) => t + 1);
+          return;
+        }
+        if (isFullscreen) {
+          setIsFullscreen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isFullscreen]);
+  }, [interactionMode, isFullscreen]);
 
   const handleSelectCamera = useCallback((presetId: NmsCameraPresetId) => {
+    setInteractionMode((prev) => (prev === 'spectator_view' ? 'explore' : prev));
     setCameraPresetId(presetId);
     setCustomCameraFocus(null);
     setCameraToken((t) => t + 1);
@@ -127,6 +156,7 @@ export default function NmsArchitectTwinViewer({
     }
     const found = NMS_STAND_SECTORS.find((s) => s.id === sectorId);
     if (found) {
+      setInteractionMode((prev) => (prev === 'spectator_view' ? 'select_seat' : prev));
       setSelectedZoneId('seating_bowl');
       setCustomCameraFocus({
         position: found.cameraPosition,
@@ -135,6 +165,88 @@ export default function NmsArchitectTwinViewer({
       setCameraToken((t) => t + 1);
     }
   }, []);
+
+  const handleSetInteractionMode = useCallback(
+    (mode: NmsInteractionMode) => {
+      if (mode === 'spectator_view') {
+        if (!selectedSeat) return;
+        setInteractionMode('spectator_view');
+        setHoveredSeat(null);
+        setCameraToken((t) => t + 1);
+        return;
+      }
+
+      if (mode === 'select_seat') {
+        setLayers((prev) => ({
+          ...prev,
+          lowerBowlAndSuites: true,
+          upperBowlAndFascia: true,
+        }));
+        const farExteriorPresets: readonly NmsCameraPresetId[] = [
+          'hero_aerial',
+          'north_ramp',
+          'top_plan',
+          'facade_closeup',
+          'roof_inspection',
+        ];
+        if (interactionMode === 'spectator_view' || farExteriorPresets.includes(cameraPresetId)) {
+          setCameraPresetId('seating_inspection');
+          setCustomCameraFocus(null);
+        }
+        setInteractionMode('select_seat');
+        setCameraToken((t) => t + 1);
+        return;
+      }
+
+      // Returning to full 3D Explore Stadium
+      setInteractionMode('explore');
+      setCameraToken((t) => t + 1);
+    },
+    [cameraPresetId, interactionMode, selectedSeat],
+  );
+
+  const handleSelectSeatFromScene = useCallback(
+    (seat: NmsSeatSelectionRecord) => {
+      setSelectedSeat((curr) => {
+        if (curr && curr.seatId !== seat.seatId) {
+          setPreviousSeat(curr);
+        }
+        return seat;
+      });
+      setSelectedZoneId('seating_bowl');
+      setInteractionMode((prev) => (prev === 'explore' ? 'select_seat' : prev));
+    },
+    [],
+  );
+
+  const handleComparePreviousSeat = useCallback(() => {
+    if (!previousSeat || !selectedSeat) return;
+    const prev = previousSeat;
+    setPreviousSeat(selectedSeat);
+    setSelectedSeat(prev);
+    if (interactionMode === 'spectator_view') {
+      setCameraToken((t) => t + 1);
+    } else {
+      setCustomCameraFocus({
+        position: [
+          prev.worldPosition[0] + prev.forwardDirection[0] * 11,
+          prev.worldPosition[1] + 4.8,
+          prev.worldPosition[2] + prev.forwardDirection[2] * 11,
+        ],
+        target: prev.worldPosition,
+      });
+      setCameraToken((t) => t + 1);
+    }
+  }, [interactionMode, previousSeat, selectedSeat]);
+
+  const handleClearSeatSelection = useCallback(() => {
+    setSelectedSeat(null);
+    setHoveredSeat(null);
+    if (interactionMode === 'spectator_view') {
+      setInteractionMode('explore');
+      setCameraToken((t) => t + 1);
+    }
+  }, [interactionMode]);
 
   const handleToggleLayer = useCallback((key: keyof NmsLayerVisibility) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -159,240 +271,9 @@ export default function NmsArchitectTwinViewer({
     [cameraPresetId],
   );
 
-  return (
-    <section
-      aria-label="Narendra Modi Stadium Architectural 3D Digital Twin"
-      data-testid="nms-architect-twin-viewer"
-      className={cn(
-        'space-y-5',
-        isFullscreen &&
-          'fixed inset-0 z-50 overflow-y-auto bg-[#050608]/98 backdrop-blur-2xl p-4 sm:p-6',
-      )}
-    >
-      {/* Top Provenance & Architectural Control Header */}
-      <SurfaceCard tone="elevated" padding="md" className="space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge
-                tone="info"
-                dot
-                icon={<Box className="w-3 h-3" aria-hidden="true" />}
-              >
-                Architectural Twin v2 • {NMS_ARCHITECTURAL_SPEC.stadiumCode}
-              </StatusBadge>
-              <StatusBadge
-                tone="warning"
-                icon={<AlertTriangle className="w-3 h-3" aria-hidden="true" />}
-              >
-                ESTIMATED 3D GEOMETRY
-              </StatusBadge>
-            </div>
-            <h2 className="font-headline font-bold text-xl sm:text-2xl text-text-primary tracking-tight">
-              {NMS_ARCHITECTURAL_SPEC.stadiumName} — Architectural Digital Twin
-            </h2>
-            <p className="text-xs sm:text-sm text-text-secondary">
-              {NMS_ARCHITECTURAL_SPEC.city} • Populous / Walter P Moore structural massing, interior concourses &amp; PTFE tensile canopy study
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {onSwitchToLegacyReference && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={onSwitchToLegacyReference}
-              >
-                Open Legacy Seat Explorer (v1)
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setIsFullscreen((v) => !v)}
-              leftIcon={
-                isFullscreen ? (
-                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                )
-              }
-            >
-              {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-            </Button>
-            {onClose && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onClose}
-                leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
-              >
-                Back to Explorer
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Honest Provenance Banner */}
-        <div
-          role="note"
-          className="rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 flex items-start gap-3 text-xs text-[#FEF3C7]"
-        >
-          <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-0.5">
-            <p className="font-semibold text-[#FDE68A]">
-              {NMS_ARCHITECTURAL_SPEC.disclaimerTitle}
-            </p>
-            <p className="text-[#FDE68A]/85 leading-relaxed">
-              {NMS_ARCHITECTURAL_SPEC.disclaimerMessage}
-            </p>
-          </div>
-        </div>
-
-        {/* Lighting Atmosphere, Detail Level (LOD) + Reset Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div
-              role="group"
-              aria-label="Atmosphere lighting mode"
-              className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
-            >
-              {(
-                [
-                  { id: 'daylight', icon: Sun },
-                  { id: 'sunset', icon: Sunset },
-                  { id: 'night', icon: Moon },
-                ] as const
-              ).map((opt) => {
-                const Icon = opt.icon;
-                const active = lightingMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setLightingMode(opt.id)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
-                      active
-                        ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
-                        : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
-                    )}
-                  >
-                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{LIGHTING_PRESET_CONFIG[opt.id].label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              role="group"
-              aria-label="Geometric level of detail"
-              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
-            >
-              {(
-                [
-                  { id: 'auto', label: 'LOD Auto' },
-                  { id: 1, label: 'LOD 1' },
-                  { id: 2, label: 'LOD 2' },
-                  { id: 3, label: 'LOD 3' },
-                ] as const
-              ).map((opt) => {
-                const active = lodMode === opt.id;
-                return (
-                  <button
-                    key={String(opt.id)}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setLodMode(opt.id)}
-                    className={cn(
-                      'rounded-full px-2.5 py-1.5 font-mono text-[11px] font-medium transition-all cursor-pointer',
-                      active
-                        ? 'bg-[#10B981]/20 border border-[#10B981]/50 text-[#A7F3D0] font-semibold'
-                        : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleSelectCamera(cameraPresetId)}
-            leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
-          >
-            Recenter Camera
-          </Button>
-        </div>
-      </SurfaceCard>
-
-      {/* Main 3D Architectural Canvas Viewport */}
-      {!webglAvailable ? (
-        <SurfaceCard tone="default" padding="lg" className="text-center space-y-3">
-          <AlertTriangle className="w-7 h-7 text-[#F59E0B] mx-auto" aria-hidden="true" />
-          <h3 className="font-headline font-bold text-base text-text-primary">
-            WebGL Renderer Unavailable in Current Environment
-          </h3>
-          <p className="text-xs text-text-secondary max-w-lg mx-auto">
-            An interactive WebGL context could not be created in this browser or test runner. Switch to a WebGL-enabled browser to explore the 3D scene.
-          </p>
-        </SurfaceCard>
-      ) : (
-        <div className="relative">
-          <Suspense
-            fallback={
-              <div className="h-[560px] lg:h-[640px] w-full rounded-3xl border border-white/[0.1] bg-[#07090D] flex flex-col items-center justify-center gap-3 text-center p-6">
-                <span className="w-9 h-9 rounded-full border-2 border-[#10B981] border-t-transparent animate-spin" />
-                <p className="font-mono text-xs uppercase tracking-widest text-[#6EE7B7]">
-                  Building Narendra Modi Stadium Architectural Scene...
-                </p>
-              </div>
-            }
-          >
-            <LazyNmsArchitectScene
-              cameraPresetId={cameraPresetId}
-              cameraToken={cameraToken}
-              customCameraFocus={customCameraFocus}
-              lightingMode={lightingMode}
-              lodMode={lodMode}
-              onResolvedLodChange={setResolvedLodTier}
-              layers={layers}
-              selectedZoneId={selectedZoneId}
-              selectedSectorId={selectedSectorId}
-              onSelectZone={setSelectedZoneId}
-              heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
-            />
-          </Suspense>
-
-          {/* Floating Viewport Camera & LOD Badge */}
-          <div className="pointer-events-none absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-white/[0.12] px-3.5 py-1.5 flex items-center gap-2 text-xs text-text-primary">
-              <Camera className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-              <span className="font-medium">
-                {selectedSector ? selectedSector.label : activePreset.label}
-              </span>
-              <span className="text-white/25">•</span>
-              <span className="font-mono text-[11px] text-text-secondary">
-                Drag to orbit • Scroll to zoom • Click structures to inspect
-              </span>
-            </div>
-            <div
-              data-testid="nms-lod-badge"
-              className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-[#10B981]/40 px-3 py-1.5 font-mono text-[11px] text-[#A7F3D0]"
-            >
-              {getLodBadgeLabel(lodMode === 'auto' ? resolvedLodTier : lodMode)}
-              {lodMode === 'auto' ? ' (Auto)' : ' (Locked)'}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Camera Perspectives, Directional Stand Explorer & Structural Layers */}
+  // Memoize bottom camera/sector/layer & inspector panels independently of hoveredSeat & LOD ticks
+  const cameraAndInspectorPanels = useMemo(
+    () => (
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <SurfaceCard tone="default" padding="md" className="xl:col-span-7 space-y-5">
           <div className="space-y-3">
@@ -446,7 +327,6 @@ export default function NmsArchitectTwinViewer({
             </p>
           </div>
 
-          {/* Interactive Directional Stand Explorer */}
           <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
@@ -492,7 +372,6 @@ export default function NmsArchitectTwinViewer({
             </div>
           </div>
 
-          {/* Structural & Operational Layer Visibility Toggles */}
           <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
             <div className="flex items-center gap-2 text-xs font-headline font-bold uppercase tracking-wider text-text-primary">
               <Layers className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
@@ -533,7 +412,6 @@ export default function NmsArchitectTwinViewer({
           </div>
         </SurfaceCard>
 
-        {/* Architectural Feature & Provenance Inspector */}
         <SurfaceCard tone="default" padding="md" className="xl:col-span-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -633,6 +511,467 @@ export default function NmsArchitectTwinViewer({
           </div>
         </SurfaceCard>
       </div>
+    ),
+    [
+      activePreset,
+      cameraPresetId,
+      handleSelectCamera,
+      handleSelectSector,
+      handleToggleLayer,
+      layers,
+      selectedSector,
+      selectedSectorId,
+      selectedZone,
+    ],
+  );
+
+  return (
+    <section
+      aria-label="Narendra Modi Stadium Architectural 3D Digital Twin"
+      data-testid="nms-architect-twin-viewer"
+      className={cn(
+        'space-y-5',
+        isFullscreen &&
+          'fixed inset-0 z-50 overflow-y-auto bg-[#050608]/98 backdrop-blur-2xl p-4 sm:p-6',
+      )}
+    >
+      {/* Top Provenance & Architectural Control Header */}
+      <SurfaceCard tone="elevated" padding="md" className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                tone="info"
+                dot
+                icon={<Box className="w-3 h-3" aria-hidden="true" />}
+              >
+                Architectural Twin v2 • {NMS_ARCHITECTURAL_SPEC.stadiumCode}
+              </StatusBadge>
+              <StatusBadge
+                tone="warning"
+                icon={<AlertTriangle className="w-3 h-3" aria-hidden="true" />}
+              >
+                ESTIMATED 3D GEOMETRY
+              </StatusBadge>
+            </div>
+            <h2 className="font-headline font-bold text-xl sm:text-2xl text-text-primary tracking-tight">
+              {NMS_ARCHITECTURAL_SPEC.stadiumName} — Architectural Digital Twin
+            </h2>
+            <p className="text-xs sm:text-sm text-text-secondary">
+              {NMS_ARCHITECTURAL_SPEC.city} • Populous / Walter P Moore structural massing, interior concourses &amp; PTFE tensile canopy study
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onSwitchToLegacyReference && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={onSwitchToLegacyReference}
+              >
+                Open Legacy Seat Explorer (v1)
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsFullscreen((v) => !v)}
+              leftIcon={
+                isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                )
+              }
+            >
+              {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            </Button>
+            {onClose && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onClose}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
+              >
+                Back to Explorer
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Honest Provenance Banner */}
+        <div
+          role="note"
+          className="rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-4 py-3 flex items-start gap-3 text-xs text-[#FEF3C7]"
+        >
+          <ShieldAlert className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-semibold text-[#FDE68A]">
+              {NMS_ARCHITECTURAL_SPEC.disclaimerTitle}
+            </p>
+            <p className="text-[#FDE68A]/85 leading-relaxed">
+              {NMS_ARCHITECTURAL_SPEC.disclaimerMessage}
+            </p>
+          </div>
+        </div>
+
+        {/* Interaction Mode, Lighting Atmosphere, Detail Level (LOD) + Reset Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Primary 3D Experience Modes */}
+            <div
+              role="group"
+              aria-label="3D interaction mode"
+              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-[#10B981]/35 bg-[#07090D] p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={interactionMode === 'explore'}
+                onClick={() => handleSetInteractionMode('explore')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer',
+                  interactionMode === 'explore'
+                    ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                )}
+              >
+                <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Explore Stadium</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={interactionMode === 'select_seat'}
+                onClick={() => handleSetInteractionMode('select_seat')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer',
+                  interactionMode === 'select_seat'
+                    ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                )}
+              >
+                <Crosshair className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Select Seat</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={interactionMode === 'spectator_view'}
+                disabled={!selectedSeat}
+                onClick={() => handleSetInteractionMode('spectator_view')}
+                title={
+                  selectedSeat
+                    ? `View from ${selectedSeat.seatId}`
+                    : 'Click any chair in the 3D bowl first'
+                }
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all',
+                  !selectedSeat && 'opacity-45 cursor-not-allowed text-text-secondary',
+                  selectedSeat &&
+                    interactionMode === 'spectator_view' &&
+                    'bg-[#10B981] text-[#03140D] font-semibold shadow-sm cursor-pointer',
+                  selectedSeat &&
+                    interactionMode !== 'spectator_view' &&
+                    'text-[#A7F3D0] hover:bg-white/[0.06] cursor-pointer',
+                )}
+              >
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>View From Seat</span>
+              </button>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Atmosphere lighting mode"
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
+            >
+              {(
+                [
+                  { id: 'daylight', icon: Sun },
+                  { id: 'sunset', icon: Sunset },
+                  { id: 'night', icon: Moon },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = lightingMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setLightingMode(opt.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all cursor-pointer',
+                      active
+                        ? 'bg-[#10B981] text-[#03140D] font-semibold shadow-sm'
+                        : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                    )}
+                  >
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{LIGHTING_PRESET_CONFIG[opt.id].label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Geometric level of detail"
+              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-white/[0.1] bg-[#07090D] p-1"
+            >
+              {(
+                [
+                  { id: 'auto', label: 'LOD Auto' },
+                  { id: 1, label: 'LOD 1' },
+                  { id: 2, label: 'LOD 2' },
+                  { id: 3, label: 'LOD 3' },
+                ] as const
+              ).map((opt) => {
+                const active = lodMode === opt.id;
+                return (
+                  <button
+                    key={String(opt.id)}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setLodMode(opt.id)}
+                    className={cn(
+                      'rounded-full px-2.5 py-1.5 font-mono text-[11px] font-medium transition-all cursor-pointer',
+                      active
+                        ? 'bg-[#10B981]/20 border border-[#10B981]/50 text-[#A7F3D0] font-semibold'
+                        : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.05]',
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              interactionMode === 'spectator_view'
+                ? handleSetInteractionMode('explore')
+                : handleSelectCamera(cameraPresetId)
+            }
+            leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+          >
+            {interactionMode === 'spectator_view'
+              ? 'Return to 3D Exploration'
+              : 'Recenter Camera'}
+          </Button>
+        </div>
+      </SurfaceCard>
+
+      {/* Main 3D Architectural Canvas Viewport */}
+      {!webglAvailable ? (
+        <SurfaceCard tone="default" padding="lg" className="text-center space-y-3">
+          <AlertTriangle className="w-7 h-7 text-[#F59E0B] mx-auto" aria-hidden="true" />
+          <h3 className="font-headline font-bold text-base text-text-primary">
+            WebGL Renderer Unavailable in Current Environment
+          </h3>
+          <p className="text-xs text-text-secondary max-w-lg mx-auto">
+            An interactive WebGL context could not be created in this browser or test runner. Switch to a WebGL-enabled browser to explore the 3D scene.
+          </p>
+        </SurfaceCard>
+      ) : (
+        <div className="relative">
+          <Suspense
+            fallback={
+              <div className="h-[560px] lg:h-[640px] w-full rounded-3xl border border-white/[0.1] bg-[#07090D] flex flex-col items-center justify-center gap-3 text-center p-6">
+                <span className="w-9 h-9 rounded-full border-2 border-[#10B981] border-t-transparent animate-spin" />
+                <p className="font-mono text-xs uppercase tracking-widest text-[#6EE7B7]">
+                  Building Narendra Modi Stadium Architectural Scene...
+                </p>
+              </div>
+            }
+          >
+            <LazyNmsArchitectScene
+              cameraPresetId={cameraPresetId}
+              cameraToken={cameraToken}
+              customCameraFocus={customCameraFocus}
+              interactionMode={interactionMode}
+              spectatorRig={spectatorRig}
+              lightingMode={lightingMode}
+              lodMode={lodMode}
+              onResolvedLodChange={setResolvedLodTier}
+              layers={layers}
+              selectedZoneId={selectedZoneId}
+              selectedSectorId={selectedSectorId}
+              selectedSeat={selectedSeat}
+              hoveredSeat={hoveredSeat}
+              onSelectZone={setSelectedZoneId}
+              onHoverSeat={setHoveredSeat}
+              onSelectSeat={handleSelectSeatFromScene}
+              heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
+            />
+          </Suspense>
+
+          {/* Floating Viewport Camera & LOD Badge */}
+          <div className="pointer-events-none absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-white/[0.12] px-3.5 py-1.5 flex items-center gap-2 text-xs text-text-primary">
+              <Camera className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+              <span className="font-medium">
+                {interactionMode === 'spectator_view' && selectedSeat
+                  ? `Spectator Eye View • ${selectedSeat.seatId}`
+                  : selectedSector
+                    ? selectedSector.label
+                    : activePreset.label}
+              </span>
+              <span className="text-white/25">•</span>
+              <span className="font-mono text-[11px] text-text-secondary">
+                {interactionMode === 'spectator_view'
+                  ? 'Drag to look around from this seat'
+                  : 'Drag to orbit • Scroll to zoom • Click any chair to select'}
+              </span>
+            </div>
+            <div
+              data-testid="nms-lod-badge"
+              className="rounded-full bg-[#050608]/82 backdrop-blur-xl border border-[#10B981]/40 px-3 py-1.5 font-mono text-[11px] text-[#A7F3D0]"
+            >
+              {getLodBadgeLabel(lodMode === 'auto' ? resolvedLodTier : lodMode)}
+              {lodMode === 'auto' ? ' (Auto)' : ' (Locked)'}
+            </div>
+          </div>
+
+          {/* Floating Hovered Chair Tooltip */}
+          {hoveredSeat && (
+            <div
+              role="status"
+              data-testid="nms-seat-hover-tooltip"
+              className="pointer-events-none absolute bottom-4 left-4 rounded-2xl bg-[#050608]/90 backdrop-blur-xl border border-[#38BDF8]/45 px-3.5 py-2 text-xs shadow-lg"
+            >
+              <div className="font-mono text-[11px] font-semibold text-[#7DD3FC]">
+                {hoveredSeat.seatId}
+              </div>
+              <div className="text-[11px] text-text-secondary">
+                {hoveredSeat.tier === 'LOWER' ? 'Lower Tier' : 'Upper Tier'} •{' '}
+                {hoveredSeat.standLabel} • Row {hoveredSeat.rowNumber}, Seat{' '}
+                {hoveredSeat.seatNumber}
+              </div>
+            </div>
+          )}
+
+          {/* Compact Selected Seat HUD Overlay Panel */}
+          {selectedSeat && (
+            <div
+              data-testid="nms-selected-seat-panel"
+              className="mt-3 lg:mt-0 lg:absolute lg:bottom-4 lg:right-4 w-full lg:w-[320px] rounded-2xl border border-[#10B981]/45 bg-[#060A10]/92 backdrop-blur-2xl p-4 shadow-2xl space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 text-[#A7F3D0]">
+                      {selectedSeat.tier === 'LOWER' ? 'Lower Tier' : 'Upper Tier'}
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-[#FDE68A]">
+                      ESTIMATED
+                    </span>
+                  </div>
+                  <h4 className="font-headline font-bold text-sm text-text-primary truncate pt-1">
+                    {NMS_ARCHITECTURAL_SPEC.stadiumName}
+                  </h4>
+                  <p className="font-mono text-[11px] text-[#34D399] truncate">
+                    {selectedSeat.seatId}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Clear selected seat"
+                  onClick={handleClearSeatSelection}
+                  className="rounded-full p-1 text-text-secondary hover:text-text-primary hover:bg-white/[0.08] cursor-pointer"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] border-t border-white/[0.08] pt-2.5">
+                <div>
+                  <span className="block text-text-secondary">Stand / Section</span>
+                  <span className="font-medium text-text-primary">
+                    {selectedSeat.standLabel} ({selectedSeat.sectionCode})
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-text-secondary">Row / Seat</span>
+                  <span className="font-mono font-semibold text-text-primary">
+                    Row {selectedSeat.rowNumber} • Seat {selectedSeat.seatNumber}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-text-secondary">Seat Coords (Est.)</span>
+                  <span className="font-mono text-text-primary">
+                    {selectedSeat.worldPosition[0].toFixed(1)},{' '}
+                    {selectedSeat.worldPosition[1].toFixed(1)},{' '}
+                    {selectedSeat.worldPosition[2].toFixed(1)}m
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-text-secondary">Camera Mode</span>
+                  <span className="font-mono text-[#A7F3D0]">
+                    {interactionMode === 'spectator_view'
+                      ? 'View From Seat'
+                      : interactionMode === 'select_seat'
+                        ? 'Select Seat'
+                        : 'Explore Stadium'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
+                {interactionMode === 'spectator_view' ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    onClick={() => handleSetInteractionMode('explore')}
+                    leftIcon={<RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
+                  >
+                    Return to 3D Exploration
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    onClick={() => handleSetInteractionMode('spectator_view')}
+                    leftIcon={<Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                  >
+                    View From This Seat
+                  </Button>
+                )}
+
+                <div className="flex items-center gap-2">
+                  {previousSeat && previousSeat.seatId !== selectedSeat.seatId && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      fullWidth
+                      onClick={handleComparePreviousSeat}
+                      leftIcon={<ArrowRightLeft className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+                    >
+                      Compare Previous Seat
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleClearSeatSelection}
+                  >
+                    Clear Selection
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Camera Perspectives, Directional Stand Explorer & Structural Layers */}
+      {cameraAndInspectorPanels}
     </section>
   );
 }
+
+const NmsArchitectTwinViewer = memo(NmsArchitectTwinViewerComponent);
+export default NmsArchitectTwinViewer;

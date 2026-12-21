@@ -26,6 +26,10 @@ export interface NmsProceduralTextureSet {
   louverCladdingTexture: THREE.CanvasTexture | null;
   concourseSignConcessionTexture: THREE.CanvasTexture | null;
   concourseSignRestroomTexture: THREE.CanvasTexture | null;
+  concourseMenuBoardTexture: THREE.CanvasTexture | null;
+  sectionDirectoryTexture: THREE.CanvasTexture | null;
+  vomitoryPortalSignTexture: THREE.CanvasTexture | null;
+  rubberWalkwayTexture: THREE.CanvasTexture | null;
   exitSignTexture: THREE.CanvasTexture | null;
   gateBannerTexture: THREE.CanvasTexture | null;
   scoreboardDisplayTexture: THREE.CanvasTexture | null;
@@ -55,6 +59,25 @@ export function createNmsProceduralTextures(): NmsProceduralTextureSet {
     '#38bdf8',
     '#f8fafc',
   );
+  const concourseMenuBoardTexture = buildSignTexture(
+    'CONCOURSE GRILL • HYDRATION',
+    '#0f172a',
+    '#f59e0b',
+    '#f8fafc',
+  );
+  const sectionDirectoryTexture = buildSignTexture(
+    'BLOCKS N • E • S • W  ↑',
+    '#111827',
+    '#e85d1a',
+    '#f8fafc',
+  );
+  const vomitoryPortalSignTexture = buildSignTexture(
+    'BOWL ACCESS • SEATING',
+    '#090d16',
+    '#10b981',
+    '#d1fae5',
+  );
+  const rubberWalkwayTexture = buildRubberWalkwayTexture();
   const exitSignTexture = buildSignTexture('EXIT →', '#052e16', '#22c55e', '#dcfce7');
   const gateBannerTexture = buildSignTexture(
     'GATE ENTRY • SCAN PASS',
@@ -77,6 +100,10 @@ export function createNmsProceduralTextures(): NmsProceduralTextureSet {
     louverCladdingTexture,
     concourseSignConcessionTexture,
     concourseSignRestroomTexture,
+    concourseMenuBoardTexture,
+    sectionDirectoryTexture,
+    vomitoryPortalSignTexture,
+    rubberWalkwayTexture,
     exitSignTexture,
     gateBannerTexture,
     scoreboardDisplayTexture,
@@ -95,6 +122,10 @@ export function createNmsProceduralTextures(): NmsProceduralTextureSet {
     louverCladdingTexture,
     concourseSignConcessionTexture,
     concourseSignRestroomTexture,
+    concourseMenuBoardTexture,
+    sectionDirectoryTexture,
+    vomitoryPortalSignTexture,
+    rubberWalkwayTexture,
     exitSignTexture,
     gateBannerTexture,
     scoreboardDisplayTexture,
@@ -509,6 +540,31 @@ function buildPerimeterLedTexture(): THREE.CanvasTexture | null {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.repeat.set(6, 1);
+  return texture;
+}
+
+function buildRubberWalkwayTexture(): THREE.CanvasTexture | null {
+  const canvas = createCanvas(256, 256);
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.fillStyle = '#181e29';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 0; y < 256; y += 8) {
+    ctx.fillStyle = y % 16 === 0 ? '#242c3c' : '#11161f';
+    ctx.fillRect(0, y, 256, 4);
+  }
+  ctx.strokeStyle = 'rgba(232,93,26,0.22)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 252, 252);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(36, 2);
   return texture;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import {
   NMS_ARCHITECTURAL_SPEC,
@@ -26,7 +26,7 @@ interface InteriorConcourseProps {
  * - 8 Panoramic glazed elevator shafts & external switchback stair core towers
  * - 4 Cardinal ticket-scanning turnstile gate arrays (Gates 1-4)
  */
-export function InteriorConcourse({
+function InteriorConcourseComponent({
   visible,
   lightingMode,
   lodTier,
@@ -39,12 +39,19 @@ export function InteriorConcourse({
   const isNight = lightingMode !== 'daylight';
 
   const concourseColumnRef = useRef<THREE.InstancedMesh | null>(null);
+  const concourseBeamRef = useRef<THREE.InstancedMesh | null>(null);
+  const glassPartitionRef = useRef<THREE.InstancedMesh | null>(null);
   const kioskBodyRef = useRef<THREE.InstancedMesh | null>(null);
   const kioskSignRef = useRef<THREE.InstancedMesh | null>(null);
+  const menuBoardRef = useRef<THREE.InstancedMesh | null>(null);
   const servingCounterRef = useRef<THREE.InstancedMesh | null>(null);
+  const queueRailRef = useRef<THREE.InstancedMesh | null>(null);
   const restroomPortalRef = useRef<THREE.InstancedMesh | null>(null);
   const restroomSignRef = useRef<THREE.InstancedMesh | null>(null);
+  const fireDoorRef = useRef<THREE.InstancedMesh | null>(null);
   const exitSignRef = useRef<THREE.InstancedMesh | null>(null);
+  const directoryDisplayRef = useRef<THREE.InstancedMesh | null>(null);
+  const waitingBenchRef = useRef<THREE.InstancedMesh | null>(null);
   const turnstilePedestalRef = useRef<THREE.InstancedMesh | null>(null);
   const turnstileArmRef = useRef<THREE.InstancedMesh | null>(null);
   const turnstileBannerRef = useRef<THREE.InstancedMesh | null>(null);
@@ -63,11 +70,24 @@ export function InteriorConcourse({
     return geom;
   }, [g]);
 
+  const rubberCorridorGeom = useMemo(() => {
+    const geom = new THREE.RingGeometry(
+      g.upperBowlOuterRadiusX - 1.5,
+      g.yColumnBaseRadiusX - 1.0,
+      96,
+      1,
+    );
+    geom.rotateX(-Math.PI / 2);
+    geom.scale(1, 1, g.bowlAspectZ);
+    return geom;
+  }, [g]);
+
   useEffect(() => {
     return () => {
       concourseCeilingGeom.dispose();
+      rubberCorridorGeom.dispose();
     };
-  }, [concourseCeilingGeom]);
+  }, [concourseCeilingGeom, rubberCorridorGeom]);
 
   // 8 Panoramic elevator & switchback stair circulation towers linking Podium (8.5m) to Upper Concourse (24.8m)
   const coreTowerAngles = useMemo(
@@ -91,25 +111,39 @@ export function InteriorConcourse({
     if (!visible) return;
     const dummy = new THREE.Object3D();
 
-    // 48 Interior Arcade Concourse Support Columns & Soffit Luminaire Strips
+    // 48 Interior Arcade Concourse Support Columns, Structural Ceiling Beams & Soffit Luminaire Strips
     if (concourseColumnRef.current) {
       const rx = g.upperBowlOuterRadiusX - 2.5;
       for (let i = 0; i < 48; i++) {
         const theta = ((i + 0.5) / 48) * Math.PI * 2;
+        const cos = Math.cos(theta);
+        const sin = Math.sin(theta);
         dummy.position.set(
-          Math.cos(theta) * rx,
+          cos * rx,
           g.podiumDeckY + 4.4,
-          Math.sin(theta) * rx * g.bowlAspectZ,
+          sin * rx * g.bowlAspectZ,
         );
         dummy.rotation.set(0, -theta, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         concourseColumnRef.current.setMatrixAt(i, dummy.matrix);
 
+        if (concourseBeamRef.current) {
+          dummy.position.set(
+            cos * (rx + 3.2),
+            g.podiumDeckY + 8.38,
+            sin * (rx + 3.2) * g.bowlAspectZ,
+          );
+          dummy.rotation.set(0, -theta, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          concourseBeamRef.current.setMatrixAt(i, dummy.matrix);
+        }
+
         if (luminairePodRef.current) {
-          const lx = Math.cos(theta) * (rx + 4.2);
-          const lz = Math.sin(theta) * (rx + 4.2) * g.bowlAspectZ;
-          dummy.position.set(lx, g.podiumDeckY + 8.32, lz);
+          const lx = cos * (rx + 4.2);
+          const lz = sin * (rx + 4.2) * g.bowlAspectZ;
+          dummy.position.set(lx, g.podiumDeckY + 8.22, lz);
           dummy.rotation.set(0, -theta + Math.PI / 2, 0);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
@@ -117,10 +151,48 @@ export function InteriorConcourse({
         }
       }
       concourseColumnRef.current.instanceMatrix.needsUpdate = true;
+      if (concourseBeamRef.current) concourseBeamRef.current.instanceMatrix.needsUpdate = true;
       if (luminairePodRef.current) luminairePodRef.current.instanceMatrix.needsUpdate = true;
     }
 
-    // 12 Food & Beverage Outlet Kiosks spaced evenly around podium concourse promenade
+    // 24 Glazed Acoustic Corridor Partitions, Directory Info Totems & Spectator Waiting Benches
+    if (glassPartitionRef.current && directoryDisplayRef.current && waitingBenchRef.current) {
+      const rx = g.upperBowlOuterRadiusX + 1.2;
+      for (let i = 0; i < 24; i++) {
+        const theta = ((i + 0.12) / 24) * Math.PI * 2;
+        const cos = Math.cos(theta);
+        const sin = Math.sin(theta);
+
+        dummy.position.set(cos * rx, g.podiumDeckY + 1.75, sin * rx * g.bowlAspectZ);
+        dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        glassPartitionRef.current.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(
+          cos * (rx - 1.8),
+          g.podiumDeckY + 2.15,
+          sin * (rx - 1.8) * g.bowlAspectZ,
+        );
+        dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+        dummy.updateMatrix();
+        directoryDisplayRef.current.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(
+          cos * (rx + 4.8),
+          g.podiumDeckY + 0.34,
+          sin * (rx + 4.8) * g.bowlAspectZ,
+        );
+        dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+        dummy.updateMatrix();
+        waitingBenchRef.current.setMatrixAt(i, dummy.matrix);
+      }
+      glassPartitionRef.current.instanceMatrix.needsUpdate = true;
+      directoryDisplayRef.current.instanceMatrix.needsUpdate = true;
+      waitingBenchRef.current.instanceMatrix.needsUpdate = true;
+    }
+
+    // 12 Food & Beverage Outlet Kiosks + Digital Menu Boards + Stainless Queue Rails
     if (kioskBodyRef.current && kioskSignRef.current) {
       const rx = g.upperBowlOuterRadiusX - 4.5;
       for (let i = 0; i < 12; i++) {
@@ -139,6 +211,13 @@ export function InteriorConcourse({
         dummy.updateMatrix();
         kioskSignRef.current.setMatrixAt(i, dummy.matrix);
 
+        if (menuBoardRef.current) {
+          dummy.position.set(cos * (rx + 2.25), g.podiumDeckY + 2.55, sin * (rx + 2.25) * g.bowlAspectZ);
+          dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+          dummy.updateMatrix();
+          menuBoardRef.current.setMatrixAt(i, dummy.matrix);
+        }
+
         if (lodTier === 1 && servingCounterRef.current) {
           const cx = cos * (rx + 2.7);
           const cz = sin * (rx + 2.7) * g.bowlAspectZ;
@@ -147,6 +226,13 @@ export function InteriorConcourse({
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           servingCounterRef.current.setMatrixAt(i, dummy.matrix);
+
+          if (queueRailRef.current) {
+            dummy.position.set(cos * (rx + 4.4), g.podiumDeckY + 0.92, sin * (rx + 4.4) * g.bowlAspectZ);
+            dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+            dummy.updateMatrix();
+            queueRailRef.current.setMatrixAt(i, dummy.matrix);
+          }
 
           if (stanchionRef.current) {
             for (let s = 0; s < 4; s++) {
@@ -164,17 +250,21 @@ export function InteriorConcourse({
       }
       kioskBodyRef.current.instanceMatrix.needsUpdate = true;
       kioskSignRef.current.instanceMatrix.needsUpdate = true;
+      if (menuBoardRef.current) menuBoardRef.current.instanceMatrix.needsUpdate = true;
       if (servingCounterRef.current) servingCounterRef.current.instanceMatrix.needsUpdate = true;
+      if (queueRailRef.current) queueRailRef.current.instanceMatrix.needsUpdate = true;
       if (stanchionRef.current) stanchionRef.current.instanceMatrix.needsUpdate = true;
     }
 
-    // 12 Restroom & Facility Service Blocks + Illuminated Exit Signs interleaved between F&B outlets
+    // 12 Restroom & Facility Service Blocks + Steel Fire-Exit Doors & Exit Signs
     if (restroomPortalRef.current && restroomSignRef.current && exitSignRef.current) {
       const rx = g.upperBowlOuterRadiusX - 4.5;
       for (let i = 0; i < 12; i++) {
         const theta = ((i + 0.75) / 12) * Math.PI * 2;
-        const x = Math.cos(theta) * rx;
-        const z = Math.sin(theta) * rx * g.bowlAspectZ;
+        const cos = Math.cos(theta);
+        const sin = Math.sin(theta);
+        const x = cos * rx;
+        const z = sin * rx * g.bowlAspectZ;
         dummy.position.set(x, g.podiumDeckY + 1.9, z);
         dummy.rotation.set(0, -theta + Math.PI / 2, 0);
         dummy.scale.set(1, 1, 1);
@@ -185,11 +275,18 @@ export function InteriorConcourse({
         dummy.updateMatrix();
         restroomSignRef.current.setMatrixAt(i, dummy.matrix);
 
-        // Emergency exit green sign mounted outward toward circulation walkway
+        if (fireDoorRef.current) {
+          dummy.position.set(cos * (rx + 4.2), g.podiumDeckY + 1.2, sin * (rx + 4.2) * g.bowlAspectZ);
+          dummy.rotation.set(0, -theta + Math.PI / 2, 0);
+          dummy.updateMatrix();
+          fireDoorRef.current.setMatrixAt(i, dummy.matrix);
+        }
+
+        // Emergency exit green sign mounted above fire-exit portal
         dummy.position.set(
-          Math.cos(theta) * (rx + 4.2),
-          g.podiumDeckY + 3.6,
-          Math.sin(theta) * (rx + 4.2) * g.bowlAspectZ,
+          cos * (rx + 4.2),
+          g.podiumDeckY + 3.1,
+          sin * (rx + 4.2) * g.bowlAspectZ,
         );
         dummy.rotation.set(0, -theta + Math.PI / 2, 0);
         dummy.updateMatrix();
@@ -197,6 +294,7 @@ export function InteriorConcourse({
       }
       restroomPortalRef.current.instanceMatrix.needsUpdate = true;
       restroomSignRef.current.instanceMatrix.needsUpdate = true;
+      if (fireDoorRef.current) fireDoorRef.current.instanceMatrix.needsUpdate = true;
       exitSignRef.current.instanceMatrix.needsUpdate = true;
     }
 
@@ -255,7 +353,7 @@ export function InteriorConcourse({
         onSelectZone('concourse_amenities');
       }}
     >
-      {/* Internal Concourse Corridor Soffit Ceiling */}
+      {/* Internal Concourse Corridor Soffit Ceiling & Ribbed Rubber Circulation Runner */}
       <mesh
         position={[0, g.podiumDeckY + 8.6, 0]}
         geometry={concourseCeilingGeom}
@@ -263,14 +361,28 @@ export function InteriorConcourse({
       >
         <meshStandardMaterial
           color="#1e293b"
-          roughness={0.7}
+          bumpMap={textures.concreteBumpTexture ?? undefined}
+          bumpScale={0.025}
+          roughness={0.78}
           emissive={isHighlighted ? '#10b981' : '#334155'}
-          emissiveIntensity={isNight ? 0.25 : 0.08}
+          emissiveIntensity={isNight ? 0.22 : 0.06}
           side={THREE.DoubleSide}
         />
       </mesh>
+      <mesh
+        position={[0, g.podiumDeckY + 0.035, 0]}
+        geometry={rubberCorridorGeom}
+        receiveShadow
+      >
+        <meshStandardMaterial
+          map={textures.rubberWalkwayTexture ?? undefined}
+          color="#262f3d"
+          roughness={0.82}
+          metalness={0.05}
+        />
+      </mesh>
 
-      {/* Arcade Support Pillars & Soffit LED Luminaires */}
+      {/* Arcade Support Pillars, Radial Structural Ceiling Beams & Soffit LED Luminaires */}
       <instancedMesh ref={concourseColumnRef} args={[undefined, undefined, 48]} castShadow>
         <cylinderGeometry args={[0.48, 0.54, 8.6, 8]} />
         <meshStandardMaterial
@@ -279,6 +391,15 @@ export function InteriorConcourse({
           bumpScale={0.03}
           roughness={0.68}
           metalness={0.22}
+        />
+      </instancedMesh>
+      <instancedMesh ref={concourseBeamRef} args={[undefined, undefined, 48]} castShadow>
+        <boxGeometry args={[10.5, 0.55, 0.65]} />
+        <meshStandardMaterial
+          color="#475569"
+          bumpMap={textures.concreteBumpTexture ?? undefined}
+          bumpScale={0.025}
+          roughness={0.78}
         />
       </instancedMesh>
       <instancedMesh ref={luminairePodRef} args={[undefined, undefined, 48]}>
@@ -290,15 +411,48 @@ export function InteriorConcourse({
         />
       </instancedMesh>
 
-      {/* 12 Food & Beverage Concession Kiosks */}
+      {/* 24 Glazed Corridor Partitions, Wall-Mounted Section Directories & Spectator Waiting Benches */}
+      <instancedMesh ref={glassPartitionRef} args={[undefined, undefined, 24]}>
+        <boxGeometry args={[6.8, 3.2, 0.14]} />
+        <meshPhysicalMaterial
+          color="#0f2336"
+          transparent
+          opacity={0.42}
+          roughness={0.14}
+          metalness={0.65}
+        />
+      </instancedMesh>
+      <instancedMesh ref={directoryDisplayRef} args={[undefined, undefined, 24]}>
+        <boxGeometry args={[3.6, 1.4, 0.28]} />
+        <meshStandardMaterial
+          map={textures.sectionDirectoryTexture ?? undefined}
+          color="#ffffff"
+          emissive="#e85d1a"
+          emissiveMap={textures.sectionDirectoryTexture ?? undefined}
+          emissiveIntensity={isNight ? 0.85 : 0.38}
+        />
+      </instancedMesh>
+      <instancedMesh ref={waitingBenchRef} args={[undefined, undefined, 24]} receiveShadow>
+        <boxGeometry args={[3.4, 0.48, 0.72]} />
+        <meshStandardMaterial
+          color="#64748b"
+          bumpMap={textures.concreteBumpTexture ?? undefined}
+          bumpScale={0.025}
+          roughness={0.75}
+        />
+      </instancedMesh>
+
+      {/* 12 Food & Beverage Concession Kiosks, Digital Menu Boards & Stainless Queue Barriers */}
       <instancedMesh ref={kioskBodyRef} args={[undefined, undefined, 12]} castShadow receiveShadow>
         <boxGeometry args={[9.2, 3.5, 4.4]} />
         <meshStandardMaterial
           color="#1f2937"
-          roughness={0.45}
-          metalness={0.35}
+          bumpMap={textures.concreteBumpTexture ?? undefined}
+          bumpScale={0.02}
+          roughness={0.58}
+          metalness={0.28}
           emissive={isHighlighted ? '#10b981' : '#f59e0b'}
-          emissiveIntensity={isNight ? 0.28 : 0.08}
+          emissiveIntensity={isNight ? 0.22 : 0.06}
         />
       </instancedMesh>
       <instancedMesh ref={kioskSignRef} args={[undefined, undefined, 12]}>
@@ -311,9 +465,19 @@ export function InteriorConcourse({
           emissiveIntensity={isNight ? 1.1 : 0.55}
         />
       </instancedMesh>
+      <instancedMesh ref={menuBoardRef} args={[undefined, undefined, 12]}>
+        <boxGeometry args={[6.4, 0.92, 0.14]} />
+        <meshStandardMaterial
+          map={textures.concourseMenuBoardTexture ?? undefined}
+          color="#ffffff"
+          emissive="#f59e0b"
+          emissiveMap={textures.concourseMenuBoardTexture ?? undefined}
+          emissiveIntensity={isNight ? 0.95 : 0.42}
+        />
+      </instancedMesh>
       {lodTier === 1 && (
         <>
-          <instancedMesh ref={servingCounterRef} args={[undefined, undefined, 12]} castShadow>
+          <instancedMesh ref={servingCounterRef} args={[undefined, undefined, 12]}>
             <boxGeometry args={[8.6, 1.08, 0.85]} />
             <meshStandardMaterial
               color="#cbd5e1"
@@ -323,6 +487,10 @@ export function InteriorConcourse({
               roughness={0.28}
             />
           </instancedMesh>
+          <instancedMesh ref={queueRailRef} args={[undefined, undefined, 12]}>
+            <boxGeometry args={[6.6, 0.06, 0.06]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.86} roughness={0.22} />
+          </instancedMesh>
           <instancedMesh ref={stanchionRef} args={[undefined, undefined, 48]}>
             <cylinderGeometry args={[0.05, 0.16, 1.02, 8]} />
             <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.24} />
@@ -330,10 +498,15 @@ export function InteriorConcourse({
         </>
       )}
 
-      {/* 12 Restroom & Access Blocks + Emergency Exit Illuminated Signs */}
+      {/* 12 Restroom & Access Blocks, Fire-Exit Doors & Emergency Exit Illuminated Signs */}
       <instancedMesh ref={restroomPortalRef} args={[undefined, undefined, 12]} castShadow receiveShadow>
         <boxGeometry args={[8.4, 3.6, 4.4]} />
-        <meshStandardMaterial color="#273244" roughness={0.55} />
+        <meshStandardMaterial
+          color="#273244"
+          bumpMap={textures.concreteBumpTexture ?? undefined}
+          bumpScale={0.02}
+          roughness={0.62}
+        />
       </instancedMesh>
       <instancedMesh ref={restroomSignRef} args={[undefined, undefined, 12]}>
         <boxGeometry args={[7.8, 1.05, 0.35]} />
@@ -345,19 +518,29 @@ export function InteriorConcourse({
           emissiveIntensity={isNight ? 0.95 : 0.45}
         />
       </instancedMesh>
+      <instancedMesh ref={fireDoorRef} args={[undefined, undefined, 12]}>
+        <boxGeometry args={[2.5, 2.35, 0.18]} />
+        <meshStandardMaterial
+          color="#475569"
+          bumpMap={textures.brushedSteelBumpTexture ?? undefined}
+          bumpScale={0.02}
+          metalness={0.72}
+          roughness={0.35}
+        />
+      </instancedMesh>
       <instancedMesh ref={exitSignRef} args={[undefined, undefined, 12]}>
-        <boxGeometry args={[2.8, 0.85, 0.25]} />
+        <boxGeometry args={[2.8, 0.72, 0.25]} />
         <meshStandardMaterial
           map={textures.exitSignTexture ?? undefined}
           color="#ffffff"
           emissive="#22c55e"
           emissiveMap={textures.exitSignTexture ?? undefined}
-          emissiveIntensity={isNight ? 1.25 : 0.65}
+          emissiveIntensity={isNight ? 1.15 : 0.55}
         />
       </instancedMesh>
 
       {/* 32 Biometric / QR Gate Turnstile Pedestals & 4 Gate Scan Banners */}
-      <instancedMesh ref={turnstilePedestalRef} args={[undefined, undefined, 32]} castShadow>
+      <instancedMesh ref={turnstilePedestalRef} args={[undefined, undefined, 32]}>
         <boxGeometry args={[0.42, 1.25, 1.5]} />
         <meshStandardMaterial
           color="#cbd5e1"
@@ -425,3 +608,5 @@ export function InteriorConcourse({
     </group>
   );
 }
+
+export const InteriorConcourse = memo(InteriorConcourseComponent);
