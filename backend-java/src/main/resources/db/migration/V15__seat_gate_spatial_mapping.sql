@@ -17,16 +17,22 @@ ALTER TABLE seating_sections
     DROP CONSTRAINT IF EXISTS chk_section_tier;
 ALTER TABLE seating_sections
     ADD CONSTRAINT chk_section_tier CHECK (
-        tier IN ('LOWER', 'UPPER', 'LOWER_TIER', 'UPPER_TIER', 'CLUB_LOUNGE', 'VIP_BOX', 'GENERAL_STAND')
+        tier IN (
+            'LOWER', 'UPPER', 'LOWER_TIER', 'UPPER_TIER',
+            'LOWER_BOWL', 'UPPER_BOWL', 'CLUB_LOUNGE', 'VIP_BOX', 'GENERAL_STAND'
+        )
     );
 
 ALTER TABLE seating_sections
+    DROP CONSTRAINT IF EXISTS ck_seating_sections_provenance;
+ALTER TABLE seating_sections
     DROP CONSTRAINT IF EXISTS chk_section_provenance;
 ALTER TABLE seating_sections
-    ADD CONSTRAINT chk_section_provenance CHECK (
+    ADD CONSTRAINT ck_seating_sections_provenance CHECK (
         provenance_status IN (
+            'DRAFT', 'PENDING_VALIDATION', 'VALIDATED', 'PENDING_VERIFICATION',
             'VERIFIED', 'PUBLISHED', 'ESTIMATED', 'UNVERIFIED',
-            'PLACEHOLDER', 'DRAFT', 'PENDING_VERIFICATION', 'REJECTED', 'WITHDRAWN'
+            'PLACEHOLDER', 'REJECTED', 'WITHDRAWN'
         )
     );
 
@@ -54,12 +60,15 @@ ALTER TABLE venue_gates
     );
 
 ALTER TABLE venue_gates
+    DROP CONSTRAINT IF EXISTS ck_venue_gates_provenance;
+ALTER TABLE venue_gates
     DROP CONSTRAINT IF EXISTS chk_gate_provenance;
 ALTER TABLE venue_gates
-    ADD CONSTRAINT chk_gate_provenance CHECK (
+    ADD CONSTRAINT ck_venue_gates_provenance CHECK (
         provenance_status IN (
+            'DRAFT', 'PENDING_VALIDATION', 'VALIDATED', 'PENDING_VERIFICATION',
             'VERIFIED', 'PUBLISHED', 'ESTIMATED', 'UNVERIFIED',
-            'PLACEHOLDER', 'DRAFT', 'PENDING_VERIFICATION', 'REJECTED', 'WITHDRAWN'
+            'PLACEHOLDER', 'REJECTED', 'WITHDRAWN'
         )
     );
 
@@ -84,12 +93,13 @@ CREATE TABLE IF NOT EXISTS gate_section_mappings (
     section_code VARCHAR(32) NOT NULL,
     provenance_status VARCHAR(32) NOT NULL DEFAULT 'PENDING_VERIFICATION',
     source_attribution VARCHAR(255),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     CONSTRAINT uq_gate_section_mapping UNIQUE (stadium_id, gate_code, section_code),
     CONSTRAINT chk_gate_section_provenance CHECK (
         provenance_status IN (
+            'DRAFT', 'PENDING_VALIDATION', 'VALIDATED', 'PENDING_VERIFICATION',
             'VERIFIED', 'PUBLISHED', 'ESTIMATED', 'UNVERIFIED',
-            'PLACEHOLDER', 'DRAFT', 'PENDING_VERIFICATION', 'REJECTED', 'WITHDRAWN'
+            'PLACEHOLDER', 'REJECTED', 'WITHDRAWN'
         )
     )
 );
