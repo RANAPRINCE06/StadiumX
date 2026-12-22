@@ -6,14 +6,20 @@ import {
   fetchCheckoutStatus,
   fetchMyWalletTicketById,
   fetchMyWalletTickets,
+  fetchTicketMatchdayContext,
+  fetchTicketValidationHistory,
   initiateBackendCheckout,
   isCheckoutConfirmedAndIssued,
+  linkMatchTicket,
   reconcileBackendCheckout,
   type CheckoutStatusDto,
   type CustomerTicketDto,
   type CustomerTicketPageDto,
   type FetchWalletTicketsParams,
   type InitiateCheckoutPayload,
+  type LinkTicketPayload,
+  type TicketMatchdayResolutionDto,
+  type TicketValidationAuditDto,
 } from '../ticketWalletApi';
 
 export function useMyTicketWallet(
@@ -100,5 +106,53 @@ export function useReconcileCheckout() {
         void queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
       }
     },
+  });
+}
+
+export function useLinkMatchTicketMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<CustomerTicketDto, Error, LinkTicketPayload>({
+    mutationFn: linkMatchTicket,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
+    },
+  });
+}
+
+export function useTicketMatchdayContext(
+  ticketId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const cleanId = ticketId?.trim() ?? '';
+
+  return useQuery<TicketMatchdayResolutionDto>({
+    queryKey: venueKeys.ticketMatchdayContext(cleanId),
+    queryFn: () => fetchTicketMatchdayContext(cleanId),
+    enabled:
+      backendSyncStatus === 'authenticated' &&
+      Boolean(cleanId) &&
+      (options?.enabled ?? true),
+    retry: shouldRetryVenueQuery,
+    staleTime: 60_000,
+  });
+}
+
+export function useTicketValidationHistory(
+  ticketId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const cleanId = ticketId?.trim() ?? '';
+
+  return useQuery<TicketValidationAuditDto[]>({
+    queryKey: venueKeys.ticketValidationHistory(cleanId),
+    queryFn: () => fetchTicketValidationHistory(cleanId),
+    enabled:
+      backendSyncStatus === 'authenticated' &&
+      Boolean(cleanId) &&
+      (options?.enabled ?? true),
+    retry: shouldRetryVenueQuery,
+    staleTime: 30_000,
   });
 }

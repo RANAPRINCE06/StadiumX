@@ -72,6 +72,13 @@ export default function VenueExplorer() {
   const [contextWarning, setContextWarning] = useState<string | null>(null);
   const [contextSource, setContextSource] = useState<string | null>(null);
   const [highlightGateCode, setHighlightGateCode] = useState<string | null>(null);
+  const [highlightSectionCode, setHighlightSectionCode] = useState<string | null>(null);
+  const [highlightSeatCode, setHighlightSeatCode] = useState<string | null>(null);
+  const [targetSeatLocalCoords, setTargetSeatLocalCoords] = useState<{
+    x: number;
+    y: number;
+    z?: number | null;
+  } | null>(null);
   const [companionTicketId, setCompanionTicketId] = useState<string | null>(null);
   const [companionSeatLabel, setCompanionSeatLabel] = useState<string | null>(null);
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
@@ -98,6 +105,9 @@ export default function VenueExplorer() {
     setContextSource(venueExplorerContext.sourceScreen ?? null);
     setContextWarning(warning);
     setHighlightGateCode(venueExplorerContext.highlightGateCode ?? null);
+    setHighlightSectionCode(venueExplorerContext.highlightSectionCode ?? null);
+    setHighlightSeatCode(venueExplorerContext.highlightSeatCode ?? null);
+    setTargetSeatLocalCoords(venueExplorerContext.targetSeatLocalCoords ?? null);
     setCompanionTicketId(venueExplorerContext.companionTicketId ?? null);
     setCompanionSeatLabel(venueExplorerContext.companionSeatLabel ?? null);
 
@@ -105,12 +115,24 @@ export default function VenueExplorer() {
       setSelectedStadiumId(stadium.id);
       setSelectedLevelId(venueExplorerContext.initialLevelId ?? null);
       setSelectedFacilityType(venueExplorerContext.initialFacilityType ?? '');
+      if (
+        venueExplorerContext.preferArchitectTwin &&
+        venueExplorerContext.initialViewMode === '3d'
+      ) {
+        setIsStandaloneReferenceOpen(false);
+        setIsArchitectTwinOpen(true);
+      }
     } else if (
       venueExplorerContext.stadiumCode === 'NMS-AHM' &&
       venueExplorerContext.initialViewMode === '3d'
     ) {
-      setIsArchitectTwinOpen(false);
-      setIsStandaloneReferenceOpen(true);
+      if (venueExplorerContext.preferArchitectTwin) {
+        setIsStandaloneReferenceOpen(false);
+        setIsArchitectTwinOpen(true);
+      } else {
+        setIsArchitectTwinOpen(false);
+        setIsStandaloneReferenceOpen(true);
+      }
     }
     if (venueExplorerContext.initialViewMode) {
       setViewMode(venueExplorerContext.initialViewMode);
@@ -429,6 +451,18 @@ export default function VenueExplorer() {
               <LazyNmsArchitectTwinViewer
                 stadiumId={activeStadium?.id ?? null}
                 spatialMappings={publicSpatialMappingsQuery.data ?? null}
+                initialGateCode={highlightGateCode}
+                initialSectionCode={highlightSectionCode}
+                highlightedSeatCode={highlightSeatCode ?? companionSeatLabel}
+                highlightedSeatCoords={
+                  targetSeatLocalCoords
+                    ? [
+                        targetSeatLocalCoords.x,
+                        targetSeatLocalCoords.z ?? 12,
+                        -targetSeatLocalCoords.y,
+                      ]
+                    : null
+                }
                 onClose={() => setIsArchitectTwinOpen(false)}
                 onSwitchToLegacyReference={() => {
                   setIsArchitectTwinOpen(false);

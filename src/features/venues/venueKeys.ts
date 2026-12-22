@@ -138,4 +138,22 @@ export const venueKeys = {
       scope,
       sectionCode && sectionCode.trim().length > 0 ? sectionCode.trim().toUpperCase() : 'ALL',
     ] as const,
+  matches: (filters?: {
+    query?: string;
+    team?: string;
+    stadiumId?: string;
+    status?: string;
+  }) =>
+    [
+      'matches',
+      filters?.query?.trim() ?? '',
+      filters?.team?.trim() ?? '',
+      filters?.stadiumId?.trim() ?? '',
+      filters?.status?.trim() ?? '',
+    ] as const,
+  matchDetail: (matchId: string) => ['matches', 'detail', matchId] as const,
+  ticketMatchdayContext: (ticketId: string) =>
+    ['venues', 'ticketing', 'wallet', 'ticket', ticketId, 'matchday-context'] as const,
+  ticketValidationHistory: (ticketId: string) =>
+    ['venues', 'ticketing', 'wallet', 'ticket', ticketId, 'validation-history'] as const,
 };

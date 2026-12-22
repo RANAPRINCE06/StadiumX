@@ -49,6 +49,10 @@ interface AppState {
   selectedEventId: string | null;
   selectedSeats: Seat[];
 
+  // Match Center & Matchday Experience State
+  selectedMatchId: string | null;
+  selectedTicketIdForMatchday: string | null;
+
   // Canteen Cart State
   cart: CartItem[];
 
@@ -79,6 +83,8 @@ interface AppState {
   clearVenueExplorerContext: () => void;
 
   setSelectedEventId: (eventId: string | null) => void;
+  setSelectedMatchId: (matchId: string | null) => void;
+  setSelectedTicketIdForMatchday: (ticketId: string | null) => void;
   toggleSeatSelection: (seat: Seat) => void;
   clearSeatSelection: () => void;
 
@@ -117,6 +123,8 @@ export const useAppStore = create<AppState>((set) => ({
 
   selectedEventId: null,
   selectedSeats: [],
+  selectedMatchId: null,
+  selectedTicketIdForMatchday: null,
 
   cart: [],
   toasts: [],
@@ -209,6 +217,10 @@ export const useAppStore = create<AppState>((set) => ({
             initialLevelId: context.initialLevelId?.trim() || null,
             initialFacilityType: context.initialFacilityType?.trim() || null,
             highlightGateCode: context.highlightGateCode?.trim() || null,
+            highlightSectionCode: context.highlightSectionCode?.trim() || null,
+            highlightSeatCode: context.highlightSeatCode?.trim() || null,
+            targetSeatLocalCoords: context.targetSeatLocalCoords ?? null,
+            preferArchitectTwin: Boolean(context.preferArchitectTwin),
             companionTicketId: context.companionTicketId?.trim() || null,
             companionSeatLabel: context.companionSeatLabel?.trim() || null,
             sourceScreen: context.sourceScreen ?? 'direct',
@@ -219,6 +231,9 @@ export const useAppStore = create<AppState>((set) => ({
   clearVenueExplorerContext: () => set({ venueExplorerContext: null }),
 
   setSelectedEventId: (selectedEventId) => set({ selectedEventId, selectedSeats: [] }),
+  setSelectedMatchId: (selectedMatchId) => set({ selectedMatchId }),
+  setSelectedTicketIdForMatchday: (selectedTicketIdForMatchday) =>
+    set({ selectedTicketIdForMatchday }),
   toggleSeatSelection: (seat) => set((state) => {
     const exists = state.selectedSeats.some((s) => s.id === seat.id);
     if (exists) {

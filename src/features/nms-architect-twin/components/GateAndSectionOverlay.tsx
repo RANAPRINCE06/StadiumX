@@ -10,6 +10,8 @@ interface GateAndSectionOverlayProps {
   gates: readonly NmsResolvedGateMarker[];
   selectedGateCode: string | null;
   selectedSection: NmsResolvedSectionOverlay | null;
+  highlightedSeatWorldPos?: readonly [number, number, number] | null;
+  isSeatVerified?: boolean;
   onSelectGate: (gate: NmsResolvedGateMarker) => void;
 }
 
@@ -25,6 +27,8 @@ function GateAndSectionOverlayComponent({
   gates,
   selectedGateCode,
   selectedSection,
+  highlightedSeatWorldPos = null,
+  isSeatVerified = false,
   onSelectGate,
 }: GateAndSectionOverlayProps) {
   if (!visible) return null;
@@ -120,6 +124,34 @@ function GateAndSectionOverlayComponent({
               color={selectedSection.isVerified ? '#10B981' : '#F59E0B'}
               transparent
               opacity={0.85}
+            />
+          </mesh>
+        </group>
+      )}
+
+      {/* Linked Ticket Seat Marker Beacon */}
+      {highlightedSeatWorldPos && (
+        <group
+          position={[
+            highlightedSeatWorldPos[0],
+            highlightedSeatWorldPos[1],
+            highlightedSeatWorldPos[2],
+          ]}
+        >
+          <mesh position={[0, 2.2, 0]}>
+            <octahedronGeometry args={[1.1, 0]} />
+            <meshStandardMaterial
+              color={isSeatVerified ? '#10B981' : '#F59E0B'}
+              emissive={isSeatVerified ? '#10B981' : '#F59E0B'}
+              emissiveIntensity={1.6}
+            />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.35, 0]}>
+            <ringGeometry args={[1.4, 2.1, 24]} />
+            <meshBasicMaterial
+              color={isSeatVerified ? '#34D399' : '#FBBF24'}
+              transparent
+              opacity={0.9}
             />
           </mesh>
         </group>

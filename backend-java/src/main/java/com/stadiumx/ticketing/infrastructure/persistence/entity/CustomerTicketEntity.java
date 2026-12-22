@@ -239,4 +239,136 @@ public class CustomerTicketEntity extends BaseEntity {
     public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
     }
+
+    @Column(name = "match_id")
+    private UUID matchId;
+
+    @Column(name = "credential_fingerprint", length = 128)
+    private String credentialFingerprint;
+
+    @Column(name = "masked_credential", length = 64)
+    private String maskedCredential;
+
+    @Column(name = "validation_status", nullable = false, length = 32)
+    private String validationStatus = "PENDING_VALIDATION";
+
+    @Column(name = "stand_name", length = 128)
+    private String standName;
+
+    @Column(name = "section_code", length = 32)
+    private String sectionCode;
+
+    @Column(name = "block_code", length = 32)
+    private String blockCode;
+
+    @Column(name = "row_code", length = 16)
+    private String rowCode;
+
+    @Column(name = "seat_number", length = 32)
+    private String seatNumber;
+
+    @Column(name = "recommended_gate_code", length = 64)
+    private String recommendedGateCode;
+
+    @Column(name = "recommended_gate_id")
+    private UUID recommendedGateId;
+
+    @Column(name = "spatial_provenance_status", length = 32)
+    private String spatialProvenanceStatus;
+
+    public UUID getMatchId() {
+        return matchId;
+    }
+
+    public void setMatchId(UUID matchId) {
+        this.matchId = matchId;
+    }
+
+    public String getCredentialFingerprint() {
+        return credentialFingerprint;
+    }
+
+    public void setCredentialFingerprint(String credentialFingerprint) {
+        this.credentialFingerprint = credentialFingerprint;
+    }
+
+    public String getMaskedCredential() {
+        return maskedCredential;
+    }
+
+    public void setMaskedCredential(String maskedCredential) {
+        this.maskedCredential = maskedCredential;
+    }
+
+    public String getValidationStatus() {
+        return validationStatus;
+    }
+
+    public void setValidationStatus(String validationStatus) {
+        this.validationStatus = validationStatus;
+    }
+
+    public String getStandName() {
+        return standName;
+    }
+
+    public void setStandName(String standName) {
+        this.standName = standName;
+    }
+
+    public String getSectionCode() {
+        return sectionCode;
+    }
+
+    public void setSectionCode(String sectionCode) {
+        this.sectionCode = sectionCode;
+    }
+
+    public String getBlockCode() {
+        return blockCode;
+    }
+
+    public void setBlockCode(String blockCode) {
+        this.blockCode = blockCode;
+    }
+
+    public String getRowCode() {
+        return rowCode;
+    }
+
+    public void setRowCode(String rowCode) {
+        this.rowCode = rowCode;
+    }
+
+    public String getSeatNumber() {
+        return seatNumber;
+    }
+
+    public void setSeatNumber(String seatNumber) {
+        this.seatNumber = seatNumber;
+    }
+
+    public String getRecommendedGateCode() {
+        return recommendedGateCode;
+    }
+
+    public void setRecommendedGateCode(String recommendedGateCode) {
+        this.recommendedGateCode = recommendedGateCode;
+    }
+
+    public UUID getRecommendedGateId() {
+        return recommendedGateId;
+    }
+
+    public void setRecommendedGateId(UUID recommendedGateId) {
+        this.recommendedGateId = recommendedGateId;
+    }
+
+    public String getSpatialProvenanceStatus() {
+        return spatialProvenanceStatus;
+    }
+
+    public void setSpatialProvenanceStatus(String spatialProvenanceStatus) {
+        this.spatialProvenanceStatus = spatialProvenanceStatus;
+    }
 }

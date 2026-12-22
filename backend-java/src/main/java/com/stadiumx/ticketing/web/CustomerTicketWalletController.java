@@ -5,14 +5,24 @@ import com.stadiumx.ticketing.api.CustomerTicketWalletService;
 import com.stadiumx.ticketing.api.dto.CustomerTicketDto;
 import com.stadiumx.ticketing.api.dto.CustomerTicketPageDto;
 import com.stadiumx.ticketing.api.dto.CustomerTicketStatus;
+import com.stadiumx.ticketing.api.dto.LinkTicketCommand;
+import com.stadiumx.ticketing.api.dto.TicketMatchdayResolutionDto;
+import com.stadiumx.ticketing.api.dto.TicketValidationAuditDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.security.Principal;
+import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,5 +68,61 @@ public class CustomerTicketWalletController {
         return ResponseEntity.ok(ApiResponse.success(
                 walletService.getWalletTicketByIdForUser(principal.getName(), ticketId)
         ));
+    }
+
+    @PostMapping("/tickets/link")
+    @Operation(summary = "Validate and link a ticket credential to an authenticated user's wallet for a match")
+    public ResponseEntity<ApiResponse<CustomerTicketDto>> linkMatchTicket(
+            Principal principal,
+            @Valid @RequestBody LinkTicketCommand command
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        CustomerTicketDto linked = walletService.linkMatchTicket(principal.getName(), command);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(linked));
+    }
+
+    @GetMapping("/tickets/{ticketId}/matchday-context")
+    @Operation(summary = "Resolve verified seat, section, gate, match announcements, and navigation eligibility for an owned ticket")
+    public ResponseEntity<ApiResponse<TicketMatchdayResolutionDto>> getTicketMatchdayContext(
+            Principal principal,
+            Authentication authentication,
+            @PathVariable UUID ticketId
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        boolean isPrivilegedStaff = hasStaffOrAdminRole(authentication);
+        return ResponseEntity.ok(ApiResponse.success(
+                walletService.getTicketMatchdayResolution(principal.getName(), ticketId, isPrivilegedStaff)
+        ));
+    }
+
+    @GetMapping("/tickets/{ticketId}/validation-history")
+    @Operation(summary = "Inspect validation audit history for an owned wallet ticket")
+    public ResponseEntity<ApiResponse<List<TicketValidationAuditDto>>> getTicketValidationHistory(
+            Principal principal,
+            @PathVariable UUID ticketId
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                walletService.getTicketValidationHistory(principal.getName(), ticketId)
+        ));
+    }
+
+    private static boolean hasStaffOrAdminRole(Authentication auth) {
+        if (auth == null || auth.getAuthorities() == null) {
+            return false;
+        }
+        for (GrantedAuthority authority : auth.getAuthorities()) {
+            String role = authority != null ? authority.getAuthority() : null;
+            if ("ROLE_STAFF".equals(role) || "ROLE_COMMAND_ADMIN".equals(role)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

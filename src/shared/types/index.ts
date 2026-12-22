@@ -116,6 +116,16 @@ export interface Ticket {
   provenanceStatus?: string | null;
   expiresAt?: string | null;
   source?: 'backend_wallet' | 'demo_sample';
+  matchId?: string | null;
+  maskedCredential?: string | null;
+  validationStatus?: 'UNVERIFIED' | 'PENDING_VALIDATION' | 'VERIFIED' | 'REJECTED' | string | null;
+  standName?: string | null;
+  sectionCode?: string | null;
+  blockCode?: string | null;
+  rowCode?: string | null;
+  recommendedGateCode?: string | null;
+  recommendedGateId?: string | null;
+  spatialProvenanceStatus?: string | null;
 }
 
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';

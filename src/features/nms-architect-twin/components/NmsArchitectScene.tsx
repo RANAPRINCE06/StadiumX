@@ -322,6 +322,8 @@ export interface NmsArchitectSceneProps {
   gateMarkers?: readonly NmsResolvedGateMarker[];
   selectedGateCode?: string | null;
   selectedSectionOverlay?: NmsResolvedSectionOverlay | null;
+  highlightedSeatWorldPos?: readonly [number, number, number] | null;
+  isSeatVerified?: boolean;
   onSelectGate?: (gate: NmsResolvedGateMarker) => void;
   heightClassName?: string;
 }
@@ -347,6 +349,8 @@ function NmsArchitectSceneComponent({
   gateMarkers = [],
   selectedGateCode = null,
   selectedSectionOverlay = null,
+  highlightedSeatWorldPos = null,
+  isSeatVerified = false,
   onSelectGate,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
@@ -641,6 +645,8 @@ function NmsArchitectSceneComponent({
             gates={gateMarkers}
             selectedGateCode={selectedGateCode}
             selectedSection={selectedSectionOverlay}
+            highlightedSeatWorldPos={highlightedSeatWorldPos}
+            isSeatVerified={isSeatVerified}
             onSelectGate={(gate) => onSelectGate?.(gate)}
           />
 
@@ -651,7 +657,7 @@ function NmsArchitectSceneComponent({
           />
 
           <DemandSceneInvalidator
-            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
+            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${highlightedSeatWorldPos?.join(',') ?? ''}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
           />
 
           <SmoothCameraController

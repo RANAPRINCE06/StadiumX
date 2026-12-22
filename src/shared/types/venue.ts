@@ -133,9 +133,17 @@ export interface VenueExplorerContext {
   initialLevelId?: string | null;
   initialFacilityType?: string | null;
   highlightGateCode?: string | null;
+  highlightSectionCode?: string | null;
+  highlightSeatCode?: string | null;
+  targetSeatLocalCoords?: {
+    x: number;
+    y: number;
+    z?: number | null;
+  } | null;
+  preferArchitectTwin?: boolean;
   companionTicketId?: string | null;
   companionSeatLabel?: string | null;
-  sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct' | 'tickets' | 'companion';
+  sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct' | 'tickets' | 'companion' | 'matchday';
   requestedAt: number;
 }
 

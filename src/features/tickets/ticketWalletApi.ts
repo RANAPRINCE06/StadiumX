@@ -1,5 +1,17 @@
 import { springFetch } from '@/shared/lib/api';
-import type { Seat, Ticket, TicketStatus } from '@/shared/types';
+import type { MatchAnnouncementDto, MatchSummaryDto } from '@/features/matches/matchApi';
+import type {
+  Seat,
+  Ticket,
+  TicketStatus,
+} from '@/shared/types';
+import type {
+  SpatialGateMappingDto,
+  SpatialSeatMappingDto,
+  SpatialSectionMappingDto,
+  StadiumDto,
+  StadiumFacilityDto,
+} from '@/shared/types/venue';
 
 export type PaymentReconciliationStatus =
   | 'PENDING'
@@ -78,6 +90,54 @@ export interface CustomerTicketDto {
   expiresAt: string | null;
   createdAt: string;
   updatedAt: string;
+  matchId?: string | null;
+  maskedCredential?: string | null;
+  validationStatus?: string | null;
+  standName?: string | null;
+  sectionCode?: string | null;
+  blockCode?: string | null;
+  rowCode?: string | null;
+  seatNumber?: string | null;
+  recommendedGateCode?: string | null;
+  recommendedGateId?: string | null;
+  spatialProvenanceStatus?: string | null;
+}
+
+export interface LinkTicketPayload {
+  matchId: string;
+  ticketCredential: string;
+  bookingReference?: string | null;
+  providerCode?: string | null;
+  officialSeatCode?: string | null;
+  sectionCode?: string | null;
+  rowCode?: string | null;
+  seatNumber?: string | null;
+  preferredGateCode?: string | null;
+}
+
+export interface TicketValidationAuditDto {
+  id: string;
+  ticketId: string | null;
+  actionType: string;
+  validationStatus: string;
+  providerCode: string | null;
+  detailMessage: string | null;
+  createdAt: string;
+}
+
+export interface TicketMatchdayResolutionDto {
+  ticket: CustomerTicketDto;
+  match: MatchSummaryDto | null;
+  stadium: StadiumDto | null;
+  announcements: MatchAnnouncementDto[];
+  matchedSection: SpatialSectionMappingDto | null;
+  recommendedGate: SpatialGateMappingDto | null;
+  matchedOfficialSeat: SpatialSeatMappingDto | null;
+  verifiedFacilities: StadiumFacilityDto[];
+  authoritativeNavigationEligible: boolean;
+  spatialProvenanceStatus: string;
+  disclosureMessage: string;
+  allowedTravelModes: string[];
 }
 
 export interface CustomerTicketPageDto {
@@ -158,10 +218,20 @@ export function mapCustomerTicketDtoToTicket(dto: CustomerTicketDto): Ticket {
     seatingSectionId: dto.seatingSectionId,
     officialSeatId: dto.officialSeatId,
     sectionLabel: dto.sectionLabel,
-    gateCode: dto.gateCode,
+    gateCode: dto.recommendedGateCode ?? dto.gateCode,
     provenanceStatus: dto.provenanceStatus,
     expiresAt: dto.expiresAt,
     source: 'backend_wallet',
+    matchId: dto.matchId ?? null,
+    maskedCredential: dto.maskedCredential ?? null,
+    validationStatus: dto.validationStatus ?? null,
+    standName: dto.standName ?? null,
+    sectionCode: dto.sectionCode ?? null,
+    blockCode: dto.blockCode ?? null,
+    rowCode: dto.rowCode ?? null,
+    recommendedGateCode: dto.recommendedGateCode ?? dto.gateCode ?? null,
+    recommendedGateId: dto.recommendedGateId ?? null,
+    spatialProvenanceStatus: dto.spatialProvenanceStatus ?? dto.provenanceStatus,
   };
 }
 
@@ -192,6 +262,31 @@ export async function fetchMyWalletTicketById(
 ): Promise<CustomerTicketDto> {
   return springFetch<CustomerTicketDto>(
     `/ticketing/wallet/tickets/${encodeURIComponent(ticketId)}`,
+  );
+}
+
+export async function linkMatchTicket(
+  payload: LinkTicketPayload,
+): Promise<CustomerTicketDto> {
+  return springFetch<CustomerTicketDto>('/ticketing/wallet/tickets/link', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchTicketMatchdayContext(
+  ticketId: string,
+): Promise<TicketMatchdayResolutionDto> {
+  return springFetch<TicketMatchdayResolutionDto>(
+    `/ticketing/wallet/tickets/${encodeURIComponent(ticketId)}/matchday-context`,
+  );
+}
+
+export async function fetchTicketValidationHistory(
+  ticketId: string,
+): Promise<TicketValidationAuditDto[]> {
+  return springFetch<TicketValidationAuditDto[]>(
+    `/ticketing/wallet/tickets/${encodeURIComponent(ticketId)}/validation-history`,
   );
 }
 

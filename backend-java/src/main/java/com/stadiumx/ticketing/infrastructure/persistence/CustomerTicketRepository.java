@@ -15,4 +15,8 @@ public interface CustomerTicketRepository extends JpaRepository<CustomerTicketEn
     Optional<CustomerTicketEntity> findByIdAndOwnerUserId(UUID id, UUID ownerUserId);
 
     List<CustomerTicketEntity> findAllByIdInAndOwnerUserId(List<UUID> ids, UUID ownerUserId);
+
+    boolean existsByCredentialFingerprint(String credentialFingerprint);
+
+    boolean existsByTicketCodeIgnoreCase(String ticketCode);
 }

@@ -97,6 +97,10 @@ const PROVENANCE_CHIP_META: Readonly<
 export interface NmsArchitectTwinViewerProps {
   stadiumId?: string | null;
   spatialMappings?: StadiumSpatialMappingBundleDto | null;
+  initialGateCode?: string | null;
+  initialSectionCode?: string | null;
+  highlightedSeatCode?: string | null;
+  highlightedSeatCoords?: readonly [number, number, number] | null;
   onClose?: () => void;
   onSwitchToLegacyReference?: () => void;
 }
@@ -104,6 +108,10 @@ export interface NmsArchitectTwinViewerProps {
 function NmsArchitectTwinViewerComponent({
   stadiumId = null,
   spatialMappings,
+  initialGateCode = null,
+  initialSectionCode = null,
+  highlightedSeatCode = null,
+  highlightedSeatCoords = null,
   onClose,
   onSwitchToLegacyReference,
 }: NmsArchitectTwinViewerProps) {
@@ -119,8 +127,12 @@ function NmsArchitectTwinViewerComponent({
   );
   const [selectedZoneId, setSelectedZoneId] =
     useState<NmsArchitecturalZoneId | null>('ptfe_canopy');
-  const [selectedSectorId, setSelectedSectorId] = useState<string | null>(null);
-  const [selectedGateCode, setSelectedGateCode] = useState<string | null>(null);
+  const [selectedSectorId, setSelectedSectorId] = useState<string | null>(
+    () => initialSectionCode ?? null,
+  );
+  const [selectedGateCode, setSelectedGateCode] = useState<string | null>(
+    () => initialGateCode ?? null,
+  );
   const [gateCategoryFilter, setGateCategoryFilter] =
     useState<NmsGateCategory>('all');
   const [showGateAndSectionOverlay, setShowGateAndSectionOverlay] =
@@ -191,6 +203,55 @@ function NmsArchitectTwinViewerComponent({
           s.sectionCode === selectedSectorId,
       ) ?? null,
     [sectionOverlays, selectedSectorId],
+  );
+
+  // Focus camera automatically when launched from a linked match ticket or Matchday Hub
+  useEffect(() => {
+    if (initialSectionCode) {
+      setSelectedSectorId(initialSectionCode);
+      const secMatch = sectionOverlays.find(
+        (s) =>
+          s.sectionCode.toUpperCase() === initialSectionCode.toUpperCase() ||
+          s.sectorId?.toUpperCase() === initialSectionCode.toUpperCase(),
+      );
+      if (secMatch) {
+        setCustomCameraFocus({
+          position: secMatch.cameraPosition,
+          target: secMatch.cameraTarget,
+        });
+        setCameraToken((t) => t + 1);
+      }
+    }
+    if (initialGateCode) {
+      setSelectedGateCode(initialGateCode);
+      setShowGateAndSectionOverlay(true);
+      if (!initialSectionCode) {
+        const gateMatch = gateMarkers.find(
+          (g) => g.gateCode.toUpperCase() === initialGateCode.toUpperCase(),
+        );
+        if (gateMatch) {
+          setCustomCameraFocus({
+            position: gateMatch.cameraPosition,
+            target: gateMatch.cameraTarget,
+          });
+          setCameraToken((t) => t + 1);
+        }
+      }
+    }
+  }, [initialGateCode, initialSectionCode, gateMarkers, sectionOverlays]);
+
+  const effectiveHighlightedSeatWorldPos = useMemo(() => {
+    if (highlightedSeatCoords) {
+      return highlightedSeatCoords;
+    }
+    if (highlightedSeatCode && selectedSectionOverlay) {
+      return selectedSectionOverlay.worldCenter;
+    }
+    return null;
+  }, [highlightedSeatCoords, highlightedSeatCode, selectedSectionOverlay]);
+
+  const isHighlightedSeatVerified = Boolean(
+    highlightedSeatCoords && effectiveBundle?.hasVerifiedMappings,
   );
   const seatMappingContext = useMemo(
     () =>
@@ -1061,6 +1122,44 @@ function NmsArchitectTwinViewerComponent({
         </div>
       </SurfaceCard>
 
+      {(highlightedSeatCode || initialGateCode || initialSectionCode) && (
+        <div
+          data-testid="nms-linked-ticket-banner"
+          className="rounded-2xl border border-[#10B981]/35 bg-[#10B981]/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#D1FAE5]"
+        >
+          <span>
+            <strong>Linked Ticket Focus:</strong>{' '}
+            {[
+              initialSectionCode ? `Section ${initialSectionCode}` : null,
+              highlightedSeatCode ? `Seat ${highlightedSeatCode}` : null,
+              initialGateCode ? `Recommended Gate ${initialGateCode}` : null,
+            ]
+              .filter(Boolean)
+              .join(' • ')}{' '}
+            ({isHighlightedSeatVerified ? 'VERIFIED COORDINATES' : 'ESTIMATED VISUAL FOCUS'})
+          </span>
+          {highlightedSeatCoords && (
+            <button
+              type="button"
+              onClick={() => {
+                setCustomCameraFocus({
+                  position: [
+                    highlightedSeatCoords[0] * 0.88,
+                    highlightedSeatCoords[1] + 5.5,
+                    highlightedSeatCoords[2] * 0.88,
+                  ],
+                  target: highlightedSeatCoords,
+                });
+                setCameraToken((t) => t + 1);
+              }}
+              className="rounded-full bg-[#10B981]/20 border border-[#10B981]/45 px-3 py-1 font-mono text-[11px] text-[#A7F3D0] hover:bg-[#10B981]/30 cursor-pointer"
+            >
+              Focus Seat Pin
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Main 3D Architectural Canvas Viewport */}
       {!webglAvailable ? (
         <SurfaceCard tone="default" padding="lg" className="text-center space-y-3">
@@ -1105,6 +1204,8 @@ function NmsArchitectTwinViewerComponent({
               gateMarkers={gateMarkers}
               selectedGateCode={selectedGateCode}
               selectedSectionOverlay={selectedSectionOverlay}
+              highlightedSeatWorldPos={effectiveHighlightedSeatWorldPos}
+              isSeatVerified={isHighlightedSeatVerified}
               onSelectGate={handleSelectGate}
               heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
             />

@@ -65,6 +65,8 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers(HttpMethod.PUT, "/api/v1/stadiums/*/3d-models/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         // Public Stadium Catalog Endpoints
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums/**").permitAll()
+                        // Public Match Center Endpoints
+                        .requestMatchers(HttpMethod.GET, "/api/v1/matches", "/api/v1/matches/**").permitAll()
                         // Public Ticketing Readiness & Published Official Seats
                         .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/stadiums/*/readiness").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/stadiums/*/seats").permitAll()

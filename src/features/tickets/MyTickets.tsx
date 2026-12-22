@@ -20,7 +20,11 @@ import {
   useStadiumStructure,
   useStadiums,
 } from '@/features/navigation/hooks/useNavigationData';
-import { useMyTicketWallet } from '@/features/tickets/hooks/useTicketWallet';
+import {
+  useMyTicketWallet,
+  useTicketValidationHistory,
+} from '@/features/tickets/hooks/useTicketWallet';
+import { LinkTicketPanel } from '@/features/tickets/components/LinkTicketPanel';
 import {
   mapCustomerTicketDtoToTicket,
   toBackendTicketStatusFilter,
@@ -116,6 +120,9 @@ export default function MyTickets() {
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
   const setNavigationContext = useAppStore((state) => state.setNavigationContext);
   const setVenueExplorerContext = useAppStore((state) => state.setVenueExplorerContext);
+  const setSelectedTicketIdForMatchday = useAppStore(
+    (state) => state.setSelectedTicketIdForMatchday,
+  );
   const setCurrentScreen = useAppStore((state) => state.setCurrentScreen);
   const addToast = useAppStore((state) => state.addToast);
 
@@ -152,6 +159,10 @@ export default function MyTickets() {
     filteredTickets.find((t) => t.id === selectedTicketId) ??
     filteredTickets[0] ??
     null;
+
+  const validationHistoryQuery = useTicketValidationHistory(
+    selectedTicket?.source === 'backend_wallet' ? selectedTicket.id : null,
+  );
 
   const stadiumsQuery = useStadiums();
   const stadiums = stadiumsQuery.data ?? [];
@@ -213,7 +224,10 @@ export default function MyTickets() {
       stadiumId,
       stadiumCode,
       initialViewMode,
-      highlightGateCode: eligibility.gateCode,
+      preferArchitectTwin: stadiumCode === 'NMS-AHM' && initialViewMode === '3d',
+      highlightGateCode: eligibility.gateCode ?? selectedTicket?.recommendedGateCode ?? null,
+      highlightSectionCode: selectedTicket?.sectionCode ?? null,
+      highlightSeatCode: selectedTicket?.seatNumber || null,
       companionTicketId: selectedTicket?.id ?? null,
       companionSeatLabel: selectedTicket?.seatNumber
         ? `${selectedTicket.seatNumber} (${selectedTicket.tier})`
@@ -291,6 +305,18 @@ export default function MyTickets() {
               </Button>
             )}
             <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                if (selectedTicket?.id) {
+                  setSelectedTicketIdForMatchday?.(selectedTicket.id);
+                }
+                setCurrentScreen('matchday');
+              }}
+            >
+              Matchday Dashboard
+            </Button>
+            <Button
               variant="secondary"
               size="sm"
               onClick={() => setCurrentScreen('events')}
@@ -306,6 +332,15 @@ export default function MyTickets() {
           tone="warning"
           title="Sample Wallet Preview Mode"
           message="Displaying illustrative sample passes only. These demo items are not backed by database inventory and never create live turnstile admission."
+        />
+      )}
+
+      {/* Link Existing Match Ticket Workflow */}
+      {!useDemoPreview && (
+        <LinkTicketPanel
+          onTicketLinked={(linked) => {
+            setSelectedTicketId(linked.id);
+          }}
         />
       )}
 
@@ -560,22 +595,65 @@ export default function MyTickets() {
                         { id: 'booking-ref', label: 'Booking Ref', value: selectedTicket.bookingId },
                         {
                           id: 'gate-tag',
-                          label: 'Entry Gate Tag',
+                          label: 'Recommended Gate',
                           value: (
                             <span className="text-[#34D399]">
-                              {selectedTicket.gateCode || 'Not Assigned'}
+                              {selectedTicket.recommendedGateCode ||
+                                selectedTicket.gateCode ||
+                                'Not Assigned'}
                             </span>
                           ),
                         },
                         {
-                          id: 'sig',
-                          label: 'QR Secret Protection',
-                          value: selectedTicket.qrCodeSignature
-                            ? `${selectedTicket.qrCodeSignature.slice(0, 8)}... (Demo)`
-                            : 'Protected Server-Side (Not Exposed)',
+                          id: 'validation-status',
+                          label: 'Validation & Provenance',
+                          value: `${selectedTicket.validationStatus ?? 'UNVERIFIED'} (${selectedTicket.spatialProvenanceStatus ?? selectedTicket.provenanceStatus ?? 'UNVERIFIED'})`,
+                        },
+                        {
+                          id: 'masked-cred',
+                          label: 'Credential Protection',
+                          value: selectedTicket.maskedCredential
+                            ? `${selectedTicket.maskedCredential} (Masked)`
+                            : selectedTicket.qrCodeSignature
+                              ? `${selectedTicket.qrCodeSignature.slice(0, 8)}... (Demo)`
+                              : 'Protected Server-Side',
                         },
                       ]}
                     />
+
+                    {(selectedTicket.standName ||
+                      selectedTicket.sectionCode ||
+                      selectedTicket.rowCode ||
+                      selectedTicket.seatNumber) && (
+                      <div className="rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-xs text-text-secondary">
+                        <strong className="text-text-primary">Resolved Position:</strong>{' '}
+                        {[
+                          selectedTicket.standName ?? selectedTicket.sectionLabel,
+                          selectedTicket.tier,
+                          selectedTicket.sectionCode,
+                          selectedTicket.blockCode,
+                          selectedTicket.rowCode ? `Row ${selectedTicket.rowCode}` : null,
+                          selectedTicket.seatNumber ? `Seat ${selectedTicket.seatNumber}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </div>
+                    )}
+
+                    {selectedTicket.source === 'backend_wallet' &&
+                      (validationHistoryQuery.data?.length ?? 0) > 0 && (
+                        <div className="rounded-xl border border-white/[0.08] bg-[#0B0E14] px-3 py-2 text-[11px] space-y-1">
+                          <div className="font-mono uppercase text-[10px] text-text-secondary">
+                            Recent Validation Audit ({validationHistoryQuery.data!.length})
+                          </div>
+                          {validationHistoryQuery.data!.slice(0, 2).map((evt) => (
+                            <div key={evt.id} className="text-text-secondary">
+                              <span className="font-mono text-[#7DD3FC]">{evt.actionType}</span> •{' '}
+                              {evt.detailMessage}
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                     <p className="text-xs text-text-secondary leading-relaxed">
                       {selectedTicket.source === 'backend_wallet'
