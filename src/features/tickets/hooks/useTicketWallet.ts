@@ -3,21 +3,33 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { shouldRetryVenueQuery, venueKeys } from '@/features/venues/hooks/useVenueExplorer';
 import { useAppStore } from '@/shared/store/useAppStore';
 import {
+  cancelBackendCheckout,
   fetchCheckoutStatus,
   fetchMyWalletTicketById,
   fetchMyWalletTickets,
+  fetchPublicPaymentConfig,
+  fetchRecentGateValidationHistory,
   fetchTicketMatchdayContext,
+  fetchTicketQrCredential,
   fetchTicketValidationHistory,
   initiateBackendCheckout,
   isCheckoutConfirmedAndIssued,
   linkMatchTicket,
+  quoteBackendCheckout,
   reconcileBackendCheckout,
+  validateSpringGateTicket,
+  type CheckoutQuoteDto,
+  type CheckoutQuotePayload,
   type CheckoutStatusDto,
   type CustomerTicketDto,
   type CustomerTicketPageDto,
+  type CustomerTicketQrCredentialDto,
   type FetchWalletTicketsParams,
+  type GateValidationRequestPayload,
+  type GateValidationResultDto,
   type InitiateCheckoutPayload,
   type LinkTicketPayload,
+  type PaymentConfigDto,
   type TicketMatchdayResolutionDto,
   type TicketValidationAuditDto,
 } from '../ticketWalletApi';
@@ -154,5 +166,93 @@ export function useTicketValidationHistory(
       (options?.enabled ?? true),
     retry: shouldRetryVenueQuery,
     staleTime: 30_000,
+  });
+}
+
+export function usePublicPaymentConfig(options?: { enabled?: boolean }) {
+  return useQuery<PaymentConfigDto>({
+    queryKey: venueKeys.paymentConfig(),
+    queryFn: fetchPublicPaymentConfig,
+    enabled: options?.enabled ?? true,
+    retry: shouldRetryVenueQuery,
+    staleTime: 60_000,
+  });
+}
+
+export function useCheckoutQuote(
+  payload: CheckoutQuotePayload | null,
+  options?: { enabled?: boolean },
+) {
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const stadiumId = payload?.stadiumId ?? '';
+  const eventId = payload?.eventId ?? '';
+  const seatIds = payload?.officialSeatIds ?? [];
+
+  return useQuery<CheckoutQuoteDto>({
+    queryKey: venueKeys.checkoutQuote(stadiumId, eventId, seatIds),
+    queryFn: () => quoteBackendCheckout(payload!),
+    enabled:
+      backendSyncStatus === 'authenticated' &&
+      Boolean(stadiumId && eventId && seatIds.length > 0) &&
+      (options?.enabled ?? true),
+    retry: shouldRetryVenueQuery,
+    staleTime: 15_000,
+  });
+}
+
+export function useTicketQrCredential(
+  ticketId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const cleanId = ticketId?.trim() ?? '';
+
+  return useQuery<CustomerTicketQrCredentialDto>({
+    queryKey: venueKeys.ticketQrCredential(cleanId),
+    queryFn: () => fetchTicketQrCredential(cleanId),
+    enabled:
+      backendSyncStatus === 'authenticated' &&
+      Boolean(cleanId) &&
+      (options?.enabled ?? true),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useGateValidationHistory(options?: { enabled?: boolean }) {
+  const backendSyncStatus = useAppStore((s) => s.backendSyncStatus);
+  const backendRole = useAppStore((s) => s.backendRole);
+  const isStaff = backendRole === 'STAFF' || backendRole === 'COMMAND_ADMIN';
+
+  return useQuery<TicketValidationAuditDto[]>({
+    queryKey: venueKeys.gateValidationHistory(),
+    queryFn: fetchRecentGateValidationHistory,
+    enabled:
+      backendSyncStatus === 'authenticated' &&
+      isStaff &&
+      (options?.enabled ?? true),
+    retry: shouldRetryVenueQuery,
+    staleTime: 15_000,
+  });
+}
+
+export function useValidateGateTicketMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<GateValidationResultDto, Error, GateValidationRequestPayload>({
+    mutationFn: validateSpringGateTicket,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: venueKeys.gateValidationHistory() });
+      void queryClient.invalidateQueries({ queryKey: venueKeys.walletRoot() });
+    },
+  });
+}
+
+export function useCancelCheckoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation<CheckoutStatusDto, Error, string>({
+    mutationFn: cancelBackendCheckout,
+    onSuccess: (data) => {
+      queryClient.setQueryData(venueKeys.checkoutStatus(data.checkoutId), data);
+    },
   });
 }

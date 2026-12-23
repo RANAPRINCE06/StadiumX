@@ -5,7 +5,7 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:local}
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:stadiumx_db}}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/${POSTGRES_DB:stadiumx_db}}
     username: ${SPRING_DATASOURCE_USERNAME:${POSTGRES_USER:stadiumx_admin}}
     password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:stadiumx_dev_secret}}
     driver-class-name: org.postgresql.Driver
@@ -66,6 +66,13 @@ stadiumx:
       provider: ${STADIUMX_ASSET_STORAGE_PROVIDER:LOCAL_FS}
       local-root-path: ${STADIUMX_ASSET_STORAGE_ROOT:./var/stadiumx-3d-assets}
       max-upload-bytes: ${STADIUMX_ASSET_MAX_UPLOAD_BYTES:52428800}
+  payments:
+    tax-rate-bps: ${PAYMENT_TAX_RATE_BPS:1800}
+    default-currency: ${PAYMENT_DEFAULT_CURRENCY:USD}
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+      publishable-key: ${VITE_STRIPE_PUBLISHABLE_KEY:${STRIPE_PUBLISHABLE_KEY:}}
 
 management:
   endpoints:

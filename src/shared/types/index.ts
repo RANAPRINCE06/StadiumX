@@ -126,6 +126,11 @@ export interface Ticket {
   recommendedGateCode?: string | null;
   recommendedGateId?: string | null;
   spatialProvenanceStatus?: string | null;
+  paymentReconciliationId?: string | null;
+  paymentStatus?: string | null;
+  issuanceStatus?: string | null;
+  validatedAt?: string | null;
+  validatedGateCode?: string | null;
 }
 
 export type OrderStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';

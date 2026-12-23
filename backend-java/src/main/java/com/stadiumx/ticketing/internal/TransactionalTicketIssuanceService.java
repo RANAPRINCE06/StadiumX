@@ -8,10 +8,12 @@ import com.stadiumx.ticketing.infrastructure.persistence.CustomerTicketRepositor
 import com.stadiumx.ticketing.infrastructure.persistence.OfficialSeatInventoryRepository;
 import com.stadiumx.ticketing.infrastructure.persistence.PaymentReconciliationRepository;
 import com.stadiumx.ticketing.infrastructure.persistence.TicketIssuanceRecordRepository;
+import com.stadiumx.ticketing.infrastructure.persistence.TicketValidationAuditRepository;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.CustomerTicketEntity;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.OfficialSeatInventoryEntity;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.PaymentReconciliationEntity;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.TicketIssuanceRecordEntity;
+import com.stadiumx.ticketing.infrastructure.persistence.entity.TicketValidationAuditEntity;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -22,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +43,7 @@ public class TransactionalTicketIssuanceService {
     private final OfficialSeatInventoryRepository officialSeatRepository;
     private final CustomerTicketRepository customerTicketRepository;
     private final TicketIssuanceRecordRepository issuanceRecordRepository;
+    private final TicketValidationAuditRepository auditRepository;
     private final TicketCredentialService credentialService;
     private final ObjectMapper objectMapper;
 
@@ -51,10 +55,32 @@ public class TransactionalTicketIssuanceService {
             TicketCredentialService credentialService,
             ObjectMapper objectMapper
     ) {
+        this(
+                reconciliationRepository,
+                officialSeatRepository,
+                customerTicketRepository,
+                issuanceRecordRepository,
+                null,
+                credentialService,
+                objectMapper
+        );
+    }
+
+    @Autowired
+    public TransactionalTicketIssuanceService(
+            PaymentReconciliationRepository reconciliationRepository,
+            OfficialSeatInventoryRepository officialSeatRepository,
+            CustomerTicketRepository customerTicketRepository,
+            TicketIssuanceRecordRepository issuanceRecordRepository,
+            TicketValidationAuditRepository auditRepository,
+            TicketCredentialService credentialService,
+            ObjectMapper objectMapper
+    ) {
         this.reconciliationRepository = reconciliationRepository;
         this.officialSeatRepository = officialSeatRepository;
         this.customerTicketRepository = customerTicketRepository;
         this.issuanceRecordRepository = issuanceRecordRepository;
+        this.auditRepository = auditRepository;
         this.credentialService = credentialService;
         this.objectMapper = objectMapper;
     }
@@ -110,10 +136,24 @@ public class TransactionalTicketIssuanceService {
 
             CustomerTicketEntity ticket = new CustomerTicketEntity();
             String ticketCode = credentialService.generateUniqueTicketCode();
+            while (customerTicketRepository.existsByTicketCodeIgnoreCase(ticketCode)) {
+                ticketCode = credentialService.generateUniqueTicketCode();
+            }
+            String salt = credentialService.generateCredentialSalt();
+            String qrSig = credentialService.deriveSignedQrSignature(
+                    ticketCode,
+                    salt,
+                    reconciliation.getOwnerUserId(),
+                    reconciliation.getEventId(),
+                    seat.getId()
+            );
+
             ticket.setOwnerUserId(reconciliation.getOwnerUserId());
             ticket.setOwnerFirebaseUid(reconciliation.getOwnerFirebaseUid());
             ticket.setTicketCode(ticketCode);
             ticket.setBookingReference(reconciliation.getCheckoutReference());
+            ticket.setPaymentReconciliationId(reconciliation.getId());
+            ticket.setMatchId(reconciliation.getMatchId());
             ticket.setEventId(reconciliation.getEventId());
             ticket.setEventTitle(reconciliation.getEventTitle());
             ticket.setEventStartsAt(reconciliation.getEventStartsAt());
@@ -122,12 +162,22 @@ public class TransactionalTicketIssuanceService {
             ticket.setVenueName(reconciliation.getVenueName());
             ticket.setSeatingSectionId(seat.getSeatingSectionId());
             ticket.setOfficialSeatId(seat.getId());
-            ticket.setSectionLabel(seat.getSectionCode());
+            ticket.setSectionLabel(seat.getStandName() != null ? seat.getStandName() : seat.getSectionCode());
+            ticket.setSectionCode(seat.getSectionCode());
+            ticket.setStandName(seat.getStandName());
+            ticket.setBlockCode(seat.getBlockCode());
+            ticket.setRowCode(seat.getRowCode());
+            ticket.setSeatNumber(seat.getSeatNumber());
             ticket.setSeatLabel(seat.getRowCode() + "-" + seat.getSeatNumber());
-            ticket.setTierLabel("OFFICIAL");
+            ticket.setTierLabel(seat.getTier() != null ? seat.getTier() : "OFFICIAL");
             ticket.setGateCode(null);
             ticket.setTicketStatus("VALID");
             ticket.setProvenanceStatus(seat.getProvenanceStatus());
+            ticket.setSpatialProvenanceStatus(seat.getProvenanceStatus());
+            ticket.setValidationStatus("VERIFIED");
+            ticket.setCredentialSalt(salt);
+            ticket.setCredentialFingerprint(TicketCredentialService.computeQrCredentialFingerprint(qrSig));
+            ticket.setMaskedCredential(TicketCredentialService.maskTicketCredential(ticketCode));
             ticket.setQrTokenHash(credentialService.generateProtectedQrTokenHash(
                     ticketCode,
                     reconciliation.getOwnerUserId(),
@@ -146,6 +196,21 @@ public class TransactionalTicketIssuanceService {
             record.setOfficialSeatId(seat.getId());
             record.setIssuedAt(now);
             issuanceRecordRepository.save(record);
+
+            if (auditRepository != null) {
+                TicketValidationAuditEntity audit = new TicketValidationAuditEntity();
+                audit.setCustomerTicketId(savedTicket.getId());
+                audit.setTicketCode(savedTicket.getTicketCode());
+                audit.setMatchId(reconciliation.getMatchId());
+                audit.setActorUserId(reconciliation.getOwnerUserId());
+                audit.setActorFirebaseUid(reconciliation.getOwnerFirebaseUid());
+                audit.setActionType("TICKET_ISSUED");
+                audit.setValidationStatus("VERIFIED");
+                audit.setValidationOutcome("ISSUED");
+                audit.setProviderCode("STADIUMX_STRIPE_CHECKOUT");
+                audit.setDetailMessage("Issued official pass for seat " + seat.getOfficialSeatCode() + " after payment confirmation.");
+                auditRepository.save(audit);
+            }
 
             issuedTicketIds.add(savedTicket.getId());
         }
@@ -198,10 +263,10 @@ public class TransactionalTicketIssuanceService {
 
     private List<UUID> parseRequestedSeatIds(String rawJson) {
         try {
-            List<UUID> parsed = objectMapper.readValue(rawJson, new TypeReference<List<UUID>>() {});
-            return new ArrayList<>(new LinkedHashSet<>(parsed));
+            List<UUID> ids = objectMapper.readValue(rawJson, new TypeReference<>() {});
+            return new ArrayList<>(new LinkedHashSet<>(ids));
         } catch (Exception ex) {
-            throw new BusinessValidationException("Stored checkout seat references are malformed.");
+            throw new BusinessValidationException("Corrupted seat allocation payload on payment reconciliation.");
         }
     }
 }

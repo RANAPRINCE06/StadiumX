@@ -49,6 +49,24 @@ public class PaymentReconciliationEntity extends BaseEntity {
     @Column(name = "amount_cents", nullable = false)
     private long amountCents;
 
+    @Column(name = "match_id")
+    private UUID matchId;
+
+    @Column(name = "subtotal_cents", nullable = false)
+    private long subtotalCents = 0L;
+
+    @Column(name = "tax_cents", nullable = false)
+    private long taxCents = 0L;
+
+    @Column(name = "fee_cents", nullable = false)
+    private long feeCents = 0L;
+
+    @Column(name = "tax_rate_bps", nullable = false)
+    private int taxRateBps = 1800;
+
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
     @Column(name = "stadium_id")
     private UUID stadiumId;
 
@@ -117,6 +135,24 @@ public class PaymentReconciliationEntity extends BaseEntity {
 
     public long getAmountCents() { return amountCents; }
     public void setAmountCents(long amountCents) { this.amountCents = amountCents; }
+
+    public UUID getMatchId() { return matchId; }
+    public void setMatchId(UUID matchId) { this.matchId = matchId; }
+
+    public long getSubtotalCents() { return subtotalCents; }
+    public void setSubtotalCents(long subtotalCents) { this.subtotalCents = subtotalCents; }
+
+    public long getTaxCents() { return taxCents; }
+    public void setTaxCents(long taxCents) { this.taxCents = taxCents; }
+
+    public long getFeeCents() { return feeCents; }
+    public void setFeeCents(long feeCents) { this.feeCents = feeCents; }
+
+    public int getTaxRateBps() { return taxRateBps; }
+    public void setTaxRateBps(int taxRateBps) { this.taxRateBps = taxRateBps; }
+
+    public Instant getRefundedAt() { return refundedAt; }
+    public void setRefundedAt(Instant refundedAt) { this.refundedAt = refundedAt; }
 
     public UUID getStadiumId() { return stadiumId; }
     public void setStadiumId(UUID stadiumId) { this.stadiumId = stadiumId; }

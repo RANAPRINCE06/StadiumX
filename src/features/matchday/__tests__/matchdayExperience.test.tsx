@@ -312,7 +312,7 @@ describe('Milestone 2.7 Step 3 — UI Screens & Security Rendering', () => {
     const checkoutHtml = renderToStaticMarkup(
       <CheckoutModal event={event} seats={[seats[0]]} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
-    expect(checkoutHtml).toContain('Server-Authoritative Ticket Issuance');
+    expect(checkoutHtml).toContain('Server-Authoritative Pricing &amp; Issuance');
     expect(checkoutHtml).toContain('Verified Official Inventory Required');
   });
 

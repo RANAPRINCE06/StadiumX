@@ -73,7 +73,8 @@ public class FirebaseSecurityConfiguration {
                         // Customer Ticket Wallet & Authenticated Checkout (strictly owner-authenticated)
                         .requestMatchers("/api/v1/ticketing/wallet/**").authenticated()
                         .requestMatchers("/api/v1/ticketing/checkouts/**").authenticated()
-                        // Signed Stripe Payment Webhooks (verified via HMAC Stripe-Signature inside controller/service)
+                        // Signed Stripe Payment Webhooks & public client payment config
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/payments/config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ticketing/payments/webhook").permitAll()
                         // Public General API Endpoints
                         .requestMatchers("/api/v1/public/**").permitAll()
@@ -81,6 +82,7 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers("/api/v1/admin/**").hasRole("COMMAND_ADMIN")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/onboarding/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
+                        .requestMatchers("/api/v1/ticketing/gate/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/ticketing/providers/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/ticketing/stadiums/*/seats/all").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/ticketing/stadiums/*/readiness/operator").hasAnyRole("STAFF", "COMMAND_ADMIN")

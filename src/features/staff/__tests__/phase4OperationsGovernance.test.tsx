@@ -231,7 +231,7 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
       <GateScanner authOverride={{ backendRole: 'STAFF', backendSyncStatus: 'authenticated' }} />,
     );
     expect(staffScanner).toContain('Staff Gate Validation Terminal');
-    expect(staffScanner).toContain('/api/tickets/validate-gate (Stateless Prototype)');
+    expect(staffScanner).toContain('/api/v1/ticketing/gate/validate');
 
     const staffScheduler = renderWithQuery(
       <EventScheduler authOverride={{ backendRole: 'STAFF', backendSyncStatus: 'authenticated' }} />,
@@ -338,7 +338,7 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
       />,
     );
     expect(html).toContain('role="dialog"');
-    expect(html).toContain('Server-Authoritative Ticket Issuance');
+    expect(html).toContain('Server-Authoritative Pricing &amp; Issuance');
     expect(html).toContain('Verified Official Inventory Required');
     expect(html).toContain('E-101');
     expect(html).toContain('$75.00');

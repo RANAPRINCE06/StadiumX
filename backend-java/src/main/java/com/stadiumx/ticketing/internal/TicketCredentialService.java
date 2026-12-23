@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Generates server-side unique ticket identifiers and non-reversible cryptographic
- * QR token digests for persisted persistence in customer_tickets.qr_token_hash.
+ * Generates server-side unique ticket identifiers, per-ticket cryptographic salts,
+ * HMAC-SHA256 derived QR credentials (never stored raw in DB), and SHA-256 fingerprints.
  */
 @Component
 public class TicketCredentialService {
@@ -29,7 +29,15 @@ public class TicketCredentialService {
     public TicketCredentialService(
             @Value("${stadiumx.payments.qr-signing-secret:${TICKET_SECRET_KEY:}}") String signingSecret
     ) {
-        this.signingSecret = signingSecret != null ? signingSecret.trim() : "";
+        String trimmed = signingSecret != null ? signingSecret.trim() : "";
+        if (trimmed.isEmpty()) {
+            // Ephemeral process secret if TICKET_SECRET_KEY is not configured locally
+            byte[] randomBytes = new byte[32];
+            new SecureRandom().nextBytes(randomBytes);
+            this.signingSecret = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+        } else {
+            this.signingSecret = trimmed;
+        }
     }
 
     public String generateUniqueTicketCode() {
@@ -37,11 +45,60 @@ public class TicketCredentialService {
         return "STX-" + compact.substring(0, 12);
     }
 
+    public String generateCredentialSalt() {
+        byte[] bytes = new byte[18];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
     /**
-     * Produces a SHA-256 hex digest bound to a freshly generated 256-bit random server nonce
-     * plus ticket ownership and official seat metadata. Only the digest is stored;
-     * raw secrets and hashes are never returned in public or customer wallet DTOs.
+     * Derives the canonical cryptographic HMAC-SHA256 signature for an issued ticket
+     * without persisting the raw signature string in PostgreSQL.
      */
+    public String deriveSignedQrSignature(
+            String ticketCode,
+            String credentialSalt,
+            UUID ownerUserId,
+            String eventId,
+            UUID anchorId
+    ) {
+        String canonical = String.join("|",
+                "STX-V1",
+                ticketCode.trim().toUpperCase(Locale.ROOT),
+                credentialSalt,
+                ownerUserId.toString(),
+                eventId != null ? eventId : "",
+                anchorId != null ? anchorId.toString() : ""
+        );
+        return hmacSha256Hex(signingSecret, canonical);
+    }
+
+    public static String computeQrCredentialFingerprint(String signature) {
+        return sha256Hex("STXQR|" + signature.trim().toLowerCase(Locale.ROOT));
+    }
+
+    public static String buildCompactSignedQrPayloadJson(
+            String ticketCode,
+            String eventOrMatchCode,
+            String signature
+    ) {
+        String safeCode = escapeJson(ticketCode);
+        String safeMatch = escapeJson(eventOrMatchCode != null ? eventOrMatchCode : "");
+        String safeSig = escapeJson(signature);
+        return "{\"v\":1,\"tId\":\"" + safeCode + "\",\"match\":\"" + safeMatch + "\",\"sig\":\"" + safeSig + "\"}";
+    }
+
+    public static String maskTicketCredential(String credential) {
+        if (credential == null || credential.isBlank()) {
+            return "****";
+        }
+        String clean = credential.trim();
+        if (clean.length() <= 4) {
+            return "****";
+        }
+        return "****-" + clean.substring(clean.length() - 4).toUpperCase(Locale.ROOT);
+    }
+
     public String generateProtectedQrTokenHash(
             String ticketCode,
             UUID ownerUserId,
@@ -58,11 +115,7 @@ public class TicketCredentialService {
                 officialSeatId.toString(),
                 nonce
         );
-
-        if (!signingSecret.isEmpty()) {
-            return hmacSha256Hex(signingSecret, canonicalPayload);
-        }
-        return sha256Hex(canonicalPayload);
+        return hmacSha256Hex(signingSecret, canonicalPayload);
     }
 
     public static String sha256Hex(String input) {
@@ -83,6 +136,10 @@ public class TicketCredentialService {
         } catch (NoSuchAlgorithmException | InvalidKeyException ex) {
             throw new IllegalStateException("HMAC-SHA256 unavailable", ex);
         }
+    }
+
+    private static String escapeJson(String value) {
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     private static String toHex(byte[] bytes) {

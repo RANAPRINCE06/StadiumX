@@ -10,7 +10,7 @@ spring:
 
 stadiumx:
   firebase:
-    mock-verifier-enabled: ${MOCK_FIREBASE_VERIFIER:true}
+    mock-verifier-enabled: ${MOCK_FIREBASE_VERIFIER:false}
 
 logging:
   level:

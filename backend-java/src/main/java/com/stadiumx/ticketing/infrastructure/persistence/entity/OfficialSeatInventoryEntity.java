@@ -261,6 +261,9 @@ public class OfficialSeatInventoryEntity extends BaseEntity {
     @jakarta.persistence.Column(name = "rejection_reason", length = 512)
     private String rejectionReason;
 
+    @jakarta.persistence.Column(name = "price_cents")
+    private Long priceCents;
+
     public String getTier() {
         return tier;
     }
@@ -315,5 +318,13 @@ public class OfficialSeatInventoryEntity extends BaseEntity {
 
     public void setRejectionReason(String rejectionReason) {
         this.rejectionReason = rejectionReason;
+    }
+
+    public Long getPriceCents() {
+        return priceCents;
+    }
+
+    public void setPriceCents(Long priceCents) {
+        this.priceCents = priceCents;
     }
 }

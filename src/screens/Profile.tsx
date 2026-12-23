@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   Box,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
 import { buildSessionDiagnosticsSummary } from '@/features/matchday/matchdayUtils';
+import { fetchCurrentSpringUserProfile } from '@/shared/lib/api';
 import {
   Button,
   DataList,
@@ -57,6 +59,25 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
   const backendRole = useAppStore((state) => state.backendRole);
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
   const backendSyncError = useAppStore((state) => state.backendSyncError);
+  const setBackendUserLoading = useAppStore((state) => state.setBackendUserLoading);
+  const setBackendUser = useAppStore((state) => state.setBackendUser);
+  const setBackendSyncError = useAppStore((state) => state.setBackendSyncError);
+  const [isRetryingSync, setIsRetryingSync] = useState(false);
+
+  const handleRetrySpringSync = async () => {
+    try {
+      setIsRetryingSync(true);
+      setBackendUserLoading();
+      const profile = await fetchCurrentSpringUserProfile();
+      setBackendUser(profile);
+    } catch (err: unknown) {
+      setBackendSyncError(
+        err instanceof Error ? err.message : 'Unable to synchronize profile from /api/v1/users/me.',
+      );
+    } finally {
+      setIsRetryingSync(false);
+    }
+  };
 
   const summary = buildSessionDiagnosticsSummary({
     user,
@@ -164,6 +185,20 @@ export default function Profile({ onLogout, setCurrentScreen }: ProfileProps) {
             <p className="font-mono text-xs text-text-secondary">
               Firebase sign-in session remains active for standard fan views while backend-protected actions require sync.
             </p>
+            <div className="pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={isRetryingSync}
+                onClick={() => {
+                  void handleRetrySpringSync();
+                }}
+                leftIcon={!isRetryingSync ? <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> : undefined}
+              >
+                {isRetryingSync ? 'Retrying Sync...' : 'Retry Spring /users/me Sync'}
+              </Button>
+            </div>
           </div>
         </div>
       )}

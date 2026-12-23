@@ -31,6 +31,18 @@ public class TicketValidationAuditEntity extends BaseEntity {
     @Column(name = "detail_message", length = 512)
     private String detailMessage;
 
+    @Column(name = "gate_code", length = 64)
+    private String gateCode;
+
+    @Column(name = "match_id")
+    private UUID matchId;
+
+    @Column(name = "validation_outcome", length = 48)
+    private String validationOutcome;
+
+    @Column(name = "ticket_code", length = 64)
+    private String ticketCode;
+
     public TicketValidationAuditEntity() {
     }
 
@@ -88,5 +100,37 @@ public class TicketValidationAuditEntity extends BaseEntity {
 
     public void setDetailMessage(String detailMessage) {
         this.detailMessage = detailMessage;
+    }
+
+    public String getGateCode() {
+        return gateCode;
+    }
+
+    public void setGateCode(String gateCode) {
+        this.gateCode = gateCode;
+    }
+
+    public UUID getMatchId() {
+        return matchId;
+    }
+
+    public void setMatchId(UUID matchId) {
+        this.matchId = matchId;
+    }
+
+    public String getValidationOutcome() {
+        return validationOutcome;
+    }
+
+    public void setValidationOutcome(String validationOutcome) {
+        this.validationOutcome = validationOutcome;
+    }
+
+    public String getTicketCode() {
+        return ticketCode;
+    }
+
+    public void setTicketCode(String ticketCode) {
+        this.ticketCode = ticketCode;
     }
 }

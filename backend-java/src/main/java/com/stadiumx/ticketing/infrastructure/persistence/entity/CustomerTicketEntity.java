@@ -276,6 +276,21 @@ public class CustomerTicketEntity extends BaseEntity {
     @Column(name = "spatial_provenance_status", length = 32)
     private String spatialProvenanceStatus;
 
+    @Column(name = "payment_reconciliation_id")
+    private UUID paymentReconciliationId;
+
+    @Column(name = "credential_salt", length = 64)
+    private String credentialSalt;
+
+    @Column(name = "validated_at")
+    private Instant validatedAt;
+
+    @Column(name = "validated_gate_code", length = 64)
+    private String validatedGateCode;
+
+    @Column(name = "validated_by_uid", length = 128)
+    private String validatedByUid;
+
     public UUID getMatchId() {
         return matchId;
     }
@@ -370,5 +385,45 @@ public class CustomerTicketEntity extends BaseEntity {
 
     public void setSpatialProvenanceStatus(String spatialProvenanceStatus) {
         this.spatialProvenanceStatus = spatialProvenanceStatus;
+    }
+
+    public UUID getPaymentReconciliationId() {
+        return paymentReconciliationId;
+    }
+
+    public void setPaymentReconciliationId(UUID paymentReconciliationId) {
+        this.paymentReconciliationId = paymentReconciliationId;
+    }
+
+    public String getCredentialSalt() {
+        return credentialSalt;
+    }
+
+    public void setCredentialSalt(String credentialSalt) {
+        this.credentialSalt = credentialSalt;
+    }
+
+    public Instant getValidatedAt() {
+        return validatedAt;
+    }
+
+    public void setValidatedAt(Instant validatedAt) {
+        this.validatedAt = validatedAt;
+    }
+
+    public String getValidatedGateCode() {
+        return validatedGateCode;
+    }
+
+    public void setValidatedGateCode(String validatedGateCode) {
+        this.validatedGateCode = validatedGateCode;
+    }
+
+    public String getValidatedByUid() {
+        return validatedByUid;
+    }
+
+    public void setValidatedByUid(String validatedByUid) {
+        this.validatedByUid = validatedByUid;
     }
 }

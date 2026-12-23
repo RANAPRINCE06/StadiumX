@@ -14,11 +14,15 @@ import type {
 } from '@/shared/types/venue';
 
 export type PaymentReconciliationStatus =
+  | 'CREATED'
+  | 'REQUIRES_PAYMENT'
   | 'PENDING'
   | 'REQUIRES_ACTION'
+  | 'PROCESSING'
   | 'SUCCEEDED'
   | 'FAILED'
   | 'CANCELLED'
+  | 'REFUNDED'
   | 'RECONCILIATION_REQUIRED';
 
 export type TicketIssuanceStatus =
@@ -28,6 +32,16 @@ export type TicketIssuanceStatus =
   | 'FAILED'
   | 'RECONCILIATION_REQUIRED';
 
+export type GateValidationOutcome =
+  | 'ACCEPTED'
+  | 'ALREADY_USED'
+  | 'PAYMENT_NOT_CONFIRMED'
+  | 'INVALID_CREDENTIAL'
+  | 'WRONG_MATCH'
+  | 'EXPIRED'
+  | 'REVOKED'
+  | 'UNAUTHORIZED';
+
 export interface InitiateCheckoutPayload {
   checkoutReference: string;
   stadiumId: string;
@@ -35,8 +49,51 @@ export interface InitiateCheckoutPayload {
   eventTitle: string;
   eventStartsAt?: string | null;
   officialSeatIds: string[];
-  amountCents: number;
+  amountCents?: number;
   currency?: string;
+  matchId?: string | null;
+}
+
+export interface CheckoutQuotePayload {
+  stadiumId: string;
+  eventId: string;
+  officialSeatIds: string[];
+  currency?: string;
+}
+
+export interface SeatPriceLineItemDto {
+  officialSeatId: string;
+  officialSeatCode: string;
+  sectionCode: string;
+  rowCode: string;
+  seatNumber: string;
+  tier: string;
+  unitPriceCents: number;
+  pricingSource: string;
+}
+
+export interface CheckoutQuoteDto {
+  stadiumId: string;
+  stadiumCode: string;
+  venueName: string;
+  eventId: string;
+  currency: string;
+  subtotalCents: number;
+  taxCents: number;
+  feeCents: number;
+  totalCents: number;
+  taxRateBps: number;
+  paymentApiConfigured: boolean;
+  lineItems: SeatPriceLineItemDto[];
+}
+
+export interface PaymentConfigDto {
+  provider: string;
+  paymentApiConfigured: boolean;
+  webhookConfigured: boolean;
+  stripePublishableKey: string | null;
+  defaultCurrency: string;
+  taxRateBps: number;
 }
 
 export interface CheckoutStatusDto {
@@ -49,6 +106,11 @@ export interface CheckoutStatusDto {
   clientSecret: string | null;
   currency: string;
   amountCents: number;
+  subtotalCents?: number;
+  taxCents?: number;
+  feeCents?: number;
+  taxRateBps?: number;
+  matchId?: string | null;
   stadiumId: string | null;
   stadiumCode: string | null;
   venueName: string | null;
@@ -58,6 +120,7 @@ export interface CheckoutStatusDto {
   failureMessage: string | null;
   confirmedAt: string | null;
   issuedAt: string | null;
+  refundedAt?: string | null;
   createdAt: string;
   issuedTickets: CustomerTicketDto[];
 }
@@ -101,6 +164,55 @@ export interface CustomerTicketDto {
   recommendedGateCode?: string | null;
   recommendedGateId?: string | null;
   spatialProvenanceStatus?: string | null;
+  paymentReconciliationId?: string | null;
+  paymentStatus?: string | null;
+  issuanceStatus?: string | null;
+  validatedAt?: string | null;
+  validatedGateCode?: string | null;
+}
+
+export interface CustomerTicketQrCredentialDto {
+  ticketId: string;
+  ticketCode: string;
+  maskedCredential: string;
+  qrPayload: string;
+  verificationSource: string;
+  eventTitle: string;
+  stadiumCode: string | null;
+  venueName: string | null;
+  sectionCode: string | null;
+  seatLabel: string | null;
+  recommendedGateCode: string | null;
+  status: BackendCustomerTicketStatus;
+  expiresAt: string | null;
+}
+
+export interface GateValidationRequestPayload {
+  qrPayloadOrCredential: string;
+  stadiumId?: string | null;
+  matchId?: string | null;
+  gateCode?: string | null;
+}
+
+export interface GateValidationResultDto {
+  outcome: GateValidationOutcome;
+  ticketState: string;
+  verificationSource: string;
+  message: string;
+  ticketId: string | null;
+  ticketCode: string | null;
+  maskedCredential: string | null;
+  eventTitle: string | null;
+  matchId: string | null;
+  stadiumId: string | null;
+  stadiumCode: string | null;
+  sectionCode: string | null;
+  seatLabel: string | null;
+  recommendedGateCode: string | null;
+  validatedGateCode: string | null;
+  validatedAt: string | null;
+  paymentStatus: string | null;
+  issuanceStatus: string | null;
 }
 
 export interface LinkTicketPayload {
@@ -123,6 +235,10 @@ export interface TicketValidationAuditDto {
   providerCode: string | null;
   detailMessage: string | null;
   createdAt: string;
+  gateCode?: string | null;
+  matchId?: string | null;
+  validationOutcome?: string | null;
+  ticketCode?: string | null;
 }
 
 export interface TicketMatchdayResolutionDto {
@@ -232,6 +348,11 @@ export function mapCustomerTicketDtoToTicket(dto: CustomerTicketDto): Ticket {
     recommendedGateCode: dto.recommendedGateCode ?? dto.gateCode ?? null,
     recommendedGateId: dto.recommendedGateId ?? null,
     spatialProvenanceStatus: dto.spatialProvenanceStatus ?? dto.provenanceStatus,
+    paymentReconciliationId: dto.paymentReconciliationId ?? null,
+    paymentStatus: dto.paymentStatus ?? null,
+    issuanceStatus: dto.issuanceStatus ?? null,
+    validatedAt: dto.validatedAt ?? null,
+    validatedGateCode: dto.validatedGateCode ?? null,
   };
 }
 
@@ -318,6 +439,55 @@ export async function reconcileBackendCheckout(
   );
 }
 
+export async function cancelBackendCheckout(
+  checkoutId: string,
+): Promise<CheckoutStatusDto> {
+  return springFetch<CheckoutStatusDto>(
+    `/ticketing/checkouts/${encodeURIComponent(checkoutId)}/cancel`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+export async function fetchPublicPaymentConfig(): Promise<PaymentConfigDto> {
+  return springFetch<PaymentConfigDto>('/ticketing/payments/config');
+}
+
+export async function quoteBackendCheckout(
+  payload: CheckoutQuotePayload,
+): Promise<CheckoutQuoteDto> {
+  return springFetch<CheckoutQuoteDto>('/ticketing/checkouts/quote', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchTicketQrCredential(
+  ticketId: string,
+): Promise<CustomerTicketQrCredentialDto> {
+  return springFetch<CustomerTicketQrCredentialDto>(
+    `/ticketing/wallet/tickets/${encodeURIComponent(ticketId)}/qr-credential`,
+  );
+}
+
+export async function validateSpringGateTicket(
+  payload: GateValidationRequestPayload,
+): Promise<GateValidationResultDto> {
+  return springFetch<GateValidationResultDto>('/ticketing/gate/validate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchRecentGateValidationHistory(): Promise<
+  TicketValidationAuditDto[]
+> {
+  return springFetch<TicketValidationAuditDto[]>(
+    '/ticketing/gate/validation-history',
+  );
+}
+
 const DISALLOWED_PREVIEW_SEAT_PREFIXES = ['PREVIEW-', 'ESTIMATED-', 'VISUAL-'];
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -362,6 +532,7 @@ export async function submitIdempotentCheckoutFlow(params: {
   seats: Seat[];
   amountCents: number;
   isAuthenticated: boolean;
+  matchId?: string | null;
   submitCheckout?: (payload: InitiateCheckoutPayload) => Promise<CheckoutStatusDto>;
   onWalletUpdated?: () => Promise<void> | void;
 }): Promise<{ ignoredDuplicate: boolean; result: CheckoutStatusDto | null }> {
@@ -395,6 +566,7 @@ export async function submitIdempotentCheckoutFlow(params: {
       officialSeatIds,
       amountCents: params.amountCents,
       currency: 'USD',
+      ...(params.matchId ? { matchId: params.matchId } : {}),
     });
 
     if (isCheckoutConfirmedAndIssued(response)) {

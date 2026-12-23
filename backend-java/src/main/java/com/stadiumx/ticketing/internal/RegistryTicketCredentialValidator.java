@@ -6,16 +6,21 @@ import com.stadiumx.stadiums.api.dto.SpatialSectionMappingDto;
 import com.stadiumx.stadiums.api.dto.StadiumSpatialMappingBundleDto;
 import com.stadiumx.ticketing.api.OfficialSeatInventoryService;
 import com.stadiumx.ticketing.api.TicketCredentialValidationProvider;
+import com.stadiumx.ticketing.api.dto.GateValidationOutcome;
 import com.stadiumx.ticketing.api.dto.LinkTicketCommand;
 import com.stadiumx.ticketing.api.dto.OfficialSeatInventoryDto;
 import com.stadiumx.ticketing.infrastructure.persistence.TicketingProviderConnectionRepository;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.TicketingProviderConnectionEntity;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,15 +40,199 @@ public class RegistryTicketCredentialValidator implements TicketCredentialValida
     private final OfficialSeatInventoryService officialSeatInventoryService;
     private final SpatialMappingService spatialMappingService;
     private final TicketingProviderConnectionRepository providerRepository;
+    private final TicketCredentialService ticketCredentialService;
 
     public RegistryTicketCredentialValidator(
             OfficialSeatInventoryService officialSeatInventoryService,
             SpatialMappingService spatialMappingService,
             TicketingProviderConnectionRepository providerRepository
     ) {
+        this(officialSeatInventoryService, spatialMappingService, providerRepository, null);
+    }
+
+    @Autowired
+    public RegistryTicketCredentialValidator(
+            OfficialSeatInventoryService officialSeatInventoryService,
+            SpatialMappingService spatialMappingService,
+            TicketingProviderConnectionRepository providerRepository,
+            TicketCredentialService ticketCredentialService
+    ) {
         this.officialSeatInventoryService = officialSeatInventoryService;
         this.spatialMappingService = spatialMappingService;
         this.providerRepository = providerRepository;
+        this.ticketCredentialService = ticketCredentialService;
+    }
+
+    @Override
+    public GateCredentialCheckResult verifyPresentedCredential(
+            PresentedCredentialSnapshot ticket,
+            String presentedSignature,
+            String presentedRawCredential,
+            UUID scannerStadiumId,
+            UUID scannerMatchId,
+            String scannerMatchCode,
+            Instant now
+    ) {
+        if (ticket == null) {
+            return new GateCredentialCheckResult(
+                    false,
+                    GateValidationOutcome.INVALID_CREDENTIAL,
+                    "STADIUMX_REGISTRY",
+                    "Ticket pass not found or credential signature does not match any persisted record."
+            );
+        }
+
+        boolean isStadiumXIssued = ticket.paymentReconciliationId() != null && ticket.credentialSalt() != null;
+        String verificationSource = isStadiumXIssued
+                ? "STADIUMX_ISSUED"
+                : ("VERIFIED".equalsIgnoreCase(ticket.validationStatus())
+                        ? "EXTERNAL_INVENTORY_LINKED"
+                        : "EXTERNAL_PROVIDER_UNCONFIGURED");
+
+        // 1. Cryptographic signature or hashed passcode verification
+        if (isStadiumXIssued) {
+            if (ticketCredentialService == null
+                    || presentedSignature == null
+                    || presentedSignature.isBlank()) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.INVALID_CREDENTIAL,
+                        verificationSource,
+                        "StadiumX-issued ticket requires a valid server-signed cryptographic QR signature."
+                );
+            }
+            UUID anchorId = ticket.officialSeatId() != null ? ticket.officialSeatId() : ticket.stadiumId();
+            String expectedSig = ticketCredentialService.deriveSignedQrSignature(
+                    ticket.ticketCode(),
+                    ticket.credentialSalt(),
+                    ticket.ownerUserId(),
+                    ticket.eventId(),
+                    anchorId
+            );
+            String presentedFingerprint = TicketCredentialService.computeQrCredentialFingerprint(presentedSignature);
+            boolean sigMatches = constantTimeEquals(expectedSig, presentedSignature.trim().toLowerCase(Locale.ROOT));
+            boolean fpMatches = ticket.credentialFingerprint() != null
+                    && constantTimeEquals(ticket.credentialFingerprint(), presentedFingerprint);
+            if (!sigMatches || !fpMatches) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.INVALID_CREDENTIAL,
+                        verificationSource,
+                        "QR cryptographic signature verification failed for StadiumX ticket " + ticket.ticketCode() + "."
+                );
+            }
+        } else {
+            String candidate = (presentedRawCredential != null && !presentedRawCredential.isBlank())
+                    ? presentedRawCredential.trim()
+                    : (presentedSignature != null ? presentedSignature.trim() : "");
+            if (ticket.credentialFingerprint() == null || candidate.isBlank()) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.INVALID_CREDENTIAL,
+                        verificationSource,
+                        "Presented credential does not match the linked ticket fingerprint."
+                );
+            }
+            String presentedLinkFp = TicketCredentialService.sha256Hex("LINK|" + candidate.toUpperCase(Locale.ROOT));
+            if (!constantTimeEquals(ticket.credentialFingerprint(), presentedLinkFp)) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.INVALID_CREDENTIAL,
+                        verificationSource,
+                        "Ticket credential fingerprint verification failed."
+                );
+            }
+            if (!"VERIFIED".equalsIgnoreCase(ticket.validationStatus())) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.INVALID_CREDENTIAL,
+                        "EXTERNAL_PROVIDER_UNCONFIGURED",
+                        "External ticketing provider is not configured; unverified linked credential cannot be admitted."
+                );
+            }
+        }
+
+        // 2. Lifecycle status checks (REVOKED/CANCELLED checked before general payment settlement so refunded revoked passes report REVOKED clearly)
+        String status = ticket.ticketStatus() != null
+                ? ticket.ticketStatus().trim().toUpperCase(Locale.ROOT)
+                : "VALID";
+        if ("REVOKED".equals(status) || "CANCELLED".equals(status) || "REFUNDED".equalsIgnoreCase(ticket.paymentStatus())) {
+            return new GateCredentialCheckResult(
+                    false,
+                    GateValidationOutcome.REVOKED,
+                    verificationSource,
+                    "Ticket has been " + ("REFUNDED".equalsIgnoreCase(ticket.paymentStatus()) ? "REFUNDED & REVOKED" : status) + " and cannot be admitted."
+            );
+        }
+
+        // 3. Payment settlement check for checkout-issued tickets
+        if (ticket.paymentReconciliationId() != null) {
+            if (!"SUCCEEDED".equalsIgnoreCase(ticket.paymentStatus())
+                    || !"ISSUED".equalsIgnoreCase(ticket.issuanceStatus())) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.PAYMENT_NOT_CONFIRMED,
+                        verificationSource,
+                        "Payment reconciliation is not settled (status=" + ticket.paymentStatus() + "). Entry denied."
+                );
+            }
+        }
+
+        if ("USED".equals(status)) {
+            return new GateCredentialCheckResult(
+                    false,
+                    GateValidationOutcome.ALREADY_USED,
+                    verificationSource,
+                    "Duplicate entry blocked: this ticket pass has already been used."
+            );
+        }
+        if ("EXPIRED".equals(status) || (ticket.expiresAt() != null && now != null && ticket.expiresAt().isBefore(now))) {
+            return new GateCredentialCheckResult(
+                    false,
+                    GateValidationOutcome.EXPIRED,
+                    verificationSource,
+                    "Ticket pass has expired and is no longer valid for gate entry."
+            );
+        }
+
+        // 4. Venue and match context check
+        if (scannerStadiumId != null && ticket.stadiumId() != null && !scannerStadiumId.equals(ticket.stadiumId())) {
+            return new GateCredentialCheckResult(
+                    false,
+                    GateValidationOutcome.WRONG_MATCH,
+                    verificationSource,
+                    "Ticket is valid only for another stadium venue."
+            );
+        }
+        if (scannerMatchId != null) {
+            boolean matchesId = ticket.matchId() != null && scannerMatchId.equals(ticket.matchId());
+            boolean matchesCode = scannerMatchCode != null
+                    && ticket.eventId() != null
+                    && scannerMatchCode.equalsIgnoreCase(ticket.eventId());
+            if (!matchesId && !matchesCode) {
+                return new GateCredentialCheckResult(
+                        false,
+                        GateValidationOutcome.WRONG_MATCH,
+                        verificationSource,
+                        "Ticket does not belong to the selected match fixture."
+                );
+            }
+        }
+
+        return new GateCredentialCheckResult(
+                true,
+                GateValidationOutcome.ACCEPTED,
+                verificationSource,
+                "Cryptographic ticket verification succeeded. Entry authorized."
+        );
+    }
+
+    private static boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null) return false;
+        return MessageDigest.isEqual(
+                a.getBytes(StandardCharsets.UTF_8),
+                b.getBytes(StandardCharsets.UTF_8)
+        );
     }
 
     @Override

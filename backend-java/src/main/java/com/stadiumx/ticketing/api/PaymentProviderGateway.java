@@ -9,9 +9,17 @@ public interface PaymentProviderGateway {
 
     boolean isWebhookVerificationConfigured();
 
+    default String getPublishableKey() {
+        return null;
+    }
+
     ProviderPaymentIntentResult createPaymentIntent(CreateProviderIntentCommand command);
 
     ProviderPaymentIntentResult retrievePaymentIntent(String paymentIntentId);
+
+    default ProviderPaymentIntentResult cancelPaymentIntent(String paymentIntentId) {
+        throw new UnsupportedOperationException("cancelPaymentIntent not implemented");
+    }
 
     VerifiedWebhookEvent verifyAndParseWebhook(String rawPayload, String signatureHeader);
 

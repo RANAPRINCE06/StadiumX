@@ -4,6 +4,7 @@ import com.stadiumx.common.api.ApiResponse;
 import com.stadiumx.ticketing.api.CustomerTicketWalletService;
 import com.stadiumx.ticketing.api.dto.CustomerTicketDto;
 import com.stadiumx.ticketing.api.dto.CustomerTicketPageDto;
+import com.stadiumx.ticketing.api.dto.CustomerTicketQrCredentialDto;
 import com.stadiumx.ticketing.api.dto.CustomerTicketStatus;
 import com.stadiumx.ticketing.api.dto.LinkTicketCommand;
 import com.stadiumx.ticketing.api.dto.TicketMatchdayResolutionDto;
@@ -110,6 +111,20 @@ public class CustomerTicketWalletController {
         }
         return ResponseEntity.ok(ApiResponse.success(
                 walletService.getTicketValidationHistory(principal.getName(), ticketId)
+        ));
+    }
+
+    @GetMapping("/tickets/{ticketId}/qr-credential")
+    @Operation(summary = "Retrieve derived server-signed QR presentation payload for an owned valid ticket")
+    public ResponseEntity<ApiResponse<CustomerTicketQrCredentialDto>> getTicketQrCredential(
+            Principal principal,
+            @PathVariable UUID ticketId
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                walletService.getTicketQrCredential(principal.getName(), ticketId)
         ));
     }
 

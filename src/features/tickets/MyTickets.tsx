@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Compass,
+  Copy,
   Download,
   Info,
   MapPin,
@@ -22,9 +23,11 @@ import {
 } from '@/features/navigation/hooks/useNavigationData';
 import {
   useMyTicketWallet,
+  useTicketQrCredential,
   useTicketValidationHistory,
 } from '@/features/tickets/hooks/useTicketWallet';
 import { LinkTicketPanel } from '@/features/tickets/components/LinkTicketPanel';
+import { TicketQrMatrix } from '@/features/tickets/components/TicketQrMatrix';
 import {
   mapCustomerTicketDtoToTicket,
   toBackendTicketStatusFilter,
@@ -162,6 +165,12 @@ export default function MyTickets() {
 
   const validationHistoryQuery = useTicketValidationHistory(
     selectedTicket?.source === 'backend_wallet' ? selectedTicket.id : null,
+  );
+
+  const qrCredentialQuery = useTicketQrCredential(
+    selectedTicket?.source === 'backend_wallet' && selectedTicket.status === 'valid'
+      ? selectedTicket.id
+      : null,
   );
 
   const stadiumsQuery = useStadiums();
@@ -570,9 +579,17 @@ export default function MyTickets() {
               {/* QR & Pass Metadata */}
               <div className="p-6 md:p-7 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                  <div className="md:col-span-5 flex flex-col items-center">
+                  <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
                     <div className="bg-white p-4 rounded-3xl border-2 border-[#10B981]/45 relative shadow-[0_0_24px_rgba(16,185,129,0.18)]">
-                      <QrCode className="w-40 h-40 text-black" aria-label="Ticket pass reference graphic" />
+                      {qrCredentialQuery.data?.qrPayload ? (
+                        <TicketQrMatrix
+                          value={qrCredentialQuery.data.qrPayload}
+                          sizePx={160}
+                          label={`Signed QR entry code for ${selectedTicket.ticketCode ?? selectedTicket.id}`}
+                        />
+                      ) : (
+                        <QrCode className="w-40 h-40 text-black" aria-label="Ticket pass reference graphic" />
+                      )}
                       {selectedTicket.status !== 'valid' && (
                         <div className="absolute inset-0 bg-[#050608]/85 backdrop-blur-xs flex items-center justify-center rounded-2xl">
                           <span className="font-mono text-base font-black text-[#FF5D73] border-2 border-[#FF5D73] px-3 py-1 -rotate-12 uppercase">
@@ -581,6 +598,26 @@ export default function MyTickets() {
                         </div>
                       )}
                     </div>
+                    {qrCredentialQuery.data?.qrPayload && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                            void navigator.clipboard.writeText(qrCredentialQuery.data!.qrPayload);
+                            setPassActionFeedback('Signed QR credential payload copied for turnstile presentation.');
+                          }
+                        }}
+                        leftIcon={<Copy className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+                      >
+                        Copy Signed QR Payload
+                      </Button>
+                    )}
+                    {qrCredentialQuery.isError && selectedTicket.source === 'backend_wallet' && (
+                      <p className="text-[11px] font-mono text-text-secondary text-center max-w-[200px]">
+                        External/unverified link: StadiumX cryptographic QR unavailable.
+                      </p>
+                    )}
                   </div>
 
                   <div className="md:col-span-7 space-y-3">
@@ -610,6 +647,15 @@ export default function MyTickets() {
                           value: `${selectedTicket.validationStatus ?? 'UNVERIFIED'} (${selectedTicket.spatialProvenanceStatus ?? selectedTicket.provenanceStatus ?? 'UNVERIFIED'})`,
                         },
                         {
+                          id: 'payment-issuance',
+                          label: 'Payment & Issuance',
+                          value: selectedTicket.paymentStatus
+                            ? `${selectedTicket.paymentStatus} • ${selectedTicket.issuanceStatus ?? 'ISSUED'}`
+                            : selectedTicket.source === 'backend_wallet'
+                              ? 'External / Linked Pass'
+                              : 'Sample Preview Only',
+                        },
+                        {
                           id: 'masked-cred',
                           label: 'Credential Protection',
                           value: selectedTicket.maskedCredential
@@ -620,6 +666,14 @@ export default function MyTickets() {
                         },
                       ]}
                     />
+
+                    {selectedTicket.validatedAt && (
+                      <div className="rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-3 py-2 text-xs text-[#FDE68A]">
+                        <strong>Turnstile Scan Recorded:</strong> Gate{' '}
+                        {selectedTicket.validatedGateCode || 'Assigned'} •{' '}
+                        {new Date(selectedTicket.validatedAt).toLocaleString()}
+                      </div>
+                    )}
 
                     {(selectedTicket.standName ||
                       selectedTicket.sectionCode ||

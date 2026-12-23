@@ -156,4 +156,10 @@ export const venueKeys = {
     ['venues', 'ticketing', 'wallet', 'ticket', ticketId, 'matchday-context'] as const,
   ticketValidationHistory: (ticketId: string) =>
     ['venues', 'ticketing', 'wallet', 'ticket', ticketId, 'validation-history'] as const,
+  ticketQrCredential: (ticketId: string) =>
+    ['venues', 'ticketing', 'wallet', 'ticket', ticketId, 'qr-credential'] as const,
+  paymentConfig: () => ['venues', 'ticketing', 'payment-config'] as const,
+  checkoutQuote: (stadiumId: string, eventId: string, seatIds: string[]) =>
+    ['venues', 'ticketing', 'quote', stadiumId, eventId, ...seatIds] as const,
+  gateValidationHistory: () => ['venues', 'ticketing', 'gate', 'validation-history'] as const,
 };

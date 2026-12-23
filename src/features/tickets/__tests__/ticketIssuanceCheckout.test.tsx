@@ -281,7 +281,7 @@ describe('Phase 7 Step 3 — Secure Ticket Issuance & Payment Reconciliation', (
       />,
     );
     expect(confirmedHtml).toContain('STX-CONFIRMED-01');
-    expect(confirmedHtml).toContain('QR Credentials Protected Server-Side');
+    expect(confirmedHtml).toContain('Cryptographic QR Ready in Wallet');
     expect(confirmedHtml).toContain('View Persisted Wallet Passes');
   });
 

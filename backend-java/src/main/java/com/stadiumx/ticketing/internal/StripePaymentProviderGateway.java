@@ -36,15 +36,17 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
     private final ObjectMapper objectMapper;
     private final String stripeSecretKey;
     private final String webhookSecret;
+    private final String publishableKey;
     private final Clock clock;
 
     @Autowired
     public StripePaymentProviderGateway(
             ObjectMapper objectMapper,
             @Value("${stadiumx.payments.stripe.secret-key:${STRIPE_SECRET_KEY:}}") String stripeSecretKey,
-            @Value("${stadiumx.payments.stripe.webhook-secret:${STRIPE_WEBHOOK_SECRET:}}") String webhookSecret
+            @Value("${stadiumx.payments.stripe.webhook-secret:${STRIPE_WEBHOOK_SECRET:}}") String webhookSecret,
+            @Value("${stadiumx.payments.stripe.publishable-key:${VITE_STRIPE_PUBLISHABLE_KEY:}}") String publishableKey
     ) {
-        this(objectMapper, stripeSecretKey, webhookSecret, Clock.systemUTC());
+        this(objectMapper, stripeSecretKey, webhookSecret, publishableKey, Clock.systemUTC());
     }
 
     public StripePaymentProviderGateway(
@@ -53,9 +55,20 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
             String webhookSecret,
             Clock clock
     ) {
+        this(objectMapper, stripeSecretKey, webhookSecret, "", clock);
+    }
+
+    public StripePaymentProviderGateway(
+            ObjectMapper objectMapper,
+            String stripeSecretKey,
+            String webhookSecret,
+            String publishableKey,
+            Clock clock
+    ) {
         this.objectMapper = objectMapper;
         this.stripeSecretKey = trimToEmpty(stripeSecretKey);
         this.webhookSecret = trimToEmpty(webhookSecret);
+        this.publishableKey = trimToEmpty(publishableKey);
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
@@ -71,6 +84,16 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
         return !webhookSecret.isEmpty()
                 && !webhookSecret.equalsIgnoreCase("whsec_sample_secret")
                 && !webhookSecret.startsWith("whsec_mock");
+    }
+
+    @Override
+    public String getPublishableKey() {
+        if (publishableKey.isEmpty()
+                || publishableKey.equalsIgnoreCase("pk_test_sample_key")
+                || publishableKey.startsWith("pk_test_mock")) {
+            return null;
+        }
+        return publishableKey;
     }
 
     @Override
@@ -116,6 +139,23 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
         String url = STRIPE_INTENTS_ENDPOINT + "/"
                 + URLEncoder.encode(paymentIntentId.trim(), StandardCharsets.UTF_8);
         return executeStripeCall(url, "GET", null, null);
+    }
+
+    @Override
+    public ProviderPaymentIntentResult cancelPaymentIntent(String paymentIntentId) {
+        if (!isPaymentApiConfigured()) {
+            throw new BusinessValidationException(
+                    "Stripe payment credentials (STRIPE_SECRET_KEY) are not configured to cancel payment intent."
+            );
+        }
+        if (paymentIntentId == null || paymentIntentId.isBlank()) {
+            throw new BusinessValidationException("PaymentIntent identifier is missing for cancellation.");
+        }
+
+        String url = STRIPE_INTENTS_ENDPOINT + "/"
+                + URLEncoder.encode(paymentIntentId.trim(), StandardCharsets.UTF_8)
+                + "/cancel";
+        return executeStripeCall(url, "POST", "", null);
     }
 
     @Override
@@ -167,8 +207,15 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
             if (obj.isMissingNode() || obj.isNull()) {
                 throw new WebhookVerificationException("MALFORMED_WEBHOOK_PAYLOAD", "Webhook data.object is missing.");
             }
-            String paymentIntentId = textOrNull(obj, "id");
+            // Charge events (e.g., charge.refunded) carry object.payment_intent; PaymentIntent events carry object.id
+            String paymentIntentId = firstNonBlank(
+                    textOrNull(obj, "payment_intent"),
+                    textOrNull(obj, "id")
+            );
             String paymentStatus = textOrNull(obj, "status");
+            if ("charge.refunded".equalsIgnoreCase(eventType) || obj.path("refunded").asBoolean(false)) {
+                paymentStatus = "refunded";
+            }
             long amountCents = obj.hasNonNull("amount") ? obj.get("amount").asLong(0L) : 0L;
             if (obj.hasNonNull("amount_received") && obj.get("amount_received").asLong(0L) > 0L) {
                 amountCents = obj.get("amount_received").asLong(amountCents);
@@ -334,6 +381,12 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
         if (node == null || node.isMissingNode()) return null;
         JsonNode child = node.get(field);
         return (child != null && !child.isNull() && child.isValueNode()) ? child.asText() : null;
+    }
+
+    private static String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a;
+        if (b != null && !b.isBlank()) return b;
+        return null;
     }
 
     private static String trimToEmpty(String raw) {

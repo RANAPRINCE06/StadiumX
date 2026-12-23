@@ -1,6 +1,8 @@
 package com.stadiumx.ticketing.api;
 
+import com.stadiumx.ticketing.api.dto.GateValidationOutcome;
 import com.stadiumx.ticketing.api.dto.LinkTicketCommand;
+import java.time.Instant;
 import java.util.UUID;
 
 public interface TicketCredentialValidationProvider {
@@ -10,6 +12,18 @@ public interface TicketCredentialValidationProvider {
             UUID stadiumId,
             String matchCode
     );
+
+    default GateCredentialCheckResult verifyPresentedCredential(
+            PresentedCredentialSnapshot ticket,
+            String presentedSignature,
+            String presentedRawCredential,
+            UUID scannerStadiumId,
+            UUID scannerMatchId,
+            String scannerMatchCode,
+            Instant now
+    ) {
+        throw new UnsupportedOperationException("verifyPresentedCredential not implemented");
+    }
 
     record ValidationOutcome(
             boolean accepted,
@@ -27,6 +41,33 @@ public interface TicketCredentialValidationProvider {
             String recommendedGateCode,
             UUID recommendedGateId,
             String spatialProvenanceStatus
+    ) {
+    }
+
+    record PresentedCredentialSnapshot(
+            UUID ticketId,
+            String ticketCode,
+            UUID ownerUserId,
+            UUID paymentReconciliationId,
+            String paymentStatus,
+            String issuanceStatus,
+            UUID matchId,
+            String eventId,
+            UUID stadiumId,
+            UUID officialSeatId,
+            String credentialSalt,
+            String credentialFingerprint,
+            String ticketStatus,
+            String validationStatus,
+            Instant expiresAt
+    ) {
+    }
+
+    record GateCredentialCheckResult(
+            boolean accepted,
+            GateValidationOutcome outcome,
+            String verificationSource,
+            String message
     ) {
     }
 }

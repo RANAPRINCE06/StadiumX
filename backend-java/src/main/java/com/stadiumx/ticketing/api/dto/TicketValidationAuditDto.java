@@ -10,6 +10,24 @@ public record TicketValidationAuditDto(
         String validationStatus,
         String providerCode,
         String detailMessage,
-        Instant createdAt
+        Instant createdAt,
+        String gateCode,
+        UUID matchId,
+        String validationOutcome,
+        String ticketCode
 ) {
+    public TicketValidationAuditDto(
+            UUID id,
+            UUID ticketId,
+            String actionType,
+            String validationStatus,
+            String providerCode,
+            String detailMessage,
+            Instant createdAt
+    ) {
+        this(
+                id, ticketId, actionType, validationStatus, providerCode,
+                detailMessage, createdAt, null, null, null, null
+        );
+    }
 }

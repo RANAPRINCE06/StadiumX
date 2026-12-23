@@ -1,13 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  QueryClient,
+  QueryClientContext,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  Elements,
+  PaymentElement,
+  useElements,
+  useStripe,
+} from '@stripe/react-stripe-js';
+import { loadStripe, type Stripe } from '@stripe/stripe-js';
 import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  CreditCard,
+  Lock,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Ticket as TicketIcon,
+  XCircle,
 } from 'lucide-react';
+import {
+  useCancelCheckoutMutation,
+  useCheckoutQuote,
+  usePublicPaymentConfig,
+} from '@/features/tickets/hooks/useTicketWallet';
 import {
   fetchCheckoutStatus,
   hasVerifiedOfficialInventoryForSeats,
@@ -43,6 +63,23 @@ interface CheckoutModalProps {
   onSuccess: (booking: Booking, ticketIds: string[]) => void;
   onWalletUpdated?: () => Promise<void> | void;
   initialCheckoutState?: CheckoutStatusDto | null;
+  matchId?: string | null;
+}
+
+const stripePromiseCache = new Map<string, Promise<Stripe | null>>();
+
+function getCachedStripePromise(publishableKey: string | null | undefined): Promise<Stripe | null> | null {
+  if (typeof window === 'undefined') return null;
+  const clean = publishableKey?.trim() ?? '';
+  if (!clean || clean === 'pk_test_sample_key' || clean.startsWith('pk_test_mock')) {
+    return null;
+  }
+  let cached = stripePromiseCache.get(clean);
+  if (!cached) {
+    cached = loadStripe(clean);
+    stripePromiseCache.set(clean, cached);
+  }
+  return cached;
 }
 
 function generateCheckoutReference(): string {
@@ -72,13 +109,17 @@ export function deriveCheckoutLifecycleState(
     if (
       checkoutStatus.paymentStatus === 'FAILED' ||
       checkoutStatus.paymentStatus === 'CANCELLED' ||
+      checkoutStatus.paymentStatus === 'REFUNDED' ||
       checkoutStatus.issuanceStatus === 'FAILED'
     ) {
       return 'failed';
     }
     if (
+      checkoutStatus.paymentStatus === 'CREATED' ||
+      checkoutStatus.paymentStatus === 'REQUIRES_PAYMENT' ||
       checkoutStatus.paymentStatus === 'PENDING' ||
       checkoutStatus.paymentStatus === 'REQUIRES_ACTION' ||
+      checkoutStatus.paymentStatus === 'PROCESSING' ||
       checkoutStatus.paymentStatus === 'SUCCEEDED'
     ) {
       return 'pending';
@@ -96,13 +137,99 @@ export function deriveCheckoutLifecycleState(
   return 'ready';
 }
 
-export default function CheckoutModal({
+interface StripePaymentElementFormProps {
+  amountLabel: string;
+  onPaymentSubmitted: () => Promise<void> | void;
+  onPaymentError: (message: string) => void;
+}
+
+function StripePaymentElementForm({
+  amountLabel,
+  onPaymentSubmitted,
+  onPaymentError,
+}: StripePaymentElementFormProps) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [confirming, setConfirming] = useState(false);
+  const [elementError, setElementError] = useState<string | null>(null);
+  const confirmLockRef = useRef(false);
+
+  const handleConfirmStripePayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stripe || !elements || confirmLockRef.current) return;
+
+    confirmLockRef.current = true;
+    setConfirming(true);
+    setElementError(null);
+
+    try {
+      const result = await stripe.confirmPayment({
+        elements,
+        redirect: 'if_required',
+      });
+
+      if (result.error) {
+        const msg = result.error.message || 'Payment confirmation could not complete.';
+        setElementError(msg);
+        onPaymentError(msg);
+      } else {
+        await onPaymentSubmitted();
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Stripe confirmation failed.';
+      setElementError(msg);
+      onPaymentError(msg);
+    } finally {
+      confirmLockRef.current = false;
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleConfirmStripePayment} className="space-y-4">
+      <div className="rounded-2xl border border-white/[0.12] bg-[#0B0E14] p-4">
+        <PaymentElement />
+      </div>
+
+      {elementError && (
+        <StatusBanner
+          tone="error"
+          title="Card Payment Not Confirmed"
+          message={elementError}
+        />
+      )}
+
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        fullWidth
+        disabled={!stripe || !elements || confirming}
+        loading={confirming}
+        leftIcon={!confirming ? <Lock className="w-4 h-4" aria-hidden="true" /> : undefined}
+      >
+        {confirming ? 'Authorizing with Stripe...' : `Pay ${amountLabel}`}
+      </Button>
+    </form>
+  );
+}
+
+const fallbackCheckoutQueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+    },
+  },
+});
+
+function CheckoutModalContent({
   event,
   seats,
   onClose,
   onSuccess,
   onWalletUpdated,
   initialCheckoutState = null,
+  matchId = null,
 }: CheckoutModalProps) {
   const user = useAppStore((state) => state.user);
   const backendSyncStatus = useAppStore((state) => state.backendSyncStatus);
@@ -114,6 +241,7 @@ export default function CheckoutModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReconciling, setIsReconciling] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [paymentSubmittedNotice, setPaymentSubmittedNotice] = useState(false);
 
   const submittingGuardRef = useRef(false);
   const checkoutRefRef = useRef<string>(
@@ -122,8 +250,50 @@ export default function CheckoutModal({
   const walletRefreshedRef = useRef(false);
 
   const hasOfficialInventory = hasVerifiedOfficialInventoryForSeats(seats);
-  const totalAmount = seats.reduce((acc, s) => acc + s.price, 0);
-  const amountCents = Math.max(100, Math.round(totalAmount * 100));
+  const paymentConfigQuery = usePublicPaymentConfig({ enabled: hasOfficialInventory });
+
+  const officialSeatIds = useMemo(
+    () => seats.map((s) => s.officialSeatId?.trim() ?? '').filter(Boolean),
+    [seats],
+  );
+  const stadiumId = seats[0]?.stadiumId?.trim() ?? '';
+
+  const quoteQuery = useCheckoutQuote(
+    hasOfficialInventory && !checkoutStatus
+      ? {
+          stadiumId,
+          eventId: event.id,
+          officialSeatIds,
+          currency: paymentConfigQuery.data?.defaultCurrency ?? 'USD',
+        }
+      : null,
+    { enabled: hasOfficialInventory && !checkoutStatus },
+  );
+
+  const cancelCheckoutMutation = useCancelCheckoutMutation();
+
+  const fallbackSubtotalCents = Math.max(
+    100,
+    Math.round(seats.reduce((acc, s) => acc + s.price, 0) * 100),
+  );
+  const serverQuote = quoteQuery.data;
+  const displaySubtotalCents =
+    checkoutStatus?.subtotalCents ?? serverQuote?.subtotalCents ?? fallbackSubtotalCents;
+  const displayTaxCents =
+    checkoutStatus?.taxCents ?? serverQuote?.taxCents ?? 0;
+  const displayTaxRateBps =
+    checkoutStatus?.taxRateBps ??
+    serverQuote?.taxRateBps ??
+    paymentConfigQuery.data?.taxRateBps ??
+    0;
+  const displayTotalCents =
+    checkoutStatus?.amountCents ?? serverQuote?.totalCents ?? fallbackSubtotalCents;
+  const displayCurrency =
+    checkoutStatus?.currency ??
+    serverQuote?.currency ??
+    paymentConfigQuery.data?.defaultCurrency ??
+    'USD';
+  const amountFormatted = `$${(displayTotalCents / 100).toFixed(2)} ${displayCurrency}`;
 
   const lifecycleState = deriveCheckoutLifecycleState(
     seats,
@@ -132,7 +302,14 @@ export default function CheckoutModal({
     Boolean(checkoutError),
   );
 
-  // When backend confirms settlement and issues persisted wallet tickets, refresh wallet once.
+  const effectivePublishableKey =
+    paymentConfigQuery.data?.stripePublishableKey ||
+    import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+  const stripePromise = useMemo(
+    () => getCachedStripePromise(effectivePublishableKey),
+    [effectivePublishableKey],
+  );
+
   useEffect(() => {
     if (isCheckoutConfirmedAndIssued(checkoutStatus) && !walletRefreshedRef.current) {
       walletRefreshedRef.current = true;
@@ -140,7 +317,6 @@ export default function CheckoutModal({
     }
   }, [checkoutStatus, onWalletUpdated]);
 
-  // Poll checkout status while awaiting Stripe webhook confirmation.
   useEffect(() => {
     if (
       !checkoutStatus?.checkoutId ||
@@ -176,6 +352,7 @@ export default function CheckoutModal({
     }
 
     setCheckoutError(null);
+    setPaymentSubmittedNotice(false);
     setIsSubmitting(true);
 
     try {
@@ -185,7 +362,8 @@ export default function CheckoutModal({
         eventId: event.id,
         eventTitle: event.title,
         seats,
-        amountCents,
+        amountCents: displayTotalCents,
+        matchId,
         isAuthenticated: Boolean(user && backendSyncStatus === 'authenticated'),
         onWalletUpdated,
       });
@@ -245,9 +423,30 @@ export default function CheckoutModal({
     }
   };
 
+  const handleCancelUnpaidCheckout = async () => {
+    if (!checkoutStatus?.checkoutId || submittingGuardRef.current) return;
+    submittingGuardRef.current = true;
+    try {
+      const next = await cancelCheckoutMutation.mutateAsync(checkoutStatus.checkoutId);
+      setCheckoutStatus(next);
+      addToast({
+        title: 'Checkout Cancelled',
+        message: 'Unpaid payment intent was cancelled before confirmation.',
+        type: 'info',
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to cancel checkout session.';
+      setCheckoutError(message);
+    } finally {
+      submittingGuardRef.current = false;
+    }
+  };
+
   const handleResetFailedCheckout = () => {
     checkoutRefRef.current = generateCheckoutReference();
     walletRefreshedRef.current = false;
+    setPaymentSubmittedNotice(false);
     setCheckoutStatus(null);
     setCheckoutError(null);
   };
@@ -275,11 +474,15 @@ export default function CheckoutModal({
     lifecycleState === 'confirmed'
       ? 'Persisted Tickets Issued'
       : lifecycleState === 'pending'
-        ? 'Awaiting Payment Confirmation'
+        ? 'Complete Stripe Payment'
         : lifecycleState === 'reconciliation_required'
           ? 'Payment Reconciliation Required'
           : lifecycleState === 'failed'
-            ? 'Checkout & Payment Failed'
+            ? checkoutStatus?.paymentStatus === 'CANCELLED'
+              ? 'Checkout Cancelled'
+              : checkoutStatus?.paymentStatus === 'REFUNDED'
+                ? 'Payment Refunded'
+                : 'Checkout & Payment Failed'
             : 'Verified Checkout & Issuance';
 
   return (
@@ -287,7 +490,7 @@ export default function CheckoutModal({
       open
       onClose={onClose}
       title={modalTitle}
-      description="Spring Boot Authoritative Payment Verification & Wallet Issuance"
+      description="Server-Authoritative Pricing, Stripe Payment Element & Signed Webhook Issuance"
       maxWidthClassName="max-w-lg"
     >
       <div className="space-y-4">
@@ -302,7 +505,7 @@ export default function CheckoutModal({
             }
             icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}
           >
-            Server-Authoritative Ticket Issuance
+            Server-Authoritative Pricing &amp; Issuance
           </StatusBadge>
           {event.venueId === 'NMS-AHM' && (
             <StatusBadge tone="warning">
@@ -316,7 +519,7 @@ export default function CheckoutModal({
           items={[
             {
               id: 'event',
-              label: 'Fixture & Seat Reference',
+              label: 'Match & Seat Reference',
               value: event.title,
               hint:
                 seats.length > 0
@@ -325,13 +528,16 @@ export default function CheckoutModal({
             },
             {
               id: 'total',
-              label: 'Checkout Total',
+              label: 'Server Payable Total',
               value: (
                 <span className="font-mono text-lg font-bold text-[#34D399]">
-                  ${totalAmount.toFixed(2)}
+                  {amountFormatted}
                 </span>
               ),
-              hint: `Ref: ${checkoutRefRef.current.slice(0, 18)}`,
+              hint:
+                displayTaxCents > 0
+                  ? `Subtotal $${(displaySubtotalCents / 100).toFixed(2)} + Tax ${(displayTaxRateBps / 100).toFixed(1)}% ($${(displayTaxCents / 100).toFixed(2)})`
+                  : `Ref: ${checkoutRefRef.current.slice(0, 18)}`,
             },
           ]}
         />
@@ -353,10 +559,36 @@ export default function CheckoutModal({
 
         {lifecycleState === 'ready' && (
           <form onSubmit={handleInitiateCheckout} className="space-y-4">
+            {serverQuote && (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0B0E14] p-3.5 space-y-2 text-xs">
+                <div className="font-mono uppercase text-[10px] tracking-wider text-text-secondary">
+                  Authoritative Server Pricing Quote
+                </div>
+                <div className="flex justify-between text-text-secondary">
+                  <span>Official Seat(s) Subtotal ({serverQuote.lineItems.length})</span>
+                  <span className="font-mono text-text-primary">
+                    ${(serverQuote.subtotalCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-text-secondary">
+                  <span>Applicable Tax ({(serverQuote.taxRateBps / 100).toFixed(1)}%)</span>
+                  <span className="font-mono text-text-primary">
+                    ${(serverQuote.taxCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between font-semibold border-t border-white/[0.08] pt-2 text-text-primary">
+                  <span>Final Payable Total</span>
+                  <span className="font-mono text-[#34D399]">
+                    ${(serverQuote.totalCents / 100).toFixed(2)} {serverQuote.currency}
+                  </span>
+                </div>
+              </div>
+            )}
+
             <StatusBanner
               tone="info"
-              title="Webhook-Confirmed Issuance Boundary"
-              message="Tickets enter your persistent wallet only after Spring Boot verifies an authentic signed Stripe confirmation webhook and atomically locks official seat inventory."
+              title="Stripe & Signed Webhook Boundary"
+              message="Payable amounts are calculated exclusively by Spring Boot. Tickets are issued only after Stripe confirms settlement via verified server webhook."
             />
 
             {backendSyncStatus !== 'authenticated' && (
@@ -372,13 +604,14 @@ export default function CheckoutModal({
               variant="primary"
               size="lg"
               fullWidth
+              leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
               disabled={
                 isSubmitting ||
                 seats.length === 0 ||
                 backendSyncStatus !== 'authenticated'
               }
             >
-              Initialize Verified Checkout (${totalAmount.toFixed(2)})
+              Initialize Verified Checkout (${(displayTotalCents / 100).toFixed(2)})
             </Button>
           </form>
         )}
@@ -390,18 +623,68 @@ export default function CheckoutModal({
               Creating Idempotent Checkout Session...
             </p>
             <p className="font-mono text-xs text-text-secondary">
-              Duplicate submissions are blocked while Spring Boot initializes payment reconciliation.
+              Duplicate submissions are blocked while Spring Boot initializes Stripe PaymentIntent.
             </p>
           </div>
         )}
 
         {lifecycleState === 'pending' && checkoutStatus && (
           <div className="space-y-4">
-            <StatusBanner
-              tone="info"
-              title={`Pending Provider Confirmation (${checkoutStatus.paymentStatus})`}
-              message="No ticket has been issued yet. Spring Boot will issue your wallet pass once Stripe delivers a verified payment confirmation webhook."
-            />
+            {checkoutStatus.providerConfigured && checkoutStatus.clientSecret && stripePromise ? (
+              <div className="space-y-3">
+                <StatusBanner
+                  tone="info"
+                  title={
+                    paymentSubmittedNotice
+                      ? 'Payment Submitted — Awaiting Signed Webhook Reconciliation'
+                      : `Stripe Payment Ready (${checkoutStatus.paymentStatus})`
+                  }
+                  message={
+                    paymentSubmittedNotice
+                      ? 'Card authorization was sent to Stripe. Spring Boot will issue your wallet ticket(s) once the signed webhook is processed.'
+                      : 'Enter payment details securely inside the official Stripe Payment Element. Card data never touches StadiumX servers.'
+                  }
+                />
+
+                {!paymentSubmittedNotice && (
+                  <Elements
+                    stripe={stripePromise}
+                    options={{
+                      clientSecret: checkoutStatus.clientSecret,
+                      appearance: {
+                        theme: 'night',
+                        variables: {
+                          colorPrimary: '#10B981',
+                          colorBackground: '#0B0E14',
+                          colorText: '#F4F7FB',
+                          borderRadius: '14px',
+                        },
+                      },
+                    }}
+                  >
+                    <StripePaymentElementForm
+                      amountLabel={amountFormatted}
+                      onPaymentSubmitted={async () => {
+                        setPaymentSubmittedNotice(true);
+                        await handleManualReconcile();
+                      }}
+                      onPaymentError={(msg) => setCheckoutError(msg)}
+                    />
+                  </Elements>
+                )}
+              </div>
+            ) : (
+              <StatusBanner
+                tone="info"
+                title={`Pending Provider Confirmation (${checkoutStatus.paymentStatus})`}
+                message={
+                  !checkoutStatus.providerConfigured || !stripePromise
+                    ? 'Stripe test keys (STRIPE_SECRET_KEY / VITE_STRIPE_PUBLISHABLE_KEY) are not configured on this environment. No ticket has been issued.'
+                    : 'No ticket has been issued yet. Spring Boot will issue your wallet pass once Stripe delivers a verified payment confirmation webhook.'
+                }
+              />
+            )}
+
             <div className="rounded-xl border border-[rgba(130,144,168,0.2)] bg-surface-primary/80 p-3.5 text-xs font-mono text-text-secondary space-y-1">
               <div className="flex items-center gap-2 text-text-primary font-semibold">
                 <Clock className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
@@ -409,7 +692,19 @@ export default function CheckoutModal({
               </div>
               <p>Checkout ID: {checkoutStatus.checkoutId}</p>
             </div>
+
             <div className="flex flex-wrap gap-2 justify-end">
+              {checkoutStatus.paymentStatus !== 'SUCCEEDED' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={cancelCheckoutMutation.isPending}
+                  onClick={() => void handleCancelUnpaidCheckout()}
+                  leftIcon={<XCircle className="w-3.5 h-3.5 text-[#FF8A9E]" aria-hidden="true" />}
+                >
+                  {cancelCheckoutMutation.isPending ? 'Cancelling...' : 'Cancel Checkout'}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -464,7 +759,13 @@ export default function CheckoutModal({
           <div className="space-y-4">
             <StatusBanner
               tone="error"
-              title="Payment & Ticket Issuance Failed"
+              title={
+                checkoutStatus?.paymentStatus === 'CANCELLED'
+                  ? 'Checkout Cancelled Before Confirmation'
+                  : checkoutStatus?.paymentStatus === 'REFUNDED'
+                    ? 'Payment Refunded & Passes Revoked'
+                    : 'Payment & Ticket Issuance Failed'
+              }
               message={
                 checkoutError ||
                 checkoutStatus?.failureMessage ||
@@ -502,7 +803,7 @@ export default function CheckoutModal({
                   <CheckCircle2 className="w-4 h-4 text-[#16C784]" aria-hidden="true" />
                   Issued Wallet Passes
                 </span>
-                <span>QR Credentials Protected Server-Side</span>
+                <span>Cryptographic QR Ready in Wallet</span>
               </div>
               <ul className="space-y-1 text-xs font-mono text-text-primary">
                 {checkoutStatus.issuedTickets.map((ticket) => (
@@ -528,5 +829,17 @@ export default function CheckoutModal({
         )}
       </div>
     </DialogPanel>
+  );
+}
+
+export default function CheckoutModal(props: CheckoutModalProps) {
+  const existingClient = useContext(QueryClientContext);
+  if (existingClient) {
+    return <CheckoutModalContent {...props} />;
+  }
+  return (
+    <QueryClientProvider client={fallbackCheckoutQueryClient}>
+      <CheckoutModalContent {...props} />
+    </QueryClientProvider>
   );
 }

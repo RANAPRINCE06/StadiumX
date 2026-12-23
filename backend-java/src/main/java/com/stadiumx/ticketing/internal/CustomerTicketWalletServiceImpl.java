@@ -1,5 +1,7 @@
 package com.stadiumx.ticketing.internal;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stadiumx.common.exception.BusinessValidationException;
 import com.stadiumx.common.exception.ResourceNotFoundException;
 import com.stadiumx.common.exception.UnauthorizedException;
@@ -17,19 +19,28 @@ import com.stadiumx.stadiums.api.dto.StadiumFacilityDto;
 import com.stadiumx.stadiums.api.dto.StadiumSpatialMappingBundleDto;
 import com.stadiumx.ticketing.api.CustomerTicketWalletService;
 import com.stadiumx.ticketing.api.TicketCredentialValidationProvider;
+import com.stadiumx.ticketing.api.TicketCredentialValidationProvider.GateCredentialCheckResult;
+import com.stadiumx.ticketing.api.TicketCredentialValidationProvider.PresentedCredentialSnapshot;
 import com.stadiumx.ticketing.api.TicketCredentialValidationProvider.ValidationOutcome;
 import com.stadiumx.ticketing.api.dto.CustomerTicketDto;
 import com.stadiumx.ticketing.api.dto.CustomerTicketPageDto;
+import com.stadiumx.ticketing.api.dto.CustomerTicketQrCredentialDto;
 import com.stadiumx.ticketing.api.dto.CustomerTicketStatus;
+import com.stadiumx.ticketing.api.dto.GateValidationOutcome;
+import com.stadiumx.ticketing.api.dto.GateValidationRequest;
+import com.stadiumx.ticketing.api.dto.GateValidationResultDto;
 import com.stadiumx.ticketing.api.dto.LinkTicketCommand;
 import com.stadiumx.ticketing.api.dto.TicketMatchdayResolutionDto;
 import com.stadiumx.ticketing.api.dto.TicketValidationAuditDto;
 import com.stadiumx.ticketing.infrastructure.persistence.CustomerTicketRepository;
+import com.stadiumx.ticketing.infrastructure.persistence.PaymentReconciliationRepository;
 import com.stadiumx.ticketing.infrastructure.persistence.TicketValidationAuditRepository;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.CustomerTicketEntity;
+import com.stadiumx.ticketing.infrastructure.persistence.entity.PaymentReconciliationEntity;
 import com.stadiumx.ticketing.infrastructure.persistence.entity.TicketValidationAuditEntity;
 import com.stadiumx.users.api.UserPublicService;
 import com.stadiumx.users.api.dto.UserProfileDto;
+import com.stadiumx.users.api.dto.UserRole;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -57,13 +68,39 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
     private final TicketCredentialValidationProvider credentialValidator;
     private final TicketCredentialService ticketCredentialService;
     private final TicketValidationAuditRepository auditRepository;
+    private final PaymentReconciliationRepository paymentReconciliationRepository;
+    private final ObjectMapper objectMapper;
 
     public CustomerTicketWalletServiceImpl(
             CustomerTicketRepository ticketRepository,
             UserPublicService userPublicService,
             StadiumPublicService stadiumPublicService
     ) {
-        this(ticketRepository, userPublicService, stadiumPublicService, null, null, null, null, null);
+        this(ticketRepository, userPublicService, stadiumPublicService, null, null, null, null, null, null, null);
+    }
+
+    public CustomerTicketWalletServiceImpl(
+            CustomerTicketRepository ticketRepository,
+            UserPublicService userPublicService,
+            StadiumPublicService stadiumPublicService,
+            MatchPublicService matchPublicService,
+            SpatialMappingService spatialMappingService,
+            TicketCredentialValidationProvider credentialValidator,
+            TicketCredentialService ticketCredentialService,
+            TicketValidationAuditRepository auditRepository
+    ) {
+        this(
+                ticketRepository,
+                userPublicService,
+                stadiumPublicService,
+                matchPublicService,
+                spatialMappingService,
+                credentialValidator,
+                ticketCredentialService,
+                auditRepository,
+                null,
+                new ObjectMapper()
+        );
     }
 
     @Autowired
@@ -75,7 +112,9 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
             SpatialMappingService spatialMappingService,
             TicketCredentialValidationProvider credentialValidator,
             TicketCredentialService ticketCredentialService,
-            TicketValidationAuditRepository auditRepository
+            TicketValidationAuditRepository auditRepository,
+            PaymentReconciliationRepository paymentReconciliationRepository,
+            ObjectMapper objectMapper
     ) {
         this.ticketRepository = ticketRepository;
         this.userPublicService = userPublicService;
@@ -85,6 +124,8 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
         this.credentialValidator = credentialValidator;
         this.ticketCredentialService = ticketCredentialService;
         this.auditRepository = auditRepository;
+        this.paymentReconciliationRepository = paymentReconciliationRepository;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
 
     @Override
@@ -343,17 +384,292 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
             return List.of();
         }
         return auditRepository
-                .findByCustomerTicketIdAndActorUserIdOrderByCreatedAtDesc(ticketId, owner.id())
+                .findByCustomerTicketIdOrderByCreatedAtDesc(ticketId)
                 .stream()
-                .map(a -> new TicketValidationAuditDto(
-                        a.getId(),
-                        a.getCustomerTicketId(),
-                        a.getActionType(),
-                        a.getValidationStatus(),
-                        a.getProviderCode(),
-                        a.getDetailMessage(),
-                        a.getCreatedAt()
-                ))
+                .map(CustomerTicketWalletServiceImpl::toAuditDto)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CustomerTicketQrCredentialDto getTicketQrCredential(String firebaseUid, UUID ticketId) {
+        UserProfileDto owner = resolveAuthenticatedUser(firebaseUid);
+        CustomerTicketEntity entity = ticketRepository
+                .findByIdAndOwnerUserId(ticketId, owner.id())
+                .orElseThrow(() -> new ResourceNotFoundException("CustomerTicket", ticketId));
+
+        CustomerTicketStatus effectiveStatus = resolveEffectiveStatus(entity, Instant.now());
+        if (effectiveStatus != CustomerTicketStatus.VALID) {
+            throw new BusinessValidationException(
+                    "Entry QR credential is unavailable because ticket status is " + effectiveStatus.name() + "."
+            );
+        }
+
+        if (entity.getPaymentReconciliationId() != null && paymentReconciliationRepository != null) {
+            PaymentReconciliationEntity rec = paymentReconciliationRepository
+                    .findById(entity.getPaymentReconciliationId())
+                    .orElse(null);
+            if (rec == null || !"SUCCEEDED".equalsIgnoreCase(rec.getPaymentStatus())
+                    || !"ISSUED".equalsIgnoreCase(rec.getIssuanceStatus())) {
+                throw new BusinessValidationException(
+                        "Entry QR credential cannot be unlocked until payment reconciliation is SUCCEEDED and ISSUED."
+                );
+            }
+        }
+
+        if (entity.getCredentialSalt() == null || ticketCredentialService == null) {
+            throw new BusinessValidationException(
+                    "This ticket was linked externally and does not carry a StadiumX-minted cryptographic QR credential."
+            );
+        }
+
+        UUID anchorId = entity.getOfficialSeatId() != null ? entity.getOfficialSeatId() : entity.getStadiumId();
+        String derivedSignature = ticketCredentialService.deriveSignedQrSignature(
+                entity.getTicketCode(),
+                entity.getCredentialSalt(),
+                entity.getOwnerUserId(),
+                entity.getEventId(),
+                anchorId
+        );
+        String qrPayload = TicketCredentialService.buildCompactSignedQrPayloadJson(
+                entity.getTicketCode(),
+                entity.getEventId(),
+                derivedSignature
+        );
+        String masked = entity.getMaskedCredential() != null
+                ? entity.getMaskedCredential()
+                : TicketCredentialService.maskTicketCredential(entity.getTicketCode());
+
+        return new CustomerTicketQrCredentialDto(
+                entity.getId(),
+                entity.getTicketCode(),
+                masked,
+                qrPayload,
+                "STADIUMX_ISSUED",
+                entity.getEventTitle(),
+                entity.getStadiumCode(),
+                entity.getVenueName(),
+                entity.getSectionCode() != null ? entity.getSectionCode() : entity.getSectionLabel(),
+                entity.getSeatLabel(),
+                entity.getRecommendedGateCode() != null ? entity.getRecommendedGateCode() : entity.getGateCode(),
+                effectiveStatus,
+                entity.getExpiresAt()
+        );
+    }
+
+    @Override
+    @Transactional
+    public GateValidationResultDto validateTicketForGateEntry(
+            String staffFirebaseUid,
+            GateValidationRequest request
+    ) {
+        UserProfileDto staff = resolveAuthenticatedUser(staffFirebaseUid);
+        if (staff.role() != UserRole.STAFF && staff.role() != UserRole.COMMAND_ADMIN) {
+            recordGateAudit(null, null, staff, request != null ? normalizeOptional(request.gateCode()) : null,
+                    request != null ? request.matchId() : null, "GATE_UNAUTHORIZED", "REJECTED",
+                    "UNAUTHORIZED", "STADIUMX_GATE", "Non-staff role attempted turnstile ticket validation.");
+            throw new UnauthorizedException("STAFF or COMMAND_ADMIN role is required for gate ticket validation.");
+        }
+        if (request == null || request.qrPayloadOrCredential() == null || request.qrPayloadOrCredential().isBlank()) {
+            throw new BusinessValidationException("QR payload or ticket credential is required for gate validation.");
+        }
+        if (credentialValidator == null) {
+            throw new IllegalStateException("Credential validator is unavailable.");
+        }
+
+        ParsedGateScanInput parsed = parseGateScanInput(request.qrPayloadOrCredential());
+        String gateCode = normalizeOptional(request.gateCode());
+        if (gateCode == null) {
+            gateCode = "UNASSIGNED-GATE";
+        }
+
+        String scannerMatchCode = null;
+        if (request.matchId() != null && matchPublicService != null) {
+            scannerMatchCode = matchPublicService.findPublicMatchSummary(request.matchId())
+                    .map(MatchSummaryDto::matchCode)
+                    .orElse(null);
+        }
+
+        CustomerTicketEntity ticket = null;
+        if (parsed.ticketCode() != null) {
+            ticket = ticketRepository.findByTicketCodeIgnoreCase(parsed.ticketCode()).orElse(null);
+        }
+        if (ticket == null && parsed.rawCredential() != null) {
+            String linkFp = TicketCredentialService.sha256Hex(
+                    "LINK|" + parsed.rawCredential().trim().toUpperCase(Locale.ROOT)
+            );
+            ticket = ticketRepository.findByCredentialFingerprint(linkFp).orElse(null);
+        }
+
+        PaymentReconciliationEntity rec = (ticket != null
+                && ticket.getPaymentReconciliationId() != null
+                && paymentReconciliationRepository != null)
+                ? paymentReconciliationRepository.findById(ticket.getPaymentReconciliationId()).orElse(null)
+                : null;
+
+        PresentedCredentialSnapshot snapshot = ticket == null ? null : new PresentedCredentialSnapshot(
+                ticket.getId(),
+                ticket.getTicketCode(),
+                ticket.getOwnerUserId(),
+                ticket.getPaymentReconciliationId(),
+                rec != null ? rec.getPaymentStatus() : null,
+                rec != null ? rec.getIssuanceStatus() : null,
+                ticket.getMatchId(),
+                ticket.getEventId(),
+                ticket.getStadiumId(),
+                ticket.getOfficialSeatId(),
+                ticket.getCredentialSalt(),
+                ticket.getCredentialFingerprint(),
+                resolveEffectiveStatus(ticket, Instant.now()).name(),
+                ticket.getValidationStatus(),
+                ticket.getExpiresAt()
+        );
+
+        Instant now = Instant.now();
+        GateCredentialCheckResult check = credentialValidator.verifyPresentedCredential(
+                snapshot,
+                parsed.signature(),
+                parsed.rawCredential(),
+                request.stadiumId(),
+                request.matchId(),
+                scannerMatchCode,
+                now
+        );
+
+        if (check.accepted() && ticket != null) {
+            int claimed = ticketRepository.claimTicketForGateEntry(
+                    ticket.getId(),
+                    now,
+                    gateCode,
+                    staff.firebaseUid()
+            );
+            if (claimed == 0) {
+                recordGateAudit(
+                        ticket.getId(),
+                        ticket.getTicketCode(),
+                        staff,
+                        gateCode,
+                        ticket.getMatchId() != null ? ticket.getMatchId() : request.matchId(),
+                        "GATE_ALREADY_USED",
+                        "REJECTED",
+                        GateValidationOutcome.ALREADY_USED.name(),
+                        check.verificationSource(),
+                        "Concurrent duplicate entry blocked: ticket already claimed at a turnstile."
+                );
+                return new GateValidationResultDto(
+                        GateValidationOutcome.ALREADY_USED,
+                        "USED",
+                        check.verificationSource(),
+                        "Concurrent duplicate entry blocked: this ticket pass has already been used.",
+                        ticket.getId(),
+                        ticket.getTicketCode(),
+                        ticket.getMaskedCredential(),
+                        ticket.getEventTitle(),
+                        ticket.getMatchId(),
+                        ticket.getStadiumId(),
+                        ticket.getStadiumCode(),
+                        ticket.getSectionCode() != null ? ticket.getSectionCode() : ticket.getSectionLabel(),
+                        ticket.getSeatLabel(),
+                        ticket.getRecommendedGateCode() != null ? ticket.getRecommendedGateCode() : ticket.getGateCode(),
+                        ticket.getValidatedGateCode(),
+                        ticket.getValidatedAt(),
+                        rec != null ? rec.getPaymentStatus() : null,
+                        rec != null ? rec.getIssuanceStatus() : null
+                );
+            }
+
+            recordGateAudit(
+                    ticket.getId(),
+                    ticket.getTicketCode(),
+                    staff,
+                    gateCode,
+                    ticket.getMatchId() != null ? ticket.getMatchId() : request.matchId(),
+                    "GATE_ACCEPTED",
+                    "VERIFIED",
+                    GateValidationOutcome.ACCEPTED.name(),
+                    check.verificationSource(),
+                    check.message()
+            );
+
+            return new GateValidationResultDto(
+                    GateValidationOutcome.ACCEPTED,
+                    "USED",
+                    check.verificationSource(),
+                    check.message(),
+                    ticket.getId(),
+                    ticket.getTicketCode(),
+                    ticket.getMaskedCredential(),
+                    ticket.getEventTitle(),
+                    ticket.getMatchId(),
+                    ticket.getStadiumId(),
+                    ticket.getStadiumCode(),
+                    ticket.getSectionCode() != null ? ticket.getSectionCode() : ticket.getSectionLabel(),
+                    ticket.getSeatLabel(),
+                    ticket.getRecommendedGateCode() != null ? ticket.getRecommendedGateCode() : ticket.getGateCode(),
+                    gateCode,
+                    now,
+                    rec != null ? rec.getPaymentStatus() : null,
+                    rec != null ? rec.getIssuanceStatus() : null
+            );
+        }
+
+        String auditAction = switch (check.outcome()) {
+            case ALREADY_USED -> "GATE_ALREADY_USED";
+            case WRONG_MATCH -> "GATE_WRONG_MATCH";
+            case PAYMENT_NOT_CONFIRMED -> "GATE_PAYMENT_UNCONFIRMED";
+            case EXPIRED -> "GATE_EXPIRED";
+            case REVOKED -> "GATE_REVOKED";
+            case UNAUTHORIZED -> "GATE_UNAUTHORIZED";
+            default -> "GATE_REJECTED";
+        };
+        recordGateAudit(
+                ticket != null ? ticket.getId() : null,
+                ticket != null ? ticket.getTicketCode() : parsed.ticketCode(),
+                staff,
+                gateCode,
+                request.matchId() != null ? request.matchId() : (ticket != null ? ticket.getMatchId() : null),
+                auditAction,
+                "REJECTED",
+                check.outcome().name(),
+                check.verificationSource(),
+                check.message()
+        );
+
+        return new GateValidationResultDto(
+                check.outcome(),
+                ticket != null ? resolveEffectiveStatus(ticket, now).name() : "INVALID",
+                check.verificationSource(),
+                check.message(),
+                ticket != null ? ticket.getId() : null,
+                ticket != null ? ticket.getTicketCode() : parsed.ticketCode(),
+                ticket != null ? ticket.getMaskedCredential() : null,
+                ticket != null ? ticket.getEventTitle() : null,
+                ticket != null ? ticket.getMatchId() : request.matchId(),
+                ticket != null ? ticket.getStadiumId() : request.stadiumId(),
+                ticket != null ? ticket.getStadiumCode() : null,
+                ticket != null ? (ticket.getSectionCode() != null ? ticket.getSectionCode() : ticket.getSectionLabel()) : null,
+                ticket != null ? ticket.getSeatLabel() : null,
+                ticket != null ? (ticket.getRecommendedGateCode() != null ? ticket.getRecommendedGateCode() : ticket.getGateCode()) : null,
+                ticket != null ? ticket.getValidatedGateCode() : null,
+                ticket != null ? ticket.getValidatedAt() : null,
+                rec != null ? rec.getPaymentStatus() : null,
+                rec != null ? rec.getIssuanceStatus() : null
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TicketValidationAuditDto> getRecentGateValidationHistory(String staffFirebaseUid) {
+        UserProfileDto staff = resolveAuthenticatedUser(staffFirebaseUid);
+        if (staff.role() != UserRole.STAFF && staff.role() != UserRole.COMMAND_ADMIN) {
+            throw new UnauthorizedException("STAFF or COMMAND_ADMIN role is required to view gate validation logs.");
+        }
+        if (auditRepository == null) {
+            return List.of();
+        }
+        return auditRepository.findTop50ByGateCodeIsNotNullOrderByCreatedAtDesc()
+                .stream()
+                .map(CustomerTicketWalletServiceImpl::toAuditDto)
                 .toList();
     }
 
@@ -389,6 +705,11 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
             }
         }
 
+        PaymentReconciliationEntity rec = (entity.getPaymentReconciliationId() != null
+                && paymentReconciliationRepository != null)
+                ? paymentReconciliationRepository.findById(entity.getPaymentReconciliationId()).orElse(null)
+                : null;
+
         return new CustomerTicketDto(
                 entity.getId(),
                 entity.getTicketCode(),
@@ -420,7 +741,70 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
                 entity.getSeatNumber(),
                 entity.getRecommendedGateCode(),
                 entity.getRecommendedGateId(),
-                entity.getSpatialProvenanceStatus()
+                entity.getSpatialProvenanceStatus(),
+                entity.getPaymentReconciliationId(),
+                rec != null ? rec.getPaymentStatus() : null,
+                rec != null ? rec.getIssuanceStatus() : null,
+                entity.getValidatedAt(),
+                entity.getValidatedGateCode()
+        );
+    }
+
+    private ParsedGateScanInput parseGateScanInput(String rawInput) {
+        String trimmed = rawInput.trim();
+        if (trimmed.startsWith("{")) {
+            try {
+                JsonNode root = objectMapper.readTree(trimmed);
+                String tId = firstNonBlank(textOrNull(root, "tId"), textOrNull(root, "ticketId"), textOrNull(root, "ticketCode"));
+                String sig = firstNonBlank(textOrNull(root, "sig"), textOrNull(root, "signature"), null);
+                return new ParsedGateScanInput(tId, sig, sig);
+            } catch (Exception ignored) {
+                return new ParsedGateScanInput(null, null, trimmed);
+            }
+        }
+        int colonIdx = trimmed.indexOf(':');
+        if (colonIdx > 0) {
+            String left = trimmed.substring(0, colonIdx).trim();
+            String right = trimmed.substring(colonIdx + 1).trim();
+            return new ParsedGateScanInput(left, right, trimmed);
+        }
+        if (trimmed.toUpperCase(Locale.ROOT).startsWith("STX-")) {
+            return new ParsedGateScanInput(trimmed, null, trimmed);
+        }
+        return new ParsedGateScanInput(null, null, trimmed);
+    }
+
+    private static String textOrNull(JsonNode node, String key) {
+        if (node == null || node.isMissingNode()) return null;
+        JsonNode child = node.get(key);
+        return (child != null && !child.isNull() && child.isValueNode() && !child.asText().isBlank())
+                ? child.asText().trim()
+                : null;
+    }
+
+    private static String firstNonBlank(String a, String b, String c) {
+        if (a != null && !a.isBlank()) return a;
+        if (b != null && !b.isBlank()) return b;
+        if (c != null && !c.isBlank()) return c;
+        return null;
+    }
+
+    private record ParsedGateScanInput(String ticketCode, String signature, String rawCredential) {
+    }
+
+    private static TicketValidationAuditDto toAuditDto(TicketValidationAuditEntity a) {
+        return new TicketValidationAuditDto(
+                a.getId(),
+                a.getCustomerTicketId(),
+                a.getActionType(),
+                a.getValidationStatus(),
+                a.getProviderCode(),
+                a.getDetailMessage(),
+                a.getCreatedAt(),
+                a.getGateCode(),
+                a.getMatchId(),
+                a.getValidationOutcome(),
+                a.getTicketCode()
         );
     }
 
@@ -432,15 +816,34 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
             String providerCode,
             String detailMessage
     ) {
+        recordGateAudit(ticketId, null, owner, null, null, actionType, validationStatus, null, providerCode, detailMessage);
+    }
+
+    private void recordGateAudit(
+            UUID ticketId,
+            String ticketCode,
+            UserProfileDto actor,
+            String gateCode,
+            UUID matchId,
+            String actionType,
+            String validationStatus,
+            String validationOutcome,
+            String providerCode,
+            String detailMessage
+    ) {
         if (auditRepository == null) {
             return;
         }
         TicketValidationAuditEntity audit = new TicketValidationAuditEntity();
         audit.setCustomerTicketId(ticketId);
-        audit.setActorUserId(owner.id());
-        audit.setActorFirebaseUid(owner.firebaseUid());
+        audit.setTicketCode(ticketCode);
+        audit.setActorUserId(actor.id());
+        audit.setActorFirebaseUid(actor.firebaseUid());
+        audit.setGateCode(gateCode);
+        audit.setMatchId(matchId);
         audit.setActionType(actionType);
         audit.setValidationStatus(validationStatus);
+        audit.setValidationOutcome(validationOutcome);
         audit.setProviderCode(providerCode);
         audit.setDetailMessage(detailMessage != null && detailMessage.length() > 500
                 ? detailMessage.substring(0, 500)

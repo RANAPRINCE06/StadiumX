@@ -2,8 +2,11 @@ package com.stadiumx.ticketing.web;
 
 import com.stadiumx.common.api.ApiResponse;
 import com.stadiumx.ticketing.api.PaymentReconciliationService;
+import com.stadiumx.ticketing.api.dto.CheckoutQuoteDto;
+import com.stadiumx.ticketing.api.dto.CheckoutQuoteRequest;
 import com.stadiumx.ticketing.api.dto.CheckoutStatusDto;
 import com.stadiumx.ticketing.api.dto.InitiateCheckoutRequest;
+import com.stadiumx.ticketing.api.dto.PaymentConfigDto;
 import com.stadiumx.ticketing.api.dto.WebhookProcessingResultDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -29,6 +32,29 @@ public class PaymentReconciliationController {
 
     public PaymentReconciliationController(PaymentReconciliationService reconciliationService) {
         this.reconciliationService = reconciliationService;
+    }
+
+    @GetMapping("/payments/config")
+    @Operation(summary = "Retrieve public client-safe Stripe configuration and authoritative server tax rate")
+    public ResponseEntity<ApiResponse<PaymentConfigDto>> getPublicPaymentConfig() {
+        return ResponseEntity.ok(ApiResponse.success(
+                reconciliationService.getPublicPaymentConfig()
+        ));
+    }
+
+    @PostMapping("/checkouts/quote")
+    @SecurityRequirement(name = "FirebaseBearerAuth")
+    @Operation(summary = "Calculate authoritative server-side pricing, taxes, and seat breakdown before payment")
+    public ResponseEntity<ApiResponse<CheckoutQuoteDto>> quoteCheckout(
+            Principal principal,
+            @Valid @RequestBody CheckoutQuoteRequest request
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                reconciliationService.quoteCheckout(principal.getName(), request)
+        ));
     }
 
     @PostMapping("/checkouts")
@@ -73,6 +99,21 @@ public class PaymentReconciliationController {
         }
         return ResponseEntity.ok(ApiResponse.success(
                 reconciliationService.reconcileCheckout(principal.getName(), checkoutId)
+        ));
+    }
+
+    @PostMapping("/checkouts/{checkoutId}/cancel")
+    @SecurityRequirement(name = "FirebaseBearerAuth")
+    @Operation(summary = "Cancel an unpaid checkout session belonging to the authenticated customer")
+    public ResponseEntity<ApiResponse<CheckoutStatusDto>> cancelCheckout(
+            Principal principal,
+            @PathVariable UUID checkoutId
+    ) {
+        if (principal == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                reconciliationService.cancelCheckout(principal.getName(), checkoutId)
         ));
     }
 

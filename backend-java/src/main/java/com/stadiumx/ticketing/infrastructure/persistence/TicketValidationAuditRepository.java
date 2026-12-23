@@ -13,4 +13,8 @@ public interface TicketValidationAuditRepository extends JpaRepository<TicketVal
             UUID customerTicketId,
             UUID actorUserId
     );
+
+    List<TicketValidationAuditEntity> findByCustomerTicketIdOrderByCreatedAtDesc(UUID customerTicketId);
+
+    List<TicketValidationAuditEntity> findTop50ByGateCodeIsNotNullOrderByCreatedAtDesc();
 }

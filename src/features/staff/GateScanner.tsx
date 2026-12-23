@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle,
   AlertOctagon,
   Camera,
   CameraOff,
@@ -16,11 +15,12 @@ import {
   VideoOff,
 } from 'lucide-react';
 import { StadiumXLogo } from '@/components/StadiumXLogo';
+import { useMatches } from '@/features/matches/hooks/useMatches';
 import { useStadiumStructure } from '@/features/navigation/hooks/useNavigationData';
 import { OperationsSubNav } from '@/features/staff/OperationsSubNav';
 import {
   appendValidationHistoryEntry,
-  classifyGateValidationOutcome,
+  classifySpringGateOutcome,
   isStaffOrAdminAuthorized,
   parseTicketQrInput,
   resolveOperationalStadium,
@@ -28,6 +28,11 @@ import {
   type GateValidationOutcomeKind,
   type StaffAuthSnapshot,
 } from '@/features/staff/operationsUtils';
+import {
+  useGateValidationHistory,
+  useValidateGateTicketMutation,
+} from '@/features/tickets/hooks/useTicketWallet';
+import type { GateValidationResultDto } from '@/features/tickets/ticketWalletApi';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import { useVenueStadiums } from '@/features/venues/hooks/useVenueExplorer';
 import {
@@ -42,7 +47,6 @@ import {
   StatusBanner,
   SurfaceCard,
 } from '@/shared/components/ui';
-import { validateGateTicket } from '@/shared/lib/api';
 import { useAppStore } from '@/shared/store/useAppStore';
 
 type CameraStatus = 'idle' | 'requesting' | 'active' | 'denied' | 'unavailable';
@@ -52,18 +56,19 @@ interface GateScannerProps {
   initialCameraStatus?: CameraStatus;
 }
 
-const DEMO_SAMPLE_QR_PAYLOADS = [
+const SAMPLE_FORMAT_PAYLOADS = [
   {
-    label: 'Sample Valid Payload',
+    label: 'Sample Signed JSON Shape',
     payload: JSON.stringify({
-      tId: 'TKT_VIP_89021',
-      gate: 'GATE-A14',
-      sig: 'demo_hmac_preview_01',
+      v: 1,
+      tId: 'STX-SAMPLE-UNISSUED',
+      match: 'NMS-AHM-T20-SHOWCASE-01',
+      sig: 'sample_untrusted_hmac',
     }),
   },
   {
     label: 'Sample Unsigned ID',
-    payload: 'TKT_UNSIGNED_001',
+    payload: 'STX-UNSIGNED-001',
   },
 ] as const;
 
@@ -90,25 +95,25 @@ export default function GateScanner({
   const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(
     venueExplorerContext?.stadiumId ?? null,
   );
+  const [selectedMatchId, setSelectedMatchId] = useState<string>('');
   const [selectedGateCode, setSelectedGateCode] = useState<string>('');
   const [ticketInput, setTicketInput] = useState('');
-  const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<{
-    outcome: GateValidationOutcomeKind;
+    outcomeKind: GateValidationOutcomeKind;
     headline: string;
     detail: string;
-    ticketId: string;
-    gate: string;
+    rawResult: GateValidationResultDto;
     validatedAt: string;
   } | null>(null);
   const [sessionHistory, setSessionHistory] = useState<GateValidationLogEntry[]>([]);
 
-  // Camera state
+  // Optical camera state
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>(initialCameraStatus);
   const [cameraNote, setCameraNote] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<number | null>(null);
 
   const stadiumsQuery = useVenueStadiums();
   const stadiums = stadiumsQuery.data ?? [];
@@ -120,6 +125,14 @@ export default function GateScanner({
   const structureQuery = useStadiumStructure(isAuthorized ? effectiveStadium?.id ?? null : null);
   const verifiedGates = structureQuery.gates;
 
+  const matchesQuery = useMatches(
+    effectiveStadium?.id ? { stadiumId: effectiveStadium.id } : {},
+  );
+  const stadiumMatches = matchesQuery.data ?? [];
+
+  const gateHistoryQuery = useGateValidationHistory({ enabled: isAuthorized });
+  const validateGateMutation = useValidateGateTicketMutation();
+
   const parsedInput = useMemo(() => parseTicketQrInput(ticketInput), [ticketInput]);
 
   useEffect(() => {
@@ -127,6 +140,10 @@ export default function GateScanner({
   }, [effectiveStadium?.id, verifiedGates]);
 
   const stopCameraStream = () => {
+    if (scanTimerRef.current !== null) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((track) => track.stop());
       mediaStreamRef.current = null;
@@ -140,6 +157,9 @@ export default function GateScanner({
 
   useEffect(() => {
     return () => {
+      if (scanTimerRef.current !== null) {
+        window.clearInterval(scanTimerRef.current);
+      }
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
       }
@@ -150,7 +170,7 @@ export default function GateScanner({
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setCameraStatus('unavailable');
       setCameraNote(
-        'Camera mediaDevices API is unavailable in this browser or context. Use manual QR/JSON entry below.',
+        'Camera mediaDevices API is unavailable in this browser or context. Use manual QR/credential entry below.',
       );
       return;
     }
@@ -166,13 +186,39 @@ export default function GateScanner({
         videoRef.current.srcObject = stream;
       }
       setCameraStatus('active');
-      const hasBarcodeDetector =
-        typeof window !== 'undefined' && 'BarcodeDetector' in window;
-      setCameraNote(
-        hasBarcodeDetector
-          ? 'Camera stream active. Frame a ticket QR code or paste payload directly below.'
-          : 'Camera preview active; browser BarcodeDetector API unavailable here, so paste scanned QR payload below for server check.',
-      );
+
+      const BarcodeDetectorCtor =
+        typeof window !== 'undefined'
+          ? (window as unknown as { BarcodeDetector?: new (opts?: { formats?: string[] }) => { detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector
+          : undefined;
+
+      if (BarcodeDetectorCtor) {
+        const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+        setCameraNote(
+          'Optical QR scanner active. Point camera at ticket QR or use manual fallback below.',
+        );
+        scanTimerRef.current = window.setInterval(() => {
+          const video = videoRef.current;
+          if (!video || video.readyState < 2) return;
+          void detector
+            .detect(video)
+            .then((codes) => {
+              const raw = codes.find((c) => c.rawValue && c.rawValue.trim().length > 0)?.rawValue;
+              if (raw) {
+                setTicketInput(raw.trim());
+                setValidationError(null);
+                setCameraNote('QR payload captured from camera. Click "Verify Ticket with Server".');
+              }
+            })
+            .catch(() => {
+              // Ignore transient frame decode failures
+            });
+        }, 500);
+      } else {
+        setCameraNote(
+          'Camera preview active; browser BarcodeDetector API unavailable here, so paste scanned QR payload below for server verification.',
+        );
+      }
     } catch (err) {
       const name = err instanceof Error ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
@@ -183,7 +229,7 @@ export default function GateScanner({
       } else {
         setCameraStatus('unavailable');
         setCameraNote(
-          'No accessible camera device detected. Continue with manual QR JSON or Ticket ID:Signature entry.',
+          'No accessible camera device detected. Continue with manual QR JSON or credential entry below.',
         );
       }
     }
@@ -191,6 +237,7 @@ export default function GateScanner({
 
   const handleSelectStadium = (stadiumId: string) => {
     setSelectedStadiumId(stadiumId);
+    setSelectedMatchId('');
     const match = stadiums.find((s) => s.id === stadiumId);
     if (match) {
       setVenueExplorerContext({
@@ -211,74 +258,68 @@ export default function GateScanner({
     if (!isAuthorized) return;
     setValidationError(null);
 
-    if (!parsedInput.ticketId || !parsedInput.signature || parsedInput.parseError) {
-      setValidationError(
-        parsedInput.parseError ||
-          'Provide both a valid ticket ID and explicit HMAC signature before server validation.',
-      );
+    const trimmed = ticketInput.trim();
+    if (!trimmed) {
+      setValidationError('Enter or scan a QR payload or ticket credential first.');
       return;
     }
 
-    setIsValidating(true);
     setScanResult(null);
 
     try {
-      const res = await validateGateTicket({
-        ticketId: parsedInput.ticketId,
-        signature: parsedInput.signature,
+      const res = await validateGateMutation.mutateAsync({
+        qrPayloadOrCredential: trimmed,
+        stadiumId: effectiveStadium?.id ?? null,
+        matchId: selectedMatchId || null,
+        gateCode: selectedGateCode || null,
       });
 
-      const classification = classifyGateValidationOutcome(res);
+      const classification = classifySpringGateOutcome(res.outcome, res.message);
       const gateLabel =
-        res.gate ||
+        res.validatedGateCode ||
+        res.recommendedGateCode ||
         selectedGateCode ||
-        parsedInput.gateHint ||
-        'Express Endpoint Default';
+        'UNASSIGNED-GATE';
       const validatedAt = res.validatedAt || new Date().toISOString();
-      const ticketId = res.ticketId || parsedInput.ticketId;
+      const ticketDisplayId = res.ticketCode || res.maskedCredential || parsedInput.ticketId || 'UNMATCHED';
 
       setScanResult({
-        outcome: classification.kind,
+        outcomeKind: classification.kind,
         headline: classification.headline,
         detail: classification.detail,
-        ticketId,
-        gate: gateLabel,
+        rawResult: res,
         validatedAt,
       });
 
       setSessionHistory((prev) =>
         appendValidationHistoryEntry(prev, {
-          id: `${ticketId}-${Date.now()}`,
-          ticketId,
-          stadiumLabel: effectiveStadium?.code ?? 'UNSPECIFIED',
+          id: `${ticketDisplayId}-${Date.now()}`,
+          ticketId: ticketDisplayId,
+          stadiumLabel: res.stadiumCode || effectiveStadium?.code || 'UNSPECIFIED',
           gateLabel,
           outcome: classification.kind,
           gateStatus: classification.headline,
           validatedAt,
+          verificationSource: res.verificationSource,
         }),
       );
 
       addToast({
-        title:
-          classification.kind === 'valid'
-            ? 'GATE CHECK PASSED'
-            : `GATE CHECK: ${classification.headline}`,
-        message: `${ticketId} (${gateLabel})`,
+        title: `GATE CHECK: ${classification.headline}`,
+        message: `${ticketDisplayId} (${gateLabel})`,
         type: classification.kind === 'valid' ? 'success' : 'error',
       });
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : 'Express gate-validation endpoint unreachable or returned an error.';
+          : 'Spring Boot gate-validation endpoint unreachable or returned an error.';
       setValidationError(message);
       addToast({
-        title: 'Server Validation Unavailable',
+        title: 'Gate Validation Request Failed',
         message,
         type: 'error',
       });
-    } finally {
-      setIsValidating(false);
     }
   };
 
@@ -335,6 +376,8 @@ export default function GateScanner({
     );
   }
 
+  const persistedHistory = gateHistoryQuery.data ?? [];
+
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="scan" selectedStadium={effectiveStadium} />
@@ -343,15 +386,15 @@ export default function GateScanner({
         <PageHeader
           eyebrow="Staff Operations • Turnstile Entry"
           title="Staff Gate Validation Terminal"
-          description="Inspect decoded QR payloads and submit them explicitly to the backend validation endpoint. Locally decoded QR text is never treated as valid turnstile authorization."
+          description="Verify StadiumX cryptographic QR payloads and credentials directly against Spring Boot /api/v1/ticketing/gate/validate with atomic double-entry protection."
           badge={
             <div className="flex flex-wrap items-center gap-2">
               <StadiumXLogo variant="icon" size="xs" decorative />
               <StatusBadge tone="info" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
                 Staff Operations • Gate Scanner
               </StatusBadge>
-              <StatusBadge tone="warning" icon={<Info className="w-3.5 h-3.5" aria-hidden="true" />}>
-                Server Endpoint: /api/tickets/validate-gate (Stateless Prototype)
+              <StatusBadge tone="success" icon={<Info className="w-3.5 h-3.5" aria-hidden="true" />}>
+                Spring Boot Atomic Gate Engine (/api/v1/ticketing/gate/validate)
               </StatusBadge>
             </div>
           }
@@ -380,6 +423,25 @@ export default function GateScanner({
               isLoading={stadiumsQuery.isLoading}
               error={stadiumsQuery.error}
             />
+
+            <FormField
+              id="scanner-match-select"
+              label="Active Match Context (Enforces Wrong-Match Check)"
+            >
+              <select
+                id="scanner-match-select"
+                value={selectedMatchId}
+                onChange={(e) => setSelectedMatchId(e.target.value)}
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2 text-xs font-mono text-text-primary focus:outline-none focus:border-[#10B981]/60"
+              >
+                <option value="">Any Match at Selected Stadium</option>
+                {stadiumMatches.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.matchCode} — {m.homeTeam} vs {m.awayTeam} ({m.matchStatus})
+                  </option>
+                ))}
+              </select>
+            </FormField>
 
             <FormField
               id="scanner-gate-select"
@@ -462,7 +524,7 @@ export default function GateScanner({
                   )}
                   <p className="text-xs text-text-secondary leading-relaxed">
                     {cameraNote ||
-                      'Camera preview is on standby. Activate optical reader or paste scanned QR JSON below.'}
+                      'Camera preview is on standby. Activate optical reader or paste scanned QR JSON / credential below.'}
                   </p>
                 </div>
                 <Button
@@ -487,13 +549,13 @@ export default function GateScanner({
           <SurfaceCard tone="default" padding="md" className="space-y-5">
             <SectionHeader
               eyebrow="Manual Verification"
-              title="Ticket QR / Signature Input"
+              title="Ticket QR / Credential Input"
             />
 
             <form onSubmit={handleValidateTicket} className="space-y-4">
               <FormField
                 id="scanner-qr-input"
-                label="QR JSON Payload or TICKET_ID:SIGNATURE"
+                label="Signed QR JSON Payload, TICKET_CODE:SIG, or Manual Credential"
               >
                 <textarea
                   id="scanner-qr-input"
@@ -503,7 +565,7 @@ export default function GateScanner({
                     setTicketInput(e.target.value);
                     setValidationError(null);
                   }}
-                  placeholder='{"tId":"TKT_VIP_89021","sig":"<hmac_sha256>"}'
+                  placeholder='{"v":1,"tId":"STX-...","match":"...","sig":"<hmac>"}'
                   className="w-full rounded-xl bg-surface-primary border border-white/[0.12] p-3.5 text-[#6EE7B7] font-mono text-xs focus:outline-none focus:border-[#10B981]/60 resize-none"
                 />
               </FormField>
@@ -513,7 +575,7 @@ export default function GateScanner({
                   <div className="text-text-secondary">
                     Local Parse Preview (Not Validated):{' '}
                     <span className="text-text-primary">
-                      Ticket = {parsedInput.ticketId || 'None'}
+                      Ticket = {parsedInput.ticketId || 'Credential String'}
                     </span>{' '}
                     •{' '}
                     <span
@@ -521,19 +583,16 @@ export default function GateScanner({
                         parsedInput.hasExplicitSignature ? 'text-[#34D399]' : 'text-[#FFD796]'
                       }
                     >
-                      {parsedInput.hasExplicitSignature ? 'Signature Present' : 'No Signature'}
+                      {parsedInput.hasExplicitSignature ? 'Signature Present' : 'Manual Credential Mode'}
                     </span>
                   </div>
-                  {parsedInput.parseError && (
-                    <p className="text-[#FFD796]">{parsedInput.parseError}</p>
-                  )}
                 </SurfaceCard>
               )}
 
               {validationError && (
                 <StatusBanner
                   tone="error"
-                  title="Validation Rejected"
+                  title="Validation Request Error"
                   message={validationError}
                 />
               )}
@@ -543,25 +602,25 @@ export default function GateScanner({
                 variant="primary"
                 size="lg"
                 fullWidth
-                disabled={isValidating || !ticketInput.trim()}
+                disabled={validateGateMutation.isPending || !ticketInput.trim()}
                 leftIcon={
-                  isValidating ? (
+                  validateGateMutation.isPending ? (
                     <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
                   ) : (
                     <Lock className="w-4 h-4" aria-hidden="true" />
                   )
                 }
               >
-                {isValidating ? 'Validating with Backend...' : 'Verify Ticket with Server'}
+                {validateGateMutation.isPending ? 'Validating with Server...' : 'Verify Ticket with Server'}
               </Button>
             </form>
 
             <div className="border-t border-[rgba(130,144,168,0.16)] pt-4 space-y-2">
               <span className="font-mono text-[10px] uppercase tracking-wider text-text-secondary block">
-                Load Demo Input String (Does Not Auto-Approve)
+                Load Untrusted Test String (Rejected by Server)
               </span>
               <div className="flex flex-wrap gap-2">
-                {DEMO_SAMPLE_QR_PAYLOADS.map((sample) => (
+                {SAMPLE_FORMAT_PAYLOADS.map((sample) => (
                   <Button
                     key={sample.label}
                     variant="secondary"
@@ -584,10 +643,13 @@ export default function GateScanner({
           <SurfaceCard tone="elevated" padding="md" className="space-y-5">
             <SectionHeader
               title="Gate Clearance Result"
-              subtitle="Live cryptographic response from /api/tickets/validate-gate."
+              subtitle="Live transactional response from Spring Boot."
               actions={
-                <StatusBadge tone="neutral" className="font-mono text-[10px] uppercase">
-                  Server Response Required
+                <StatusBadge
+                  tone={scanResult ? (scanResult.outcomeKind === 'valid' ? 'success' : 'error') : 'neutral'}
+                  className="font-mono text-[10px] uppercase"
+                >
+                  {scanResult ? scanResult.headline : 'Server Response Required'}
                 </StatusBadge>
               }
             />
@@ -596,18 +658,18 @@ export default function GateScanner({
               <div className="space-y-4">
                 <StatusBanner
                   tone={
-                    scanResult.outcome === 'valid'
+                    scanResult.outcomeKind === 'valid'
                       ? 'success'
-                      : scanResult.outcome === 'used' || scanResult.outcome === 'expired'
+                      : scanResult.outcomeKind === 'used' || scanResult.outcomeKind === 'expired'
                         ? 'warning'
                         : 'error'
                   }
-                  title={`${scanResult.headline} — ${scanResult.ticketId}`}
+                  title={`${scanResult.headline} — ${scanResult.rawResult.ticketCode ?? 'REJECTED'}`}
                   message={scanResult.detail}
                   action={
-                    scanResult.outcome === 'valid' ? (
+                    scanResult.outcomeKind === 'valid' ? (
                       <CheckCircle2 className="w-6 h-6 text-[#7AE8BE]" aria-hidden="true" />
-                    ) : scanResult.outcome === 'used' || scanResult.outcome === 'expired' ? (
+                    ) : scanResult.outcomeKind === 'used' || scanResult.outcomeKind === 'expired' ? (
                       <Clock className="w-6 h-6 text-[#FFD796]" aria-hidden="true" />
                     ) : (
                       <AlertOctagon className="w-6 h-6 text-[#FFA8B4]" aria-hidden="true" />
@@ -616,14 +678,46 @@ export default function GateScanner({
                 />
 
                 <DataList
-                  columns={1}
+                  columns={2}
                   items={[
-                    { id: 'gate', label: 'Gate Context', value: scanResult.gate },
-                    { id: 'validated', label: 'Validated Timestamp', value: scanResult.validatedAt },
                     {
-                      id: 'persistence',
-                      label: 'Backend Persistence Note',
-                      value: 'Stateless Express prototype endpoint (no DB ticket-use mutation)',
+                      id: 'source',
+                      label: 'Verification Source',
+                      value: scanResult.rawResult.verificationSource,
+                    },
+                    {
+                      id: 'state',
+                      label: 'Persisted Ticket State',
+                      value: scanResult.rawResult.ticketState,
+                    },
+                    {
+                      id: 'gate',
+                      label: 'Validated Gate',
+                      value:
+                        scanResult.rawResult.validatedGateCode ||
+                        scanResult.rawResult.recommendedGateCode ||
+                        selectedGateCode ||
+                        'Unassigned',
+                    },
+                    {
+                      id: 'cred',
+                      label: 'Masked Credential',
+                      value: scanResult.rawResult.maskedCredential || 'Hidden',
+                    },
+                    {
+                      id: 'seat',
+                      label: 'Section / Seat',
+                      value:
+                        [scanResult.rawResult.sectionCode, scanResult.rawResult.seatLabel]
+                          .filter(Boolean)
+                          .join(' • ') || 'N/A',
+                    },
+                    {
+                      id: 'pay',
+                      label: 'Payment Status',
+                      value: scanResult.rawResult.paymentStatus
+                        ? `${scanResult.rawResult.paymentStatus} (${scanResult.rawResult.issuanceStatus ?? ''})`
+                        : 'External Link / N/A',
                     },
                   ]}
                 />
@@ -639,20 +733,20 @@ export default function GateScanner({
 
           <SurfaceCard tone="default" padding="md" className="space-y-4">
             <SectionHeader
-              title="Session Scan Log (In-Memory Only)"
+              title="Session Scan Log & Persisted Gate Audits"
               actions={
                 <StatusBadge tone="neutral" className="font-mono text-[10px] uppercase">
-                  {sessionHistory.length} attempt(s)
+                  {sessionHistory.length} session • {persistedHistory.length} persisted
                 </StatusBadge>
               }
             />
 
-            {sessionHistory.length === 0 ? (
+            {sessionHistory.length === 0 && persistedHistory.length === 0 ? (
               <p className="text-xs text-text-secondary">
-                No server ticket checks executed in this browser session yet. Persistent scan audit history requires backend storage support.
+                No gate validation checks recorded yet. All turnstile checks are audited in PostgreSQL without exposing raw customer credentials.
               </p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
                 {sessionHistory.map((entry) => (
                   <SurfaceCard
                     key={entry.id}
@@ -679,6 +773,37 @@ export default function GateScanner({
                       className="font-mono text-[10px] uppercase shrink-0"
                     >
                       {entry.gateStatus}
+                    </StatusBadge>
+                  </SurfaceCard>
+                ))}
+
+                {persistedHistory.map((audit) => (
+                  <SurfaceCard
+                    key={audit.id}
+                    tone="subtle"
+                    padding="sm"
+                    className="flex items-center justify-between gap-3 text-xs font-mono border-white/[0.06]"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-text-primary block truncate">
+                        {audit.ticketCode ?? audit.ticketId ?? 'GATE-SCAN'}
+                      </span>
+                      <span className="text-[11px] text-text-secondary block truncate">
+                        Gate: {audit.gateCode ?? 'Unassigned'} • {audit.providerCode ?? 'STADIUMX_GATE'}
+                      </span>
+                    </div>
+                    <StatusBadge
+                      tone={
+                        audit.validationOutcome === 'ACCEPTED'
+                          ? 'success'
+                          : audit.validationOutcome === 'ALREADY_USED' ||
+                              audit.validationOutcome === 'EXPIRED'
+                            ? 'warning'
+                            : 'error'
+                      }
+                      className="font-mono text-[10px] uppercase shrink-0"
+                    >
+                      {audit.validationOutcome ?? audit.actionType}
                     </StatusBadge>
                   </SurfaceCard>
                 ))}

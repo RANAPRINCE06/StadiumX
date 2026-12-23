@@ -193,6 +193,49 @@ export interface GateValidationLogEntry {
   outcome: GateValidationOutcomeKind;
   gateStatus: string;
   validatedAt: string;
+  verificationSource?: string;
+}
+
+export function classifySpringGateOutcome(
+  outcome: string,
+  message?: string | null,
+): {
+  kind: GateValidationOutcomeKind;
+  headline: string;
+  detail: string;
+} {
+  const normalized = (outcome ?? '').trim().toUpperCase();
+  switch (normalized) {
+    case 'ACCEPTED':
+      return {
+        kind: 'valid',
+        headline: 'ACCEPTED',
+        detail: message || 'Cryptographic ticket verification succeeded. Entry authorized.',
+      };
+    case 'ALREADY_USED':
+      return {
+        kind: 'used',
+        headline: 'ALREADY_USED',
+        detail: message || 'Duplicate entry blocked: this ticket pass has already been scanned.',
+      };
+    case 'EXPIRED':
+      return {
+        kind: 'expired',
+        headline: 'EXPIRED',
+        detail: message || 'Ticket validity window has expired.',
+      };
+    case 'PAYMENT_NOT_CONFIRMED':
+    case 'WRONG_MATCH':
+    case 'REVOKED':
+    case 'UNAUTHORIZED':
+    case 'INVALID_CREDENTIAL':
+    default:
+      return {
+        kind: 'invalid',
+        headline: normalized || 'INVALID_CREDENTIAL',
+        detail: message || 'Ticket credential rejected by backend turnstile verification.',
+      };
+  }
 }
 
 export function appendValidationHistoryEntry(
