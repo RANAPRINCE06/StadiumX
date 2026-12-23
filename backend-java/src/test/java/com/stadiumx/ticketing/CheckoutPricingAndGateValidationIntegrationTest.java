@@ -499,6 +499,150 @@ class CheckoutPricingAndGateValidationIntegrationTest {
                 .andExpect(jsonPath("$.data.outcome").value("REVOKED"));
     }
 
+    @Test
+    @DisplayName("Concurrent seat issuance race awards ticket to strictly one buyer and blocks tampered idempotency & expired passes")
+    void concurrentSeatIssuanceRaceExpiredTicketAndIdempotencySeatTamperHardening() throws Exception {
+        OfficialSeatInventoryEntity contestedSeat = saveSeat("EAST-1", "R4", "9", "OFF-EAST-R4-9", "PUBLISHED", "AVAILABLE", 18000L);
+        OfficialSeatInventoryEntity altSeat = saveSeat("EAST-1", "R4", "10", "OFF-EAST-R4-10", "PUBLISHED", "AVAILABLE", 18000L);
+
+        // 1. Initiate checkout for fanUser, then verify replay with same seats returns existing clientSecret & different seats fails 422
+        String fanRef = "CHK-RACE-A-" + UUID.randomUUID().toString().substring(0, 6);
+        String bodyA = """
+                {
+                  "checkoutReference": "%s",
+                  "stadiumId": "%s",
+                  "eventId": "MATCH-RACE-01",
+                  "eventTitle": "Race Protection Cup",
+                  "officialSeatIds": ["%s"]
+                }
+                """.formatted(fanRef, stadium.getId(), contestedSeat.getId());
+
+        MvcResult initA = mockMvc.perform(post("/api/v1/ticketing/checkouts")
+                        .header("Authorization", "Bearer mock-token:" + fanUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyA))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode dataA = objectMapper.readTree(initA.getResponse().getContentAsString()).path("data");
+        String secretA = dataA.get("clientSecret").asText();
+        String piA = secretA.substring(0, secretA.indexOf("_secret_"));
+
+        mockMvc.perform(post("/api/v1/ticketing/checkouts")
+                        .header("Authorization", "Bearer mock-token:" + fanUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(bodyA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkoutId").value(dataA.get("checkoutId").asText()))
+                .andExpect(jsonPath("$.data.clientSecret").value(secretA));
+
+        mockMvc.perform(post("/api/v1/ticketing/checkouts")
+                        .header("Authorization", "Bearer mock-token:" + fanUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "checkoutReference": "%s",
+                                  "stadiumId": "%s",
+                                  "eventId": "MATCH-RACE-01",
+                                  "eventTitle": "Race Protection Cup",
+                                  "officialSeatIds": ["%s"]
+                                }
+                                """.formatted(fanRef, stadium.getId(), altSeat.getId())))
+                .andExpect(status().isUnprocessableEntity());
+
+        // 2. Second user also initiates checkout for the same contestedSeat before either settles
+        String otherRef = "CHK-RACE-B-" + UUID.randomUUID().toString().substring(0, 6);
+        MvcResult initB = mockMvc.perform(post("/api/v1/ticketing/checkouts")
+                        .header("Authorization", "Bearer mock-token:" + otherUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "checkoutReference": "%s",
+                                  "stadiumId": "%s",
+                                  "eventId": "MATCH-RACE-01",
+                                  "eventTitle": "Race Protection Cup",
+                                  "officialSeatIds": ["%s"]
+                                }
+                                """.formatted(otherRef, stadium.getId(), contestedSeat.getId())))
+                .andExpect(status().isOk())
+                .andReturn();
+        String secretB = objectMapper.readTree(initB.getResponse().getContentAsString())
+                .path("data").get("clientSecret").asText();
+        String piB = secretB.substring(0, secretB.indexOf("_secret_"));
+
+        // 3. Fire both payment_intent.succeeded webhooks concurrently -> strictly 1 PROCESSED and 1 RECONCILIATION_REQUIRED
+        String payloadA = signedEventJson("evt_race_a_1", "payment_intent.succeeded", piA, "succeeded", 21240, fanUser.getId(), fanRef);
+        String payloadB = signedEventJson("evt_race_b_1", "payment_intent.succeeded", piB, "succeeded", 21240, otherFanUser.getId(), otherRef);
+        CountDownLatch latch = new CountDownLatch(1);
+
+        CompletableFuture<String> settleA = CompletableFuture.supplyAsync(() -> {
+            try {
+                latch.await();
+                MvcResult res = mockMvc.perform(post("/api/v1/ticketing/payments/webhook")
+                                .header("Stripe-Signature", signStripePayload(payloadA))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payloadA))
+                        .andReturn();
+                return objectMapper.readTree(res.getResponse().getContentAsString()).path("data").get("processingOutcome").asText();
+            } catch (Exception e) {
+                return "ERR:" + e.getMessage();
+            }
+        });
+        CompletableFuture<String> settleB = CompletableFuture.supplyAsync(() -> {
+            try {
+                latch.await();
+                MvcResult res = mockMvc.perform(post("/api/v1/ticketing/payments/webhook")
+                                .header("Stripe-Signature", signStripePayload(payloadB))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payloadB))
+                        .andReturn();
+                return objectMapper.readTree(res.getResponse().getContentAsString()).path("data").get("processingOutcome").asText();
+            } catch (Exception e) {
+                return "ERR:" + e.getMessage();
+            }
+        });
+
+        latch.countDown();
+        List<String> settleOutcomes = List.of(settleA.get(), settleB.get());
+        assertTrue(settleOutcomes.contains("PROCESSED"), "Expected one PROCESSED, got " + settleOutcomes);
+        assertTrue(settleOutcomes.contains("RECONCILIATION_REQUIRED"), "Expected one RECONCILIATION_REQUIRED, got " + settleOutcomes);
+
+        int totalIssuedForSeat = customerTicketRepository.findByOwnerUserIdOrderByCreatedAtDesc(fanUser.getId()).size()
+                + customerTicketRepository.findByOwnerUserIdOrderByCreatedAtDesc(otherFanUser.getId()).size();
+        assertEquals(1, totalIssuedForSeat);
+
+        // 4. Verify expired ticket rejection at both /qr-credential (422) and /gate/validate (EXPIRED)
+        CustomerTicketEntity winnerTicket = customerTicketRepository.findByOwnerUserIdOrderByCreatedAtDesc(fanUser.getId()).isEmpty()
+                ? customerTicketRepository.findByOwnerUserIdOrderByCreatedAtDesc(otherFanUser.getId()).get(0)
+                : customerTicketRepository.findByOwnerUserIdOrderByCreatedAtDesc(fanUser.getId()).get(0);
+        String winnerUid = winnerTicket.getOwnerFirebaseUid();
+
+        String qrPayload = objectMapper.readTree(mockMvc.perform(get("/api/v1/ticketing/wallet/tickets/{id}/qr-credential", winnerTicket.getId())
+                                .header("Authorization", "Bearer mock-token:" + winnerUid))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString())
+                .path("data").get("qrPayload").asText();
+
+        winnerTicket.setExpiresAt(Instant.now().minusSeconds(60));
+        customerTicketRepository.saveAndFlush(winnerTicket);
+
+        mockMvc.perform(get("/api/v1/ticketing/wallet/tickets/{id}/qr-credential", winnerTicket.getId())
+                        .header("Authorization", "Bearer mock-token:" + winnerUid))
+                .andExpect(status().isUnprocessableEntity());
+
+        mockMvc.perform(post("/api/v1/ticketing/gate/validate")
+                        .header("Authorization", "Bearer mock-token:" + staffUid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "qrPayloadOrCredential": %s,
+                                  "stadiumId": "%s",
+                                  "gateCode": "GATE-EAST-1"
+                                }
+                                """.formatted(objectMapper.writeValueAsString(qrPayload), stadium.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.outcome").value("EXPIRED"));
+    }
+
     private StadiumEntity saveStadium(String code, String name) {
         StadiumEntity entity = new StadiumEntity(code, name, "Ahmedabad", "India", 50000, null, null, null, "1.5.6");
         entity.setSlug(code.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 6));

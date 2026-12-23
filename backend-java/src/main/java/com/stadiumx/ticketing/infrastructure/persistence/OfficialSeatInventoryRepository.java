@@ -1,15 +1,31 @@
 package com.stadiumx.ticketing.infrastructure.persistence;
 
 import com.stadiumx.ticketing.infrastructure.persistence.entity.OfficialSeatInventoryEntity;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public interface OfficialSeatInventoryRepository extends JpaRepository<OfficialSeatInventoryEntity, UUID> {
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE OfficialSeatInventoryEntity s
+            SET s.availabilityStatus = 'BOOKED',
+                s.availabilityUpdatedAt = :updatedAt
+            WHERE s.id = :seatId
+              AND UPPER(s.availabilityStatus) IN ('AVAILABLE', 'HELD')
+              AND UPPER(s.provenanceStatus) IN ('VERIFIED', 'PUBLISHED')
+            """)
+    int claimSeatForIssuedBooking(
+            @Param("seatId") UUID seatId,
+            @Param("updatedAt") Instant updatedAt
+    );
 
     @Query("""
             SELECT s FROM OfficialSeatInventoryEntity s

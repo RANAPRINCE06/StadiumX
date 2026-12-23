@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import jsQR from 'jsqr';
 import type {
   BackendSyncStatus,
   BackendUserRole,
@@ -18,7 +19,34 @@ import * as matchHooks from '@/features/matches/hooks/useMatches';
 import MyTickets from '@/features/tickets/MyTickets';
 import GateScanner from '@/features/staff/GateScanner';
 import { classifySpringGateOutcome } from '@/features/staff/operationsUtils';
-import { encodeQrMatrix } from '@/features/tickets/components/TicketQrMatrix';
+import { encodeQrMatrix, TicketQrMatrix } from '@/features/tickets/components/TicketQrMatrix';
+
+function decodeQrFromMatrix(matrix: boolean[][], quietModules = 4, scale = 4): string | null {
+  const n = matrix.length;
+  const sideModules = n + quietModules * 2;
+  const width = sideModules * scale;
+  const rgba = new Uint8ClampedArray(width * width * 4);
+  rgba.fill(255);
+
+  for (let mr = 0; mr < n; mr++) {
+    for (let mc = 0; mc < n; mc++) {
+      if (!matrix[mr][mc]) continue;
+      const startY = (mr + quietModules) * scale;
+      const startX = (mc + quietModules) * scale;
+      for (let dy = 0; dy < scale; dy++) {
+        for (let dx = 0; dx < scale; dx++) {
+          const idx = ((startY + dy) * width + (startX + dx)) * 4;
+          rgba[idx] = 0;
+          rgba[idx + 1] = 0;
+          rgba[idx + 2] = 0;
+          rgba[idx + 3] = 255;
+        }
+      }
+    }
+  }
+
+  return jsQR(rgba, width, width)?.data ?? null;
+}
 
 const mockAppState: {
   user: UserProfile | null;
@@ -87,16 +115,34 @@ describe('Phase 7 Step 4 — Stripe Checkout, QR Presentation & Staff Gate Valid
     mockAppState.backendRole = 'FAN';
   });
 
-  it('encodes scannable ISO QR matrices deterministically for signed payloads', () => {
-    const payload = JSON.stringify({
+  it('encodes ISO/IEC 18004 compliant QR matrices decoded bit-for-bit by independent jsQR decoder without silent truncation', () => {
+    const compactPayload = JSON.stringify({
       v: 1,
-      tId: 'STX-99001122',
+      tId: 'STX-019B4A12CD34',
       match: 'NMS-AHM-T20-SHOWCASE-01',
-      sig: 'a1b2c3d4e5f6',
+      sig: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6abcd',
     });
-    const matrix = encodeQrMatrix(payload);
+    const matrix = encodeQrMatrix(compactPayload);
     expect(matrix.length).toBeGreaterThanOrEqual(21);
     expect(matrix.length).toBe(matrix[0].length);
+    expect(decodeQrFromMatrix(matrix)).toBe(compactPayload);
+
+    // Payload exceeding 271 bytes (must automatically scale QR version >10 rather than truncating)
+    const longPayload = JSON.stringify({
+      v: 1,
+      tId: 'STX-019B4A12CD34',
+      match: 'NARENDRA-MODI-STADIUM-INTERNATIONAL-TEST-SERIES-2026-DAY1-MATCH-099',
+      sig: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      meta: 'A'.repeat(160),
+    });
+    expect(longPayload.length).toBeGreaterThan(290);
+    const longMatrix = encodeQrMatrix(longPayload);
+    expect(decodeQrFromMatrix(longMatrix)).toBe(longPayload);
+
+    // SVG carries mandatory 4-module quiet zone (-4 -4) and never embeds raw HMAC secret keys
+    const svgHtml = renderToStaticMarkup(<TicketQrMatrix value={compactPayload} />);
+    expect(svgHtml).toContain(`viewBox="-4 -4 ${matrix.length + 8} ${matrix.length + 8}"`);
+    expect(svgHtml).not.toContain('TICKET_SECRET_KEY');
   });
 
   it('renders CheckoutModal with authoritative server subtotal, GST tax breakdown, and honest Stripe readiness', () => {

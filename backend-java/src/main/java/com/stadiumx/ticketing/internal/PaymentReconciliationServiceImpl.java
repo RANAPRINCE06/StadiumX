@@ -185,10 +185,33 @@ public class PaymentReconciliationServiceImpl implements PaymentReconciliationSe
         UserProfileDto owner = resolveAuthenticatedUser(firebaseUid);
         String checkoutRef = request.checkoutReference().trim();
 
-        Optional<PaymentReconciliationEntity> existing = reconciliationRepository
+        Optional<PaymentReconciliationEntity> existingOpt = reconciliationRepository
                 .findByOwnerUserIdAndCheckoutReference(owner.id(), checkoutRef);
-        if (existing.isPresent()) {
-            return toCheckoutStatusDto(existing.get(), null);
+        if (existingOpt.isPresent()) {
+            PaymentReconciliationEntity existingEntity = existingOpt.get();
+            List<UUID> requestedUniqueSeats = new ArrayList<>(new LinkedHashSet<>(request.officialSeatIds()));
+            String requestedJson = serializeSeatIds(requestedUniqueSeats);
+            if (!requestedJson.equals(existingEntity.getRequestedSeatIdsJson())) {
+                throw new BusinessValidationException(
+                        "Checkout reference cannot be reused with a different set of official seats."
+                );
+            }
+            String existingClientSecret = null;
+            if (existingEntity.getProviderPaymentIntentId() != null
+                    && !existingEntity.getProviderPaymentIntentId().isBlank()
+                    && paymentProviderGateway.isPaymentApiConfigured()
+                    && ("PENDING".equalsIgnoreCase(existingEntity.getPaymentStatus())
+                            || "REQUIRES_PAYMENT".equalsIgnoreCase(existingEntity.getPaymentStatus())
+                            || "REQUIRES_ACTION".equalsIgnoreCase(existingEntity.getPaymentStatus()))) {
+                try {
+                    PaymentProviderGateway.ProviderPaymentIntentResult pi =
+                            paymentProviderGateway.retrievePaymentIntent(existingEntity.getProviderPaymentIntentId());
+                    existingClientSecret = pi != null ? pi.clientSecret() : null;
+                } catch (Exception ignored) {
+                    existingClientSecret = null;
+                }
+            }
+            return toCheckoutStatusDto(existingEntity, existingClientSecret);
         }
 
         StadiumDto stadium = stadiumPublicService.getStadiumById(request.stadiumId());
@@ -680,6 +703,11 @@ public class PaymentReconciliationServiceImpl implements PaymentReconciliationSe
     ) {
         if (metadata == null || metadata.isEmpty()) {
             return true;
+        }
+        String metaCheckoutId = metadata.get("checkoutId");
+        if (metaCheckoutId != null && !metaCheckoutId.isBlank()
+                && !reconciliation.getId().toString().equalsIgnoreCase(metaCheckoutId.trim())) {
+            return false;
         }
         String metaOwnerId = metadata.get("ownerUserId");
         if (metaOwnerId != null && !metaOwnerId.isBlank()

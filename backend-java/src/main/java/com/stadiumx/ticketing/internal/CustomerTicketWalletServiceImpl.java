@@ -458,7 +458,7 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
     }
 
     @Override
-    @Transactional
+    @Transactional(noRollbackFor = {UnauthorizedException.class, BusinessValidationException.class})
     public GateValidationResultDto validateTicketForGateEntry(
             String staffFirebaseUid,
             GateValidationRequest request
@@ -544,6 +544,7 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
                     staff.firebaseUid()
             );
             if (claimed == 0) {
+                CustomerTicketEntity winningState = ticketRepository.findById(ticket.getId()).orElse(ticket);
                 recordGateAudit(
                         ticket.getId(),
                         ticket.getTicketCode(),
@@ -571,8 +572,8 @@ public class CustomerTicketWalletServiceImpl implements CustomerTicketWalletServ
                         ticket.getSectionCode() != null ? ticket.getSectionCode() : ticket.getSectionLabel(),
                         ticket.getSeatLabel(),
                         ticket.getRecommendedGateCode() != null ? ticket.getRecommendedGateCode() : ticket.getGateCode(),
-                        ticket.getValidatedGateCode(),
-                        ticket.getValidatedAt(),
+                        winningState.getValidatedGateCode(),
+                        winningState.getValidatedAt(),
                         rec != null ? rec.getPaymentStatus() : null,
                         rec != null ? rec.getIssuanceStatus() : null
                 );

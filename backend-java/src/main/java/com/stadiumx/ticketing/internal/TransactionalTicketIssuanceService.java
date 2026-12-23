@@ -130,9 +130,12 @@ public class TransactionalTicketIssuanceService {
                 throw new BusinessValidationException("Ticket already issued for seat " + seat.getOfficialSeatCode());
             }
 
-            seat.setAvailabilityStatus("BOOKED");
-            seat.setAvailabilityUpdatedAt(now);
-            officialSeatRepository.save(seat);
+            int seatClaimed = officialSeatRepository.claimSeatForIssuedBooking(seat.getId(), now);
+            if (seatClaimed == 0) {
+                throw new BusinessValidationException(
+                        "Official seat " + seat.getOfficialSeatCode() + " was already booked by a concurrent transaction."
+                );
+            }
 
             CustomerTicketEntity ticket = new CustomerTicketEntity();
             String ticketCode = credentialService.generateUniqueTicketCode();
