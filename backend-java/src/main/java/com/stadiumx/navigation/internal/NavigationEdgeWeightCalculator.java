@@ -1,8 +1,10 @@
 package com.stadiumx.navigation.internal;
 
+import com.stadiumx.navigation.api.DynamicRoutingConditionProvider.DynamicEdgeConditionSnapshot;
 import com.stadiumx.navigation.api.dto.RoutePreferences;
 import com.stadiumx.navigation.api.dto.TravelMode;
 import com.stadiumx.stadiums.api.dto.NavigationNodeDto;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -118,5 +120,56 @@ public class NavigationEdgeWeightCalculator {
         }
 
         return weight * congestionFactor;
+    }
+
+    /**
+     * Computes crowd-aware generalized routing cost using zone density levels.
+     * Strictly preserves {@code weight >= baseDistance} admissibility for all density tiers.
+     */
+    public double calculateFiniteWeightWithConditions(
+            NavigationDirectedEdge edge,
+            NavigationNodeDto u,
+            NavigationNodeDto v,
+            RoutePreferences prefs,
+            DynamicEdgeConditionSnapshot conditions
+    ) {
+        double baseWeight = calculateFiniteWeight(edge, u, v, prefs);
+        double multiplier = resolveCrowdDensityMultiplier(u, v, conditions);
+        // EMERGENCY routes prioritize speed through corridors unless blocked; apply softened congestion factor
+        if (prefs != null && prefs.travelMode() == TravelMode.EMERGENCY && multiplier > 1.0) {
+            multiplier = 1.0 + (multiplier - 1.0) * 0.4;
+        }
+        return baseWeight * multiplier;
+    }
+
+    public static double resolveCrowdDensityMultiplier(
+            NavigationNodeDto u,
+            NavigationNodeDto v,
+            DynamicEdgeConditionSnapshot conditions
+    ) {
+        if (conditions == null || conditions.zoneDensityByCode() == null || conditions.zoneDensityByCode().isEmpty()) {
+            return 1.0;
+        }
+        double maxMult = 1.0;
+        String codeU = u != null && u.nodeCode() != null ? u.nodeCode().toUpperCase(Locale.ROOT) : "";
+        String codeV = v != null && v.nodeCode() != null ? v.nodeCode().toUpperCase(Locale.ROOT) : "";
+
+        for (Map.Entry<String, String> entry : conditions.zoneDensityByCode().entrySet()) {
+            String zone = entry.getKey() != null ? entry.getKey().trim().toUpperCase(Locale.ROOT) : "";
+            if (zone.isEmpty()) continue;
+            boolean matches = codeU.contains(zone) || codeV.contains(zone);
+            if (!matches) continue;
+            String level = entry.getValue() != null ? entry.getValue().trim().toUpperCase(Locale.ROOT) : "LOW";
+            double m = switch (level) {
+                case "CRITICAL" -> 2.5;
+                case "HIGH" -> 1.65;
+                case "MODERATE" -> 1.25;
+                default -> 1.0;
+            };
+            if (m > maxMult) {
+                maxMult = m;
+            }
+        }
+        return maxMult;
     }
 }

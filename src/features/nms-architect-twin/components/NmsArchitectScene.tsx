@@ -43,6 +43,8 @@ import { RoofAndFacade } from './RoofAndFacade';
 import { InteriorConcourse } from './InteriorConcourse';
 import { PodiumAndCampus } from './PodiumAndCampus';
 import { GateAndSectionOverlay } from './GateAndSectionOverlay';
+import { CrowdFlowOverlay } from './CrowdFlowOverlay';
+import type { CrowdOverlayZoneMarker } from '@/features/operations/operationsTypes';
 import type {
   NmsResolvedGateMarker,
   NmsResolvedSectionOverlay,
@@ -325,6 +327,12 @@ export interface NmsArchitectSceneProps {
   highlightedSeatWorldPos?: readonly [number, number, number] | null;
   isSeatVerified?: boolean;
   onSelectGate?: (gate: NmsResolvedGateMarker) => void;
+  showCrowdOverlay?: boolean;
+  crowdZones?: readonly CrowdOverlayZoneMarker[];
+  selectedCrowdZoneCode?: string | null;
+  evacuationRoutePoints?: readonly [number, number, number][];
+  isSimulatedEvacuation?: boolean;
+  onSelectCrowdZone?: (zone: CrowdOverlayZoneMarker) => void;
   heightClassName?: string;
 }
 
@@ -352,6 +360,12 @@ function NmsArchitectSceneComponent({
   highlightedSeatWorldPos = null,
   isSeatVerified = false,
   onSelectGate,
+  showCrowdOverlay = false,
+  crowdZones = [],
+  selectedCrowdZoneCode = null,
+  evacuationRoutePoints = [],
+  isSimulatedEvacuation = true,
+  onSelectCrowdZone,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
   const [contextLostMessage, setContextLostMessage] = useState<string | null>(null);
@@ -650,6 +664,15 @@ function NmsArchitectSceneComponent({
             onSelectGate={(gate) => onSelectGate?.(gate)}
           />
 
+          <CrowdFlowOverlay
+            visible={showCrowdOverlay && interactionMode !== 'spectator_view'}
+            zones={crowdZones}
+            selectedZoneCode={selectedCrowdZoneCode}
+            evacuationRoutePoints={evacuationRoutePoints}
+            isSimulatedEvacuation={isSimulatedEvacuation}
+            onSelectZone={onSelectCrowdZone}
+          />
+
           <LodMonitor
             lodMode={lodMode}
             onTierChange={setAutoLodTier}
@@ -657,7 +680,7 @@ function NmsArchitectSceneComponent({
           />
 
           <DemandSceneInvalidator
-            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${highlightedSeatWorldPos?.join(',') ?? ''}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
+            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${showCrowdOverlay}:${crowdZones.length}:${selectedCrowdZoneCode ?? ''}:${evacuationRoutePoints.length}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${highlightedSeatWorldPos?.join(',') ?? ''}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
           />
 
           <SmoothCameraController

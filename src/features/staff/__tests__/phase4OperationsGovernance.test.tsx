@@ -211,10 +211,16 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
   });
 
   it('enforces RBAC on ZenithCommand, GateScanner, and EventScheduler while preserving Phase 4 design system headings', () => {
+    const fanZenith = renderWithQuery(
+      <ZenithCommand authOverride={{ backendRole: 'FAN', backendSyncStatus: 'authenticated' }} />,
+    );
+    expect(fanZenith).toContain('Staff Command Center — Access Restricted');
+
+    // Phase 8 grants INCIDENT_RESPONDER operational access to Matchday Operations Center
     const responderZenith = renderWithQuery(
       <ZenithCommand authOverride={{ backendRole: 'INCIDENT_RESPONDER', backendSyncStatus: 'authenticated' }} />,
     );
-    expect(responderZenith).toContain('Staff Command Center — Access Restricted');
+    expect(responderZenith).toContain('Stadium Operations Command');
 
     const fanScheduler = renderWithQuery(
       <EventScheduler authOverride={{ backendRole: 'FAN', backendSyncStatus: 'authenticated' }} />,

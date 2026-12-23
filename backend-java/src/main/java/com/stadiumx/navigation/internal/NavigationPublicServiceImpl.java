@@ -2,6 +2,7 @@ package com.stadiumx.navigation.internal;
 
 import com.stadiumx.common.exception.BusinessValidationException;
 import com.stadiumx.common.exception.ResourceNotFoundException;
+import com.stadiumx.navigation.api.DynamicRoutingConditionProvider.DynamicEdgeConditionSnapshot;
 import com.stadiumx.navigation.api.NavigationPublicService;
 import com.stadiumx.navigation.api.dto.RouteEdgeDto;
 import com.stadiumx.navigation.api.dto.RouteNodeDto;
@@ -25,7 +26,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.jgrapht.Graph;
 import org.jgrapht.GraphPath;
+import org.jgrapht.alg.shortestpath.DijkstraShortestPath;
+import org.jgrapht.graph.AsWeightedGraph;
+import org.jgrapht.graph.MaskSubgraph;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -191,6 +196,130 @@ public class NavigationPublicServiceImpl implements NavigationPublicService {
             routeCache.put(routeId, response, caller.uid(), isPrivileged);
         }
         return response;
+    }
+
+    @Override
+    public DynamicRouteComputationResult calculateRouteWithConditions(
+            UUID stadiumId,
+            RouteRequest request,
+            DynamicEdgeConditionSnapshot conditions
+    ) {
+        if (conditions == null || !conditions.hasActiveConditions()) {
+            return new DynamicRouteComputationResult(calculateRoute(stadiumId, request), false, 1.0);
+        }
+
+        RoutePreferences prefs = request.preferences() != null
+                ? request.preferences()
+                : RoutePreferences.defaultPreferences();
+        NavigationAuthorizationService.CallerIdentity caller =
+                authorizationService.authorizeRouteCalculation(stadiumId, prefs);
+        stadiumPublicService.getStadiumById(stadiumId);
+
+        boolean isSimulation = prefs.simulationMode();
+        NavigationGraph navGraph = graphProvider.getGraph(stadiumId, isSimulation);
+        if (navGraph.getGraph().vertexSet().isEmpty()) {
+            throw new BusinessValidationException(
+                    "No verified navigation graph published for stadium " + stadiumId + "."
+            );
+        }
+
+        UUID startNodeId = resolveNodeId(navGraph, request.startNodeId(), request.startLocalX(),
+                request.startLocalY(), request.startLevelId(), prefs, "Start");
+        UUID targetNodeId = resolveNodeId(navGraph, request.targetNodeId(), request.targetLocalX(),
+                request.targetLocalY(), request.targetLevelId(), prefs, "Target");
+
+        NavigationEdgeWeightCalculator weightCalc = new NavigationEdgeWeightCalculator(traversalPolicy);
+        Graph<UUID, NavigationDirectedEdge> maskedSubgraph = new MaskSubgraph<>(
+                navGraph.getGraph(),
+                nodeId -> !traversalPolicy.isNodeTraversableWithConditions(navGraph.getNode(nodeId), prefs, conditions),
+                edge -> !traversalPolicy.isEdgeTraversableWithConditions(
+                        edge,
+                        navGraph.getNode(edge.getSourceNodeId()),
+                        navGraph.getNode(edge.getTargetNodeId()),
+                        prefs,
+                        conditions
+                )
+        );
+
+        if (!maskedSubgraph.containsVertex(startNodeId) || !maskedSubgraph.containsVertex(targetNodeId)) {
+            throw createNoPathException(navGraph, startNodeId, targetNodeId, prefs);
+        }
+
+        long startNano = System.nanoTime();
+        Graph<UUID, NavigationDirectedEdge> weightedView = new AsWeightedGraph<>(
+                maskedSubgraph,
+                edge -> weightCalc.calculateFiniteWeightWithConditions(
+                        edge,
+                        navGraph.getNode(edge.getSourceNodeId()),
+                        navGraph.getNode(edge.getTargetNodeId()),
+                        prefs,
+                        conditions
+                ),
+                false,
+                false
+        );
+
+        DijkstraShortestPath<UUID, NavigationDirectedEdge> solver = new DijkstraShortestPath<>(weightedView);
+        GraphPath<UUID, NavigationDirectedEdge> path = solver.getPath(startNodeId, targetNodeId);
+        long executionTimeMs = (System.nanoTime() - startNano) / 1_000_000;
+
+        if (path == null || Double.isInfinite(path.getWeight())) {
+            throw createNoPathException(navGraph, startNodeId, targetNodeId, prefs);
+        }
+
+        double maxMultiplier = 1.0;
+        for (NavigationDirectedEdge edge : path.getEdgeList()) {
+            double edgeMult = NavigationEdgeWeightCalculator.resolveCrowdDensityMultiplier(
+                    navGraph.getNode(edge.getSourceNodeId()),
+                    navGraph.getNode(edge.getTargetNodeId()),
+                    conditions
+            );
+            if (edgeMult > maxMultiplier) {
+                maxMultiplier = edgeMult;
+            }
+        }
+
+        List<RouteNodeDto> routeNodes = buildRouteNodes(navGraph, path.getVertexList());
+        List<RouteEdgeDto> routeEdges = buildRouteEdges(path.getEdgeList());
+        double totalDistMeters = 0.0;
+        for (RouteEdgeDto edge : routeEdges) {
+            totalDistMeters += edge.distanceMeters() != null ? edge.distanceMeters().doubleValue() : 0.0;
+        }
+
+        List<TurnInstructionDto> instructions = turnByTurnGenerator.generateInstructions(
+                routeNodes,
+                routeEdges,
+                navGraph.getLevelMap(),
+                prefs.travelMode()
+        );
+        int totalDurationSeconds = 0;
+        for (TurnInstructionDto inst : instructions) {
+            totalDurationSeconds += (int) Math.round(inst.estimatedDurationSeconds() * (maxMultiplier > 1.0 ? 1.0 + (maxMultiplier - 1.0) * 0.5 : 1.0));
+        }
+
+        UUID routeId = UUID.randomUUID();
+        boolean isWheelchairAccessible = prefs.travelMode() == TravelMode.WHEELCHAIR || prefs.accessibleOnly();
+        boolean isPrivileged = isSimulation || prefs.travelMode() == TravelMode.STAFF_ONLY || prefs.travelMode() == TravelMode.EMERGENCY;
+
+        RouteResponse response = new RouteResponse(
+                routeId,
+                stadiumId,
+                RoutingAlgorithm.DIJKSTRA,
+                prefs.travelMode(),
+                BigDecimal.valueOf(totalDistMeters).setScale(2, RoundingMode.HALF_UP),
+                totalDurationSeconds,
+                isWheelchairAccessible,
+                isSimulation,
+                routeNodes,
+                routeEdges,
+                instructions,
+                Instant.now(),
+                executionTimeMs
+        );
+        if (caller.isAuthenticated()) {
+            routeCache.put(routeId, response, caller.uid(), isPrivileged);
+        }
+        return new DynamicRouteComputationResult(response, maxMultiplier > 1.0, maxMultiplier);
     }
 
     @Override

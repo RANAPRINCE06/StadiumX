@@ -23,10 +23,11 @@ import { ORDER_STATUS_META, sortAlertsByPriority } from '@/features/matchday/mat
 import { useStadiumStructure } from '@/features/navigation/hooks/useNavigationData';
 import { OperationsSubNav } from '@/features/staff/OperationsSubNav';
 import {
-  isStaffOrAdminAuthorized,
+  isOperationsAuthorized,
   resolveOperationalStadium,
   type StaffAuthSnapshot,
 } from '@/features/staff/operationsUtils';
+import { MatchdayOperationsCenter } from '@/features/operations/components/MatchdayOperationsCenter';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import {
@@ -85,7 +86,7 @@ export default function ZenithCommand({
     ? authOverride.backendSyncStatus
     : storeBackendSyncStatus;
 
-  const isAuthorized = isStaffOrAdminAuthorized({ backendRole, backendSyncStatus });
+  const isAuthorized = isOperationsAuthorized({ backendRole, backendSyncStatus });
 
   const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(
     venueExplorerContext?.stadiumId ?? null,
@@ -269,7 +270,7 @@ export default function ZenithCommand({
         <PageHeader
           eyebrow="Operations • Digital Twin Command"
           title="Stadium Operations Command"
-          description="Inspect authoritative Spring Boot venue readiness, monitor persisted Firestore security alerts, and launch verified gate verification or 3D governance workflows for the selected venue."
+          description="Inspect authoritative Spring Boot venue readiness, monitor crowd density, manage incident lifecycles, activate emergency drills, and dispatch staff tasks synced with the 3D Digital Twin."
           badge={
             <div className="flex flex-wrap items-center gap-2">
               <StadiumXLogo variant="icon" size="sm" decorative />
@@ -302,6 +303,27 @@ export default function ZenithCommand({
           className="border-b-0 pb-0"
         />
       </SurfaceCard>
+
+      <MatchdayOperationsCenter
+        stadiumId={effectiveStadium?.id ?? null}
+        stadiumCode={effectiveStadium?.code ?? null}
+        backendRole={backendRole}
+        onInspectZoneIn3D={(zoneCode) => {
+          if (effectiveStadium) {
+            setVenueExplorerContext({
+              stadiumId: effectiveStadium.id,
+              stadiumCode: effectiveStadium.code,
+              sourceScreen: 'direct',
+            });
+          }
+          addToast({
+            title: '3D Crowd Overlay Requested',
+            message: `Opening Venue Explorer focused on zone ${zoneCode}.`,
+            type: 'info',
+          });
+          setCurrentScreen('venues');
+        }}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <aside className="lg:col-span-4 space-y-5">

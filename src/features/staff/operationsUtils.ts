@@ -13,6 +13,17 @@ export function isStaffOrAdminAuthorized(auth: StaffAuthSnapshot): boolean {
   return auth.backendRole === 'STAFF' || auth.backendRole === 'COMMAND_ADMIN';
 }
 
+export function isOperationsAuthorized(auth: StaffAuthSnapshot): boolean {
+  if (auth.backendSyncStatus !== 'authenticated') {
+    return false;
+  }
+  return (
+    auth.backendRole === 'STAFF' ||
+    auth.backendRole === 'INCIDENT_RESPONDER' ||
+    auth.backendRole === 'COMMAND_ADMIN'
+  );
+}
+
 export function isCommandAdminAuthorized(auth: StaffAuthSnapshot): boolean {
   return (
     auth.backendSyncStatus === 'authenticated' &&

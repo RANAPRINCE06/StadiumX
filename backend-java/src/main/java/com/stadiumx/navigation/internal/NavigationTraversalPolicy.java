@@ -1,8 +1,10 @@
 package com.stadiumx.navigation.internal;
 
+import com.stadiumx.navigation.api.DynamicRoutingConditionProvider.DynamicEdgeConditionSnapshot;
 import com.stadiumx.navigation.api.dto.RoutePreferences;
 import com.stadiumx.navigation.api.dto.TravelMode;
 import com.stadiumx.stadiums.api.dto.NavigationNodeDto;
+import java.util.Locale;
 import java.util.Set;
 import org.springframework.stereotype.Component;
 
@@ -95,5 +97,58 @@ public class NavigationTraversalPolicy {
 
     private boolean isAccessibilityRequired(RoutePreferences prefs) {
         return prefs.accessibleOnly() || prefs.travelMode() == TravelMode.WHEELCHAIR;
+    }
+
+    public boolean isNodeTraversableWithConditions(
+            NavigationNodeDto node,
+            RoutePreferences preferences,
+            DynamicEdgeConditionSnapshot conditions
+    ) {
+        if (!isNodeTraversable(node, preferences)) {
+            return false;
+        }
+        if (conditions == null || !conditions.hasActiveConditions()) {
+            return true;
+        }
+        RoutePreferences prefs = preferences != null ? preferences : RoutePreferences.defaultPreferences();
+        String code = node.nodeCode() != null ? node.nodeCode().trim().toUpperCase(Locale.ROOT) : "";
+
+        // Temporary closed gates block non-emergency navigation (emergency exits remain prioritized for EMERGENCY)
+        if (prefs.travelMode() != TravelMode.EMERGENCY && conditions.closedGateCodes() != null) {
+            for (String closedGate : conditions.closedGateCodes()) {
+                String upperGate = closedGate.trim().toUpperCase(Locale.ROOT);
+                if (!upperGate.isEmpty() && code.contains(upperGate)) {
+                    return false;
+                }
+            }
+        }
+
+        // Restricted areas block WALK and WHEELCHAIR profiles (STAFF_ONLY and EMERGENCY may traverse if needed)
+        if (prefs.travelMode() != TravelMode.STAFF_ONLY
+                && prefs.travelMode() != TravelMode.EMERGENCY
+                && conditions.restrictedZoneCodes() != null) {
+            for (String restricted : conditions.restrictedZoneCodes()) {
+                String upperZone = restricted.trim().toUpperCase(Locale.ROOT);
+                if (!upperZone.isEmpty() && code.contains(upperZone)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    public boolean isEdgeTraversableWithConditions(
+            NavigationDirectedEdge edge,
+            NavigationNodeDto source,
+            NavigationNodeDto target,
+            RoutePreferences preferences,
+            DynamicEdgeConditionSnapshot conditions
+    ) {
+        if (!isNodeTraversableWithConditions(source, preferences, conditions)
+                || !isNodeTraversableWithConditions(target, preferences, conditions)) {
+            return false;
+        }
+        return isEdgeTraversable(edge, source, target, preferences);
     }
 }

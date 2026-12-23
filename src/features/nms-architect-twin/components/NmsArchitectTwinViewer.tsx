@@ -58,6 +58,8 @@ import {
   type NmsResolvedGateMarker,
 } from '../utils/spatialMappingUtils';
 import type { CustomCameraFocusTarget } from './NmsArchitectScene';
+import type { CrowdOverlayZoneMarker } from '@/features/operations/operationsTypes';
+import { DataOriginBadge } from '@/features/operations/components/DataOriginBadge';
 
 const LazyNmsArchitectScene = lazy(() => import('./NmsArchitectScene'));
 
@@ -101,6 +103,10 @@ export interface NmsArchitectTwinViewerProps {
   initialSectionCode?: string | null;
   highlightedSeatCode?: string | null;
   highlightedSeatCoords?: readonly [number, number, number] | null;
+  crowdOverlayZones?: readonly CrowdOverlayZoneMarker[];
+  evacuationRoutePoints?: readonly [number, number, number][];
+  isSimulatedEvacuation?: boolean;
+  defaultShowCrowdOverlay?: boolean;
   onClose?: () => void;
   onSwitchToLegacyReference?: () => void;
 }
@@ -112,6 +118,10 @@ function NmsArchitectTwinViewerComponent({
   initialSectionCode = null,
   highlightedSeatCode = null,
   highlightedSeatCoords = null,
+  crowdOverlayZones = [],
+  evacuationRoutePoints = [],
+  isSimulatedEvacuation = true,
+  defaultShowCrowdOverlay = false,
   onClose,
   onSwitchToLegacyReference,
 }: NmsArchitectTwinViewerProps) {
@@ -137,6 +147,8 @@ function NmsArchitectTwinViewerComponent({
     useState<NmsGateCategory>('all');
   const [showGateAndSectionOverlay, setShowGateAndSectionOverlay] =
     useState(true);
+  const [showCrowdOverlay, setShowCrowdOverlay] = useState(defaultShowCrowdOverlay);
+  const [selectedCrowdZone, setSelectedCrowdZone] = useState<CrowdOverlayZoneMarker | null>(null);
   const [fetchedBundle, setFetchedBundle] =
     useState<StadiumSpatialMappingBundleDto | null>(null);
   const [lodMode, setLodMode] = useState<NmsLodMode>('auto');
@@ -1207,9 +1219,44 @@ function NmsArchitectTwinViewerComponent({
               highlightedSeatWorldPos={effectiveHighlightedSeatWorldPos}
               isSeatVerified={isHighlightedSeatVerified}
               onSelectGate={handleSelectGate}
+              showCrowdOverlay={showCrowdOverlay}
+              crowdZones={crowdOverlayZones}
+              selectedCrowdZoneCode={selectedCrowdZone?.zoneCode ?? null}
+              evacuationRoutePoints={evacuationRoutePoints}
+              isSimulatedEvacuation={isSimulatedEvacuation}
+              onSelectCrowdZone={(z) => setSelectedCrowdZone(z)}
               heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
             />
           </Suspense>
+
+          {crowdOverlayZones.length > 0 && (
+            <div className="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.12] bg-[#080B10]/90 px-3 py-2 backdrop-blur-md">
+              <button
+                type="button"
+                aria-pressed={showCrowdOverlay}
+                onClick={() => setShowCrowdOverlay((prev) => !prev)}
+                className={cn(
+                  'rounded-full border px-3 py-1 font-mono text-[11px] font-semibold cursor-pointer',
+                  showCrowdOverlay
+                    ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
+                    : 'border-white/[0.15] bg-black/40 text-text-secondary hover:text-text-primary',
+                )}
+              >
+                {showCrowdOverlay ? 'Hide Crowd Overlay' : 'Show Crowd Overlay'}
+              </button>
+              {selectedCrowdZone && showCrowdOverlay && (
+                <div className="flex items-center gap-2 text-[11px] font-mono text-text-primary">
+                  <span>{selectedCrowdZone.zoneCode}: {selectedCrowdZone.densityPct}% ({selectedCrowdZone.densityLevel})</span>
+                  <DataOriginBadge origin={selectedCrowdZone.dataOrigin} />
+                  {selectedCrowdZone.measuredAt && (
+                    <span className="text-text-secondary">
+                      {new Date(selectedCrowdZone.measuredAt).toLocaleTimeString()}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Floating Viewport Camera & LOD Badge */}
           <div className="pointer-events-none absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
