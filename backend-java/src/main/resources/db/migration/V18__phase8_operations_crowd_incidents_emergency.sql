@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS stadium_zone_capacity (
     zone_name VARCHAR(160) NOT NULL,
     zone_type VARCHAR(32) NOT NULL DEFAULT 'SECTION',
     seating_section_id UUID NULL REFERENCES seating_sections(id) ON DELETE SET NULL,
-    gate_id UUID NULL REFERENCES stadium_gates(id) ON DELETE SET NULL,
+    gate_id UUID NULL REFERENCES venue_gates(id) ON DELETE SET NULL,
     max_capacity INTEGER NOT NULL DEFAULT 1000,
     warning_threshold_pct INTEGER NOT NULL DEFAULT 75,
     critical_threshold_pct INTEGER NOT NULL DEFAULT 90,
@@ -73,7 +73,7 @@ CREATE INDEX IF NOT EXISTS idx_crowd_measurements_stadium_zone_time
 CREATE TABLE IF NOT EXISTS operational_gate_status (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     stadium_id UUID NOT NULL REFERENCES stadiums(id) ON DELETE CASCADE,
-    gate_id UUID NULL REFERENCES stadium_gates(id) ON DELETE SET NULL,
+    gate_id UUID NULL REFERENCES venue_gates(id) ON DELETE SET NULL,
     gate_code VARCHAR(64) NOT NULL,
     operational_status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
     queue_count INTEGER NOT NULL DEFAULT 0,

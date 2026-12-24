@@ -280,6 +280,9 @@ public class GroupServiceImpl implements GroupPublicService {
                 });
 
         boolean alreadyActive = member.getId() != null && "ACTIVE".equalsIgnoreCase(member.getMembershipStatus());
+        if (member.getId() != null && "REMOVED".equalsIgnoreCase(member.getMembershipStatus())) {
+            throw new AccessDeniedException("You were removed from this matchday group by the owner.");
+        }
         if (!alreadyActive) {
             member.setDisplayName(safeDisplayName(user));
             member.setMembershipStatus("ACTIVE");

@@ -423,12 +423,15 @@ public class FanExperienceServiceImpl implements FanExperienceService {
                 .collect(Collectors.toMap(CustomerTicketDto::id, t -> t, (a, b) -> a));
         Map<UUID, MatchSummaryDto> matchById = matches.stream()
                 .collect(Collectors.toMap(MatchSummaryDto::id, m -> m, (a, b) -> a));
+        Map<UUID, List<MatchAnnouncementDto>> announcementsByMatch = new java.util.HashMap<>();
 
         return plans.stream().map(p -> {
             CustomerTicketDto ticket = p.getTicketId() != null ? ticketById.get(p.getTicketId()) : null;
             MatchSummaryDto match = p.getMatchId() != null ? matchById.get(p.getMatchId()) : null;
             List<MatchAnnouncementDto> ann = p.getMatchId() != null
-                    ? matchPublicService.getActiveAnnouncementsForMatch(p.getMatchId())
+                    ? announcementsByMatch.computeIfAbsent(
+                            p.getMatchId(),
+                            matchPublicService::getActiveAnnouncementsForMatch)
                     : List.of();
             return toPlanDto(p, itemsByPlan.getOrDefault(p.getId(), List.of()), ticket, match, ann);
         }).toList();

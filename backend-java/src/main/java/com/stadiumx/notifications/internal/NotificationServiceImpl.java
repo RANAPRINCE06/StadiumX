@@ -150,9 +150,16 @@ public class NotificationServiceImpl implements NotificationPublicService {
     }
 
     private static String sanitizeMessage(String msg) {
-        // Guardrail: prevent accidental QR/payment token leakage into notification payloads
+        // Guardrail: prevent accidental QR, payment, or invite-token leakage into notification payloads
         String lower = msg.toLowerCase(Locale.ROOT);
-        if (lower.contains("qr_secret") || lower.contains("hmac") || lower.contains("client_secret")) {
+        if (lower.contains("qr_secret")
+                || lower.contains("hmac")
+                || lower.contains("client_secret")
+                || lower.contains("sk_live_")
+                || lower.contains("sk_test_")
+                || lower.contains("whsec_")
+                || lower.contains("rawinvitetoken")
+                || lower.contains("authorization: bearer")) {
             return "Updated matchday details are available inside your authenticated StadiumX app.";
         }
         return msg;

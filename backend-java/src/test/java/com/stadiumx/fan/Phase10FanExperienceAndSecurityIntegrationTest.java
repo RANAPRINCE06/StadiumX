@@ -336,6 +336,31 @@ class Phase10FanExperienceAndSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.recentAuditLogs").isArray())
                 .andExpect(jsonPath("$.data.recentAuditLogs.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(4)));
+
+        // Removed member cannot rejoin even with a fresh active invitation token
+        MvcResult freshInvRes = mockMvc.perform(post("/api/v1/fan/groups/{id}/invitations", groupId)
+                        .header("Authorization", "Bearer mock-token:" + owner.getFirebaseUid())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expiresInHours": 24, "maxUses": 2}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String freshToken = objectMapper.readTree(freshInvRes.getResponse().getContentAsString())
+                .path("data").get("rawInviteToken").asText();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/fan/groups/{id}/members/{targetId}", groupId, friend.getId())
+                        .header("Authorization", "Bearer mock-token:" + owner.getFirebaseUid()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/fan/groups/join")
+                        .header("Authorization", "Bearer mock-token:" + friend.getFirebaseUid())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"inviteToken": "%s"}
+                                """.formatted(freshToken)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -389,6 +414,17 @@ class Phase10FanExperienceAndSecurityIntegrationTest {
                 .andExpect(jsonPath("$.data.read").value(true));
 
         assertEquals(0L, notificationService.countUnreadForUser(owner.getId()));
+
+        // Additional secret-pattern guardrail check (Stripe / webhook keys)
+        String stripeKey = "p10-sec-" + shortId();
+        var secNotif = notificationService.publishInApp(new CreateNotificationCommand(
+                owner.getId(), stadium.getId(), null, null,
+                NotificationCategory.TICKET_UPDATE, NotificationSeverity.WARNING,
+                "Payment Check", "Leak attempt sk_test_12345 whsec_999",
+                stripeKey, "VERIFIED_DATA"
+        )).orElseThrow();
+        assertFalse(secNotif.message().contains("sk_test_"));
+        assertFalse(secNotif.message().contains("whsec_"));
     }
 
     private UserEntity ensureUser(String uid, String displayName) {
