@@ -28,6 +28,7 @@ import {
   type StaffAuthSnapshot,
 } from '@/features/staff/operationsUtils';
 import { MatchdayOperationsCenter } from '@/features/operations/components/MatchdayOperationsCenter';
+import { StadiumIntelligenceDashboard } from '@/features/analytics/components/StadiumIntelligenceDashboard';
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { VenueStadiumSelector } from '@/features/venues/components/VenueStadiumSelector';
 import {
@@ -91,6 +92,7 @@ export default function ZenithCommand({
   const [selectedStadiumId, setSelectedStadiumId] = useState<string | null>(
     venueExplorerContext?.stadiumId ?? null,
   );
+  const [commandWorkspaceTab, setCommandWorkspaceTab] = useState<'operations' | 'intelligence'>('operations');
   const [orders, setOrders] = useState<Order[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>(initialAlertsOverride ?? []);
   const [alertsConnected, setAlertsConnected] = useState(Boolean(initialAlertsOverride));
@@ -233,10 +235,10 @@ export default function ZenithCommand({
 
           <StatusBanner
             tone="error"
-            title="Authenticated STAFF or COMMAND_ADMIN Role Required"
+            title="Authenticated STAFF, INCIDENT_RESPONDER, or COMMAND_ADMIN Role Required"
             message={
               backendSyncError ||
-              'Staff Command Center access is enforced using authoritative Spring Boot roles (STAFF or COMMAND_ADMIN). Client UI role toggles never bypass operational security.'
+              'Staff Command Center access is enforced using authoritative Spring Boot roles (STAFF, INCIDENT_RESPONDER, or COMMAND_ADMIN). Client UI role toggles never bypass operational security.'
             }
           />
 
@@ -304,26 +306,84 @@ export default function ZenithCommand({
         />
       </SurfaceCard>
 
-      <MatchdayOperationsCenter
-        stadiumId={effectiveStadium?.id ?? null}
-        stadiumCode={effectiveStadium?.code ?? null}
-        backendRole={backendRole}
-        onInspectZoneIn3D={(zoneCode) => {
-          if (effectiveStadium) {
-            setVenueExplorerContext({
-              stadiumId: effectiveStadium.id,
-              stadiumCode: effectiveStadium.code,
-              sourceScreen: 'direct',
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Command workspace mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={commandWorkspaceTab === 'operations'}
+          onClick={() => setCommandWorkspaceTab('operations')}
+          className={`rounded-full border px-4 py-1.5 font-mono text-xs font-semibold cursor-pointer ${
+            commandWorkspaceTab === 'operations'
+              ? 'border-[#10B981] bg-[#10B981] text-[#050608]'
+              : 'border-white/[0.12] bg-[#0B0E14] text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          Matchday Operations Center
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={commandWorkspaceTab === 'intelligence'}
+          onClick={() => setCommandWorkspaceTab('intelligence')}
+          className={`rounded-full border px-4 py-1.5 font-mono text-xs font-semibold cursor-pointer ${
+            commandWorkspaceTab === 'intelligence'
+              ? 'border-[#10B981] bg-[#10B981] text-[#050608]'
+              : 'border-white/[0.12] bg-[#0B0E14] text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          Stadium Intelligence &amp; Forecasts
+        </button>
+      </div>
+
+      {commandWorkspaceTab === 'operations' ? (
+        <MatchdayOperationsCenter
+          stadiumId={effectiveStadium?.id ?? null}
+          stadiumCode={effectiveStadium?.code ?? null}
+          backendRole={backendRole}
+          onInspectZoneIn3D={(zoneCode) => {
+            if (effectiveStadium) {
+              setVenueExplorerContext({
+                stadiumId: effectiveStadium.id,
+                stadiumCode: effectiveStadium.code,
+                initialViewMode: '3d',
+                preferArchitectTwin: true,
+                initialShowCrowdOverlay: true,
+                sourceScreen: 'direct',
+              });
+            }
+            addToast({
+              title: '3D Crowd Overlay Requested',
+              message: `Opening Venue Explorer focused on zone ${zoneCode}.`,
+              type: 'info',
             });
-          }
-          addToast({
-            title: '3D Crowd Overlay Requested',
-            message: `Opening Venue Explorer focused on zone ${zoneCode}.`,
-            type: 'info',
-          });
-          setCurrentScreen('venues');
-        }}
-      />
+            setCurrentScreen('venues');
+          }}
+        />
+      ) : (
+        <StadiumIntelligenceDashboard
+          stadiumId={effectiveStadium?.id ?? null}
+          stadiumCode={effectiveStadium?.code ?? null}
+          backendRole={backendRole}
+          onInspectZoneIn3D={(zoneCode) => {
+            if (effectiveStadium) {
+              setVenueExplorerContext({
+                stadiumId: effectiveStadium.id,
+                stadiumCode: effectiveStadium.code,
+                initialViewMode: '3d',
+                preferArchitectTwin: true,
+                initialShowCrowdOverlay: true,
+                sourceScreen: 'direct',
+              });
+            }
+            addToast({
+              title: '3D Intelligence Layer Requested',
+              message: `Opening Venue Explorer focused on zone ${zoneCode}.`,
+              type: 'info',
+            });
+            setCurrentScreen('venues');
+          }}
+        />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <aside className="lg:col-span-4 space-y-5">

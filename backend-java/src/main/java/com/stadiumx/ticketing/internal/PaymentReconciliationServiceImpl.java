@@ -20,6 +20,7 @@ import com.stadiumx.ticketing.api.dto.CustomerTicketStatus;
 import com.stadiumx.ticketing.api.dto.InitiateCheckoutRequest;
 import com.stadiumx.ticketing.api.dto.PaymentConfigDto;
 import com.stadiumx.ticketing.api.dto.PaymentReconciliationStatus;
+import com.stadiumx.ticketing.api.dto.StadiumTicketingAnalyticsDto;
 import com.stadiumx.ticketing.api.dto.TicketIssuanceStatus;
 import com.stadiumx.ticketing.api.dto.WebhookProcessingResultDto;
 import com.stadiumx.ticketing.infrastructure.persistence.CustomerTicketRepository;
@@ -463,6 +464,53 @@ public class PaymentReconciliationServiceImpl implements PaymentReconciliationSe
         webhookLog.setProcessingOutcome(outcome);
         webhookEventRepository.save(webhookLog);
         return new WebhookProcessingResultDto(true, false, event.eventId(), event.eventType(), outcome);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StadiumTicketingAnalyticsDto getStadiumTicketingAnalytics(UUID stadiumId, Instant from, Instant to) {
+        List<PaymentReconciliationEntity> checkouts = reconciliationRepository.findByStadiumId(stadiumId)
+                .stream()
+                .filter(c -> (from == null || (c.getCreatedAt() != null && !c.getCreatedAt().isBefore(from)))
+                        && (to == null || (c.getCreatedAt() != null && !c.getCreatedAt().isAfter(to))))
+                .toList();
+
+        List<CustomerTicketEntity> tickets = customerTicketRepository.findByStadiumId(stadiumId)
+                .stream()
+                .filter(t -> (from == null || (t.getCreatedAt() != null && !t.getCreatedAt().isBefore(from)))
+                        && (to == null || (t.getCreatedAt() != null && !t.getCreatedAt().isAfter(to))))
+                .toList();
+
+        List<OfficialSeatInventoryEntity> seats =
+                officialSeatRepository.findByStadiumIdOrderBySectionCodeAscRowCodeAscSeatNumberAsc(stadiumId);
+
+        long succeeded = checkouts.stream().filter(c -> "SUCCEEDED".equalsIgnoreCase(c.getPaymentStatus())).count();
+        long failed = checkouts.stream().filter(c -> "FAILED".equalsIgnoreCase(c.getPaymentStatus())).count();
+        long refunded = checkouts.stream().filter(c -> "REFUNDED".equalsIgnoreCase(c.getPaymentStatus())).count();
+        long grossRev = checkouts.stream()
+                .filter(c -> "SUCCEEDED".equalsIgnoreCase(c.getPaymentStatus()) || "REFUNDED".equalsIgnoreCase(c.getPaymentStatus()))
+                .mapToLong(PaymentReconciliationEntity::getAmountCents).sum();
+        long refundedAmt = checkouts.stream()
+                .filter(c -> "REFUNDED".equalsIgnoreCase(c.getPaymentStatus()))
+                .mapToLong(PaymentReconciliationEntity::getAmountCents).sum();
+
+        long used = tickets.stream().filter(t -> "USED".equalsIgnoreCase(t.getTicketStatus())).count();
+        long revoked = tickets.stream().filter(t -> "REVOKED".equalsIgnoreCase(t.getTicketStatus())).count();
+
+        long pubTotal = seats.stream().filter(s -> "PUBLISHED".equalsIgnoreCase(s.getProvenanceStatus()) || "VERIFIED".equalsIgnoreCase(s.getProvenanceStatus())).count();
+        long booked = seats.stream().filter(s -> "BOOKED".equalsIgnoreCase(s.getAvailabilityStatus())).count();
+        long avail = seats.stream().filter(s -> "AVAILABLE".equalsIgnoreCase(s.getAvailabilityStatus())).count();
+        long held = seats.stream().filter(s -> "HELD".equalsIgnoreCase(s.getAvailabilityStatus())).count();
+
+        String origin = (checkouts.isEmpty() && tickets.isEmpty() && pubTotal == 0)
+                ? "UNAVAILABLE_DATA"
+                : "LIVE_DATA";
+
+        return new StadiumTicketingAnalyticsDto(
+                stadiumId, checkouts.size(), succeeded, failed, refunded,
+                grossRev, refundedAmt, tickets.size(), used, revoked,
+                pubTotal, booked, avail, held, origin, Instant.now()
+        );
     }
 
     private PricingBreakdown computeAuthoritativePricing(

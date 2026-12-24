@@ -221,6 +221,7 @@ export const useAppStore = create<AppState>((set) => ({
             highlightSeatCode: context.highlightSeatCode?.trim() || null,
             targetSeatLocalCoords: context.targetSeatLocalCoords ?? null,
             preferArchitectTwin: Boolean(context.preferArchitectTwin),
+            initialShowCrowdOverlay: Boolean(context.initialShowCrowdOverlay),
             companionTicketId: context.companionTicketId?.trim() || null,
             companionSeatLabel: context.companionSeatLabel?.trim() || null,
             sourceScreen: context.sourceScreen ?? 'direct',

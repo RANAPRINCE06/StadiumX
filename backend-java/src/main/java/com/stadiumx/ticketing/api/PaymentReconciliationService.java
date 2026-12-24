@@ -5,7 +5,9 @@ import com.stadiumx.ticketing.api.dto.CheckoutQuoteRequest;
 import com.stadiumx.ticketing.api.dto.CheckoutStatusDto;
 import com.stadiumx.ticketing.api.dto.InitiateCheckoutRequest;
 import com.stadiumx.ticketing.api.dto.PaymentConfigDto;
+import com.stadiumx.ticketing.api.dto.StadiumTicketingAnalyticsDto;
 import com.stadiumx.ticketing.api.dto.WebhookProcessingResultDto;
+import java.time.Instant;
 import java.util.UUID;
 
 public interface PaymentReconciliationService {
@@ -29,4 +31,8 @@ public interface PaymentReconciliationService {
     }
 
     WebhookProcessingResultDto handleStripeWebhook(String rawPayload, String stripeSignatureHeader);
+
+    default StadiumTicketingAnalyticsDto getStadiumTicketingAnalytics(UUID stadiumId, Instant from, Instant to) {
+        return StadiumTicketingAnalyticsDto.unavailable(stadiumId);
+    }
 }

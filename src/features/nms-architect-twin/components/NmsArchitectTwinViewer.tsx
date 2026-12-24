@@ -58,6 +58,8 @@ import {
   type NmsResolvedGateMarker,
 } from '../utils/spatialMappingUtils';
 import type { CustomCameraFocusTarget } from './NmsArchitectScene';
+import type { IntelligenceMarkerPoint } from './CrowdFlowOverlay';
+import type { IntelligenceOverlayLayers } from '@/features/analytics/analyticsTypes';
 import type { CrowdOverlayZoneMarker } from '@/features/operations/operationsTypes';
 import { DataOriginBadge } from '@/features/operations/components/DataOriginBadge';
 
@@ -104,6 +106,7 @@ export interface NmsArchitectTwinViewerProps {
   highlightedSeatCode?: string | null;
   highlightedSeatCoords?: readonly [number, number, number] | null;
   crowdOverlayZones?: readonly CrowdOverlayZoneMarker[];
+  intelligenceMarkers?: readonly IntelligenceMarkerPoint[];
   evacuationRoutePoints?: readonly [number, number, number][];
   isSimulatedEvacuation?: boolean;
   defaultShowCrowdOverlay?: boolean;
@@ -119,6 +122,7 @@ function NmsArchitectTwinViewerComponent({
   highlightedSeatCode = null,
   highlightedSeatCoords = null,
   crowdOverlayZones = [],
+  intelligenceMarkers = [],
   evacuationRoutePoints = [],
   isSimulatedEvacuation = true,
   defaultShowCrowdOverlay = false,
@@ -149,6 +153,14 @@ function NmsArchitectTwinViewerComponent({
     useState(true);
   const [showCrowdOverlay, setShowCrowdOverlay] = useState(defaultShowCrowdOverlay);
   const [selectedCrowdZone, setSelectedCrowdZone] = useState<CrowdOverlayZoneMarker | null>(null);
+  const [intelLayers, setIntelLayers] = useState<IntelligenceOverlayLayers>({
+    historicalDensity: true,
+    predictedDensity: false,
+    congestionHotspots: false,
+    gatePerformance: true,
+    incidentDistribution: false,
+    alertLocations: false,
+  });
   const [fetchedBundle, setFetchedBundle] =
     useState<StadiumSpatialMappingBundleDto | null>(null);
   const [lodMode, setLodMode] = useState<NmsLodMode>('auto');
@@ -1224,12 +1236,14 @@ function NmsArchitectTwinViewerComponent({
               selectedCrowdZoneCode={selectedCrowdZone?.zoneCode ?? null}
               evacuationRoutePoints={evacuationRoutePoints}
               isSimulatedEvacuation={isSimulatedEvacuation}
+              intelligenceLayers={intelLayers}
+              intelligenceMarkers={intelligenceMarkers}
               onSelectCrowdZone={(z) => setSelectedCrowdZone(z)}
               heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
             />
           </Suspense>
 
-          {crowdOverlayZones.length > 0 && (
+          {(crowdOverlayZones.length > 0 || intelligenceMarkers.length > 0) && (
             <div className="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.12] bg-[#080B10]/90 px-3 py-2 backdrop-blur-md">
               <button
                 type="button"
@@ -1242,8 +1256,37 @@ function NmsArchitectTwinViewerComponent({
                     : 'border-white/[0.15] bg-black/40 text-text-secondary hover:text-text-primary',
                 )}
               >
-                {showCrowdOverlay ? 'Hide Crowd Overlay' : 'Show Crowd Overlay'}
+                {showCrowdOverlay ? 'Hide Intelligence Overlay' : 'Show Intelligence Overlay'}
               </button>
+              {showCrowdOverlay && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {([
+                    ['historicalDensity', 'Hist'],
+                    ['predictedDensity', 'Pred'],
+                    ['congestionHotspots', 'Hotspots'],
+                    ['gatePerformance', 'Gates'],
+                    ['incidentDistribution', 'Inc'],
+                    ['alertLocations', 'Alerts'],
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={intelLayers[key]}
+                      onClick={() =>
+                        setIntelLayers((prev) => ({ ...prev, [key]: !prev[key] }))
+                      }
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 font-mono text-[10px] cursor-pointer',
+                        intelLayers[key]
+                          ? 'border-[#38BDF8]/60 bg-[#38BDF8]/20 text-[#BAE6FD]'
+                          : 'border-white/[0.1] text-text-secondary hover:text-text-primary',
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               {selectedCrowdZone && showCrowdOverlay && (
                 <div className="flex items-center gap-2 text-[11px] font-mono text-text-primary">
                   <span>{selectedCrowdZone.zoneCode}: {selectedCrowdZone.densityPct}% ({selectedCrowdZone.densityLevel})</span>

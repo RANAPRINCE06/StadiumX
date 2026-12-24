@@ -19,6 +19,13 @@ import { VenueOverviewCard } from '@/features/venues/components/VenueOverviewCar
 import { VenueProvenanceBadge } from '@/features/venues/components/VenueProvenanceBadge';
 import { usePublishedDigitalTwinManifest } from '@/features/digital-twin/hooks/useDigitalTwinManifest';
 import { usePublicBookingReadiness } from '@/features/onboarding/hooks/useOnboardingData';
+import { useAnalyticsDashboard } from '@/features/analytics/hooks/useAnalyticsData';
+import {
+  buildCrowdOverlayZonesFromOverview,
+  buildIntelligenceMarkers,
+} from '@/features/analytics/utils/overlayMappers';
+import { useOperationsOverview } from '@/features/operations/hooks/useOperationsData';
+import { isOperationsAuthorized } from '@/features/staff/operationsUtils';
 import {
   DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY,
   type DigitalTwinOverlayVisibility,
@@ -83,6 +90,7 @@ export default function VenueExplorer() {
   const [companionSeatLabel, setCompanionSeatLabel] = useState<string | null>(null);
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
   const [isArchitectTwinOpen, setIsArchitectTwinOpen] = useState(false);
+  const [defaultShowCrowdOverlay, setDefaultShowCrowdOverlay] = useState(false);
 
   const referenceNmsStadium = useMemo(
     () => createNmsEstimatedReferenceStadiumDescriptor(),
@@ -121,6 +129,7 @@ export default function VenueExplorer() {
       ) {
         setIsStandaloneReferenceOpen(false);
         setIsArchitectTwinOpen(true);
+        setDefaultShowCrowdOverlay(Boolean(venueExplorerContext.initialShowCrowdOverlay));
       }
     } else if (
       venueExplorerContext.stadiumCode === 'NMS-AHM' &&
@@ -173,6 +182,27 @@ export default function VenueExplorer() {
   const publishedModelQuery = usePublishedDigitalTwinManifest(effectiveStadiumId);
   const bookingReadinessQuery = usePublicBookingReadiness(effectiveStadiumId);
   const publicSpatialMappingsQuery = usePublicSpatialMappings(effectiveStadiumId);
+
+  const canLoadOperationalOverlays = Boolean(
+    isArchitectTwinOpen && effectiveStadiumId && isOperationsAuthorized(auth),
+  );
+  const opsOverlayQuery = useOperationsOverview(effectiveStadiumId, canLoadOperationalOverlays);
+  const intelOverlayQuery = useAnalyticsDashboard(
+    effectiveStadiumId,
+    {},
+    canLoadOperationalOverlays,
+  );
+  const crowdOverlayZones = useMemo(
+    () => (canLoadOperationalOverlays ? buildCrowdOverlayZonesFromOverview(opsOverlayQuery.data) : []),
+    [canLoadOperationalOverlays, opsOverlayQuery.data],
+  );
+  const intelligenceMarkers = useMemo(
+    () =>
+      canLoadOperationalOverlays
+        ? buildIntelligenceMarkers(intelOverlayQuery.data, opsOverlayQuery.data)
+        : [],
+    [canLoadOperationalOverlays, intelOverlayQuery.data, opsOverlayQuery.data],
+  );
 
   const activeStadium =
     explorerData.stadium ??
@@ -463,7 +493,13 @@ export default function VenueExplorer() {
                       ]
                     : null
                 }
-                onClose={() => setIsArchitectTwinOpen(false)}
+                crowdOverlayZones={crowdOverlayZones}
+                intelligenceMarkers={intelligenceMarkers}
+                defaultShowCrowdOverlay={defaultShowCrowdOverlay}
+                onClose={() => {
+                  setIsArchitectTwinOpen(false);
+                  setDefaultShowCrowdOverlay(false);
+                }}
                 onSwitchToLegacyReference={() => {
                   setIsArchitectTwinOpen(false);
                   setIsStandaloneReferenceOpen(true);

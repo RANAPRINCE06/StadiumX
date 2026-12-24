@@ -80,6 +80,7 @@ public class FirebaseSecurityConfiguration {
                         .requestMatchers("/api/v1/public/**").permitAll()
                         // Role-guarded paths
                         .requestMatchers("/api/v1/admin/**").hasRole("COMMAND_ADMIN")
+                        .requestMatchers("/api/v1/analytics/**").hasAnyRole("STAFF", "INCIDENT_RESPONDER", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/operations/**").hasAnyRole("STAFF", "INCIDENT_RESPONDER", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/staff/**").hasAnyRole("STAFF", "COMMAND_ADMIN")
                         .requestMatchers("/api/v1/onboarding/**").hasAnyRole("STAFF", "COMMAND_ADMIN")

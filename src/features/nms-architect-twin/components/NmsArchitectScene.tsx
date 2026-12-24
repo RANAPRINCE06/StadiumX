@@ -43,7 +43,8 @@ import { RoofAndFacade } from './RoofAndFacade';
 import { InteriorConcourse } from './InteriorConcourse';
 import { PodiumAndCampus } from './PodiumAndCampus';
 import { GateAndSectionOverlay } from './GateAndSectionOverlay';
-import { CrowdFlowOverlay } from './CrowdFlowOverlay';
+import { CrowdFlowOverlay, type IntelligenceMarkerPoint } from './CrowdFlowOverlay';
+import type { IntelligenceOverlayLayers } from '@/features/analytics/analyticsTypes';
 import type { CrowdOverlayZoneMarker } from '@/features/operations/operationsTypes';
 import type {
   NmsResolvedGateMarker,
@@ -332,6 +333,8 @@ export interface NmsArchitectSceneProps {
   selectedCrowdZoneCode?: string | null;
   evacuationRoutePoints?: readonly [number, number, number][];
   isSimulatedEvacuation?: boolean;
+  intelligenceLayers?: Partial<IntelligenceOverlayLayers>;
+  intelligenceMarkers?: readonly IntelligenceMarkerPoint[];
   onSelectCrowdZone?: (zone: CrowdOverlayZoneMarker) => void;
   heightClassName?: string;
 }
@@ -365,6 +368,8 @@ function NmsArchitectSceneComponent({
   selectedCrowdZoneCode = null,
   evacuationRoutePoints = [],
   isSimulatedEvacuation = true,
+  intelligenceLayers,
+  intelligenceMarkers = [],
   onSelectCrowdZone,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
@@ -670,6 +675,8 @@ function NmsArchitectSceneComponent({
             selectedZoneCode={selectedCrowdZoneCode}
             evacuationRoutePoints={evacuationRoutePoints}
             isSimulatedEvacuation={isSimulatedEvacuation}
+            intelligenceLayers={intelligenceLayers}
+            intelligenceMarkers={intelligenceMarkers}
             onSelectZone={onSelectCrowdZone}
           />
 
