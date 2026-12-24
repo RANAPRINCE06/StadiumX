@@ -44,6 +44,11 @@ import { InteriorConcourse } from './InteriorConcourse';
 import { PodiumAndCampus } from './PodiumAndCampus';
 import { GateAndSectionOverlay } from './GateAndSectionOverlay';
 import { CrowdFlowOverlay, type IntelligenceMarkerPoint } from './CrowdFlowOverlay';
+import {
+  FanOverlayLayer,
+  type FanOverlayFacilityPin,
+  type FanOverlayMeetingPointPin,
+} from './FanOverlayLayer';
 import type { IntelligenceOverlayLayers } from '@/features/analytics/analyticsTypes';
 import type { CrowdOverlayZoneMarker } from '@/features/operations/operationsTypes';
 import type {
@@ -336,6 +341,11 @@ export interface NmsArchitectSceneProps {
   intelligenceLayers?: Partial<IntelligenceOverlayLayers>;
   intelligenceMarkers?: readonly IntelligenceMarkerPoint[];
   onSelectCrowdZone?: (zone: CrowdOverlayZoneMarker) => void;
+  showFanOverlay?: boolean;
+  fanOverlayFacilities?: readonly FanOverlayFacilityPin[];
+  fanOverlayMeetingPoints?: readonly FanOverlayMeetingPointPin[];
+  onSelectFanFacility?: (fac: FanOverlayFacilityPin) => void;
+  onSelectFanMeetingPoint?: (mp: FanOverlayMeetingPointPin) => void;
   heightClassName?: string;
 }
 
@@ -371,6 +381,11 @@ function NmsArchitectSceneComponent({
   intelligenceLayers,
   intelligenceMarkers = [],
   onSelectCrowdZone,
+  showFanOverlay = false,
+  fanOverlayFacilities = [],
+  fanOverlayMeetingPoints = [],
+  onSelectFanFacility,
+  onSelectFanMeetingPoint,
   heightClassName = 'h-[560px] lg:h-[640px]',
 }: NmsArchitectSceneProps) {
   const [contextLostMessage, setContextLostMessage] = useState<string | null>(null);
@@ -678,6 +693,14 @@ function NmsArchitectSceneComponent({
             intelligenceLayers={intelligenceLayers}
             intelligenceMarkers={intelligenceMarkers}
             onSelectZone={onSelectCrowdZone}
+          />
+
+          <FanOverlayLayer
+            visible={showFanOverlay && interactionMode !== 'spectator_view'}
+            facilities={fanOverlayFacilities}
+            meetingPoints={fanOverlayMeetingPoints}
+            onSelectFacility={onSelectFanFacility}
+            onSelectMeetingPoint={onSelectFanMeetingPoint}
           />
 
           <LodMonitor

@@ -33,6 +33,7 @@ const CheckoutModal = lazy(() => import('@/features/booking/CheckoutModal'));
 const GateScanner = lazy(() => import('@/features/staff/GateScanner'));
 const MyTickets = lazy(() => import('@/features/tickets/MyTickets'));
 const MatchdayDashboard = lazy(() => import('@/screens/MatchdayDashboard'));
+const FanHub = lazy(() => import('@/screens/FanHub'));
 const EventScheduler = lazy(() => import('@/features/admin/EventScheduler'));
 
 function ScreenLoadingFallback() {
@@ -186,6 +187,7 @@ export default function App() {
           {currentScreen === 'scan' && <GateScanner />}
           {currentScreen === 'tickets' && <MyTickets />}
           {currentScreen === 'matchday' && <MatchdayDashboard />}
+          {currentScreen === 'fan-hub' && <FanHub />}
           {currentScreen === 'scheduler' && <EventScheduler />}
 
           {currentScreen === 'map' && <GlobalMap />}

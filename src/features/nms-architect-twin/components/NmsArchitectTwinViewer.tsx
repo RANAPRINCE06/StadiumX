@@ -59,6 +59,10 @@ import {
 } from '../utils/spatialMappingUtils';
 import type { CustomCameraFocusTarget } from './NmsArchitectScene';
 import type { IntelligenceMarkerPoint } from './CrowdFlowOverlay';
+import type {
+  FanOverlayFacilityPin,
+  FanOverlayMeetingPointPin,
+} from './FanOverlayLayer';
 import type { IntelligenceOverlayLayers } from '@/features/analytics/analyticsTypes';
 import type { CrowdOverlayZoneMarker } from '@/features/operations/operationsTypes';
 import { DataOriginBadge } from '@/features/operations/components/DataOriginBadge';
@@ -110,6 +114,9 @@ export interface NmsArchitectTwinViewerProps {
   evacuationRoutePoints?: readonly [number, number, number][];
   isSimulatedEvacuation?: boolean;
   defaultShowCrowdOverlay?: boolean;
+  fanOverlayFacilities?: readonly FanOverlayFacilityPin[];
+  fanOverlayMeetingPoints?: readonly FanOverlayMeetingPointPin[];
+  defaultShowFanOverlay?: boolean;
   onClose?: () => void;
   onSwitchToLegacyReference?: () => void;
 }
@@ -126,6 +133,9 @@ function NmsArchitectTwinViewerComponent({
   evacuationRoutePoints = [],
   isSimulatedEvacuation = true,
   defaultShowCrowdOverlay = false,
+  fanOverlayFacilities = [],
+  fanOverlayMeetingPoints = [],
+  defaultShowFanOverlay = false,
   onClose,
   onSwitchToLegacyReference,
 }: NmsArchitectTwinViewerProps) {
@@ -153,6 +163,8 @@ function NmsArchitectTwinViewerComponent({
     useState(true);
   const [showCrowdOverlay, setShowCrowdOverlay] = useState(defaultShowCrowdOverlay);
   const [selectedCrowdZone, setSelectedCrowdZone] = useState<CrowdOverlayZoneMarker | null>(null);
+  const [showFanOverlay, setShowFanOverlay] = useState(defaultShowFanOverlay);
+  const [selectedFanPinLabel, setSelectedFanPinLabel] = useState<string | null>(null);
   const [intelLayers, setIntelLayers] = useState<IntelligenceOverlayLayers>({
     historicalDensity: true,
     predictedDensity: false,
@@ -1239,25 +1251,57 @@ function NmsArchitectTwinViewerComponent({
               intelligenceLayers={intelLayers}
               intelligenceMarkers={intelligenceMarkers}
               onSelectCrowdZone={(z) => setSelectedCrowdZone(z)}
+              showFanOverlay={showFanOverlay}
+              fanOverlayFacilities={fanOverlayFacilities}
+              fanOverlayMeetingPoints={fanOverlayMeetingPoints}
+              onSelectFanFacility={(fac) =>
+                setSelectedFanPinLabel(`${fac.name} • ${fac.category.replace(/_/g, ' ')} (${fac.dataOrigin})`)
+              }
+              onSelectFanMeetingPoint={(mp) =>
+                setSelectedFanPinLabel(`${mp.groupName}: ${mp.label} (${mp.dataOrigin})`)
+              }
               heightClassName={isFullscreen ? 'h-[62vh]' : 'h-[560px] lg:h-[640px]'}
             />
           </Suspense>
 
-          {(crowdOverlayZones.length > 0 || intelligenceMarkers.length > 0) && (
+          {(crowdOverlayZones.length > 0 ||
+            intelligenceMarkers.length > 0 ||
+            fanOverlayFacilities.length > 0 ||
+            fanOverlayMeetingPoints.length > 0) && (
             <div className="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.12] bg-[#080B10]/90 px-3 py-2 backdrop-blur-md">
-              <button
-                type="button"
-                aria-pressed={showCrowdOverlay}
-                onClick={() => setShowCrowdOverlay((prev) => !prev)}
-                className={cn(
-                  'rounded-full border px-3 py-1 font-mono text-[11px] font-semibold cursor-pointer',
-                  showCrowdOverlay
-                    ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
-                    : 'border-white/[0.15] bg-black/40 text-text-secondary hover:text-text-primary',
-                )}
-              >
-                {showCrowdOverlay ? 'Hide Intelligence Overlay' : 'Show Intelligence Overlay'}
-              </button>
+              {(fanOverlayFacilities.length > 0 || fanOverlayMeetingPoints.length > 0) && (
+                <button
+                  type="button"
+                  aria-pressed={showFanOverlay}
+                  onClick={() => setShowFanOverlay((prev) => !prev)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 font-mono text-[11px] font-semibold cursor-pointer',
+                    showFanOverlay
+                      ? 'border-[#10B981] bg-[#10B981]/20 text-[#A7F3D0]'
+                      : 'border-white/[0.15] bg-black/40 text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  {showFanOverlay ? 'Hide Fan Pins' : 'Show Fan Pins'}
+                </button>
+              )}
+              {selectedFanPinLabel && showFanOverlay && (
+                <span className="font-mono text-[11px] text-[#A7F3D0]">{selectedFanPinLabel}</span>
+              )}
+              {(crowdOverlayZones.length > 0 || intelligenceMarkers.length > 0) && (
+                <button
+                  type="button"
+                  aria-pressed={showCrowdOverlay}
+                  onClick={() => setShowCrowdOverlay((prev) => !prev)}
+                  className={cn(
+                    'rounded-full border px-3 py-1 font-mono text-[11px] font-semibold cursor-pointer',
+                    showCrowdOverlay
+                      ? 'border-[#F59E0B] bg-[#F59E0B]/20 text-[#FDE68A]'
+                      : 'border-white/[0.15] bg-black/40 text-text-secondary hover:text-text-primary',
+                  )}
+                >
+                  {showCrowdOverlay ? 'Hide Intelligence Overlay' : 'Show Intelligence Overlay'}
+                </button>
+              )}
               {showCrowdOverlay && (
                 <div className="flex flex-wrap items-center gap-1">
                   {([

@@ -26,6 +26,11 @@ import {
 } from '@/features/analytics/utils/overlayMappers';
 import { useOperationsOverview } from '@/features/operations/hooks/useOperationsData';
 import { isOperationsAuthorized } from '@/features/staff/operationsUtils';
+import { useFanGroups, useStadiumFacilities } from '@/features/fan/hooks/useFanExperience';
+import type {
+  FanOverlayFacilityPin,
+  FanOverlayMeetingPointPin,
+} from '@/features/nms-architect-twin/components/FanOverlayLayer';
 import {
   DEFAULT_DIGITAL_TWIN_OVERLAY_VISIBILITY,
   type DigitalTwinOverlayVisibility,
@@ -91,6 +96,7 @@ export default function VenueExplorer() {
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
   const [isArchitectTwinOpen, setIsArchitectTwinOpen] = useState(false);
   const [defaultShowCrowdOverlay, setDefaultShowCrowdOverlay] = useState(false);
+  const [defaultShowFanOverlay, setDefaultShowFanOverlay] = useState(false);
 
   const referenceNmsStadium = useMemo(
     () => createNmsEstimatedReferenceStadiumDescriptor(),
@@ -130,6 +136,7 @@ export default function VenueExplorer() {
         setIsStandaloneReferenceOpen(false);
         setIsArchitectTwinOpen(true);
         setDefaultShowCrowdOverlay(Boolean(venueExplorerContext.initialShowCrowdOverlay));
+        setDefaultShowFanOverlay(Boolean(venueExplorerContext.initialShowFanOverlay));
       }
     } else if (
       venueExplorerContext.stadiumCode === 'NMS-AHM' &&
@@ -203,6 +210,58 @@ export default function VenueExplorer() {
         : [],
     [canLoadOperationalOverlays, intelOverlayQuery.data, opsOverlayQuery.data],
   );
+
+  const canLoadFanOverlays = Boolean(
+    isArchitectTwinOpen && effectiveStadiumId && backendSyncStatus === 'authenticated',
+  );
+  const fanGroupsOverlayQuery = useFanGroups(effectiveStadiumId, canLoadFanOverlays);
+  const fanFacilitiesOverlayQuery = useStadiumFacilities(
+    effectiveStadiumId,
+    { category: 'ALL', query: '', accessibleOnly: false },
+    canLoadFanOverlays,
+  );
+  const fanOverlayFacilities = useMemo<FanOverlayFacilityPin[]>(() => {
+    if (!canLoadFanOverlays) return [];
+    return (fanFacilitiesOverlayQuery.data ?? [])
+      .filter(
+        (f) =>
+          f.coordinatesAvailable &&
+          typeof f.localX === 'number' &&
+          Number.isFinite(f.localX) &&
+          typeof f.localY === 'number' &&
+          Number.isFinite(f.localY),
+      )
+      .map((f) => ({
+        id: f.id,
+        name: f.name,
+        category: f.category,
+        position: [f.localX!, f.localZ ?? 4, -f.localY!],
+        accessible: f.accessible,
+        dataOrigin: f.dataOrigin,
+      }));
+  }, [canLoadFanOverlays, fanFacilitiesOverlayQuery.data]);
+
+  const fanOverlayMeetingPoints = useMemo<FanOverlayMeetingPointPin[]>(() => {
+    if (!canLoadFanOverlays) return [];
+    return (fanGroupsOverlayQuery.data ?? [])
+      .filter(
+        (g) =>
+          g.meetingPoint &&
+          typeof g.meetingPoint.localX === 'number' &&
+          Number.isFinite(g.meetingPoint.localX) &&
+          typeof g.meetingPoint.localY === 'number' &&
+          Number.isFinite(g.meetingPoint.localY) &&
+          typeof g.meetingPoint.localZ === 'number' &&
+          Number.isFinite(g.meetingPoint.localZ),
+      )
+      .map((g) => ({
+        id: g.id,
+        label: g.meetingPoint!.label,
+        groupName: g.name,
+        position: [g.meetingPoint!.localX!, g.meetingPoint!.localY!, g.meetingPoint!.localZ!],
+        dataOrigin: g.meetingPoint!.provenanceStatus,
+      }));
+  }, [canLoadFanOverlays, fanGroupsOverlayQuery.data]);
 
   const activeStadium =
     explorerData.stadium ??
@@ -496,9 +555,13 @@ export default function VenueExplorer() {
                 crowdOverlayZones={crowdOverlayZones}
                 intelligenceMarkers={intelligenceMarkers}
                 defaultShowCrowdOverlay={defaultShowCrowdOverlay}
+                fanOverlayFacilities={fanOverlayFacilities}
+                fanOverlayMeetingPoints={fanOverlayMeetingPoints}
+                defaultShowFanOverlay={defaultShowFanOverlay}
                 onClose={() => {
                   setIsArchitectTwinOpen(false);
                   setDefaultShowCrowdOverlay(false);
+                  setDefaultShowFanOverlay(false);
                 }}
                 onSwitchToLegacyReference={() => {
                   setIsArchitectTwinOpen(false);

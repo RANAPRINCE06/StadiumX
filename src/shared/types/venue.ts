@@ -142,6 +142,7 @@ export interface VenueExplorerContext {
   } | null;
   preferArchitectTwin?: boolean;
   initialShowCrowdOverlay?: boolean;
+  initialShowFanOverlay?: boolean;
   companionTicketId?: string | null;
   companionSeatLabel?: string | null;
   sourceScreen?: 'map' | 'nav' | 'sidebar' | 'direct' | 'tickets' | 'companion' | 'matchday';

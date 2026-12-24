@@ -73,6 +73,8 @@ public class FirebaseSecurityConfiguration {
                         // Customer Ticket Wallet & Authenticated Checkout (strictly owner-authenticated)
                         .requestMatchers("/api/v1/ticketing/wallet/**").authenticated()
                         .requestMatchers("/api/v1/ticketing/checkouts/**").authenticated()
+                        // Phase 10 Intelligent Fan Experience, Groups, Notifications & Preferences (owner/member-authenticated)
+                        .requestMatchers("/api/v1/fan/**").authenticated()
                         // Signed Stripe Payment Webhooks & public client payment config
                         .requestMatchers(HttpMethod.GET, "/api/v1/ticketing/payments/config").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/ticketing/payments/webhook").permitAll()

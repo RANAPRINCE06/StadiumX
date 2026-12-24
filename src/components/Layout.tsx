@@ -105,6 +105,14 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItemConfig[] = [
     group: 'matchday',
   },
   {
+    id: 'fan-hub',
+    label: 'Fan Hub',
+    shortLabel: 'Fan Hub',
+    icon: Bell,
+    activeScreens: ['fan-hub'],
+    group: 'matchday',
+  },
+  {
     id: 'canteen',
     label: 'Digital Canteen',
     shortLabel: 'Food',
