@@ -60,6 +60,9 @@ const LazyDigitalTwinViewer = lazy(
 const LazyNmsArchitectTwinViewer = lazy(
   () => import('@/features/nms-architect-twin/components/NmsArchitectTwinViewer'),
 );
+const LazyNmsV3DigitalTwinViewer = lazy(
+  () => import('@/features/nms-architect-twin-v3/components/NmsV3DigitalTwinViewer'),
+);
 
 export default function VenueExplorer() {
   const backendRole = useAppStore((state) => state.backendRole);
@@ -95,6 +98,7 @@ export default function VenueExplorer() {
   const [companionSeatLabel, setCompanionSeatLabel] = useState<string | null>(null);
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
   const [isArchitectTwinOpen, setIsArchitectTwinOpen] = useState(false);
+  const [isV3TwinOpen, setIsV3TwinOpen] = useState(false);
   const [defaultShowCrowdOverlay, setDefaultShowCrowdOverlay] = useState(false);
   const [defaultShowFanOverlay, setDefaultShowFanOverlay] = useState(false);
 
@@ -289,7 +293,10 @@ export default function VenueExplorer() {
   };
 
   const is3DStageDominant =
-    viewMode === '3d' || isStandaloneReferenceOpen || isArchitectTwinOpen;
+    viewMode === '3d' ||
+    isStandaloneReferenceOpen ||
+    isArchitectTwinOpen ||
+    isV3TwinOpen;
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
@@ -327,7 +334,7 @@ export default function VenueExplorer() {
               Global Map
             </Button>
 
-            {activeStadium && viewMode !== '3d' && !isStandaloneReferenceOpen && !isArchitectTwinOpen && (
+            {activeStadium && viewMode !== '3d' && !isStandaloneReferenceOpen && !isArchitectTwinOpen && !isV3TwinOpen && (
               <Button
                 variant="primary"
                 size="sm"
@@ -447,6 +454,7 @@ export default function VenueExplorer() {
                 fullWidth
                 onClick={() => {
                   setIsArchitectTwinOpen(false);
+                  setIsV3TwinOpen(false);
                   setIsStandaloneReferenceOpen(true);
                   setContextWarning(null);
                 }}
@@ -457,7 +465,35 @@ export default function VenueExplorer() {
             )}
 
             <div className="pt-2 border-t border-white/[0.08]">
-              {isArchitectTwinOpen ? (
+              {isV3TwinOpen ? (
+            <Suspense
+              fallback={
+                <DigitalTwinLoadingState label="Initializing Narendra Modi Stadium Reference-Based 3D Twin (v3)..." />
+              }
+            >
+              <LazyNmsV3DigitalTwinViewer
+                crowdOverlayZones={crowdOverlayZones}
+                intelligenceMarkers={intelligenceMarkers}
+                defaultShowCrowdOverlay={defaultShowCrowdOverlay}
+                fanOverlayFacilities={fanOverlayFacilities}
+                fanOverlayMeetingPoints={fanOverlayMeetingPoints}
+                defaultShowFanOverlay={defaultShowFanOverlay}
+                onClose={() => {
+                  setIsV3TwinOpen(false);
+                  setDefaultShowCrowdOverlay(false);
+                  setDefaultShowFanOverlay(false);
+                }}
+                onSwitchToV2={() => {
+                  setIsV3TwinOpen(false);
+                  setIsArchitectTwinOpen(true);
+                }}
+                onSwitchToLegacyV1={() => {
+                  setIsV3TwinOpen(false);
+                  setIsStandaloneReferenceOpen(true);
+                }}
+              />
+            </Suspense>
+          ) : isArchitectTwinOpen ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#10B981]/35 bg-[#10B981]/12 px-3 py-2">
                   <span className="font-mono text-xs text-[#A7F3D0]">
                     Architectural 3D Twin v2 Open
@@ -477,12 +513,45 @@ export default function VenueExplorer() {
                   fullWidth
                   onClick={() => {
                     setIsStandaloneReferenceOpen(false);
+                    setIsV3TwinOpen(false);
                     setIsArchitectTwinOpen(true);
                     setContextWarning(null);
                   }}
                   leftIcon={<Building2 className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
                 >
                   Open Architectural 3D Twin (v2 High-Detail)
+                </Button>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-white/[0.08]">
+              {isV3TwinOpen ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#38BDF8]/35 bg-[#38BDF8]/12 px-3 py-2">
+                  <span className="font-mono text-xs text-[#BAE6FD]">
+                    Reference-Based 3D Twin v3 Open
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsV3TwinOpen(false)}
+                  >
+                    Close v3
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  onClick={() => {
+                    setIsStandaloneReferenceOpen(false);
+                    setIsArchitectTwinOpen(false);
+                    setIsV3TwinOpen(true);
+                    setContextWarning(null);
+                  }}
+                  leftIcon={<ShieldCheck className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+                >
+                  Open Reference-Based 3D Twin (v3 Accurate)
                 </Button>
               )}
             </div>
@@ -531,7 +600,35 @@ export default function VenueExplorer() {
             is3DStageDominant ? 'lg:col-span-12 order-1 lg:order-1' : 'lg:col-span-8',
           )}
         >
-          {isArchitectTwinOpen ? (
+          {isV3TwinOpen ? (
+            <Suspense
+              fallback={
+                <DigitalTwinLoadingState label="Initializing Narendra Modi Stadium Reference-Based 3D Twin (v3)..." />
+              }
+            >
+              <LazyNmsV3DigitalTwinViewer
+                crowdOverlayZones={crowdOverlayZones}
+                intelligenceMarkers={intelligenceMarkers}
+                defaultShowCrowdOverlay={defaultShowCrowdOverlay}
+                fanOverlayFacilities={fanOverlayFacilities}
+                fanOverlayMeetingPoints={fanOverlayMeetingPoints}
+                defaultShowFanOverlay={defaultShowFanOverlay}
+                onClose={() => {
+                  setIsV3TwinOpen(false);
+                  setDefaultShowCrowdOverlay(false);
+                  setDefaultShowFanOverlay(false);
+                }}
+                onSwitchToV2={() => {
+                  setIsV3TwinOpen(false);
+                  setIsArchitectTwinOpen(true);
+                }}
+                onSwitchToLegacyV1={() => {
+                  setIsV3TwinOpen(false);
+                  setIsStandaloneReferenceOpen(true);
+                }}
+              />
+            </Suspense>
+          ) : isArchitectTwinOpen ? (
             <Suspense
               fallback={
                 <DigitalTwinLoadingState label="Initializing Narendra Modi Stadium Architectural 3D Twin (v2)..." />
