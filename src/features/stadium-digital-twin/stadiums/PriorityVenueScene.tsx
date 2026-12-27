@@ -46,7 +46,7 @@ class VenueSceneErrorBoundary extends Component<
       return (
         <div
           role="alert"
-          className="h-[520px] w-full rounded-2xl border border-[#F43F5E]/40 bg-[#0B0E14] p-6 flex flex-col items-center justify-center text-center space-y-3"
+          className="h-[70vh] min-h-[540px] w-full rounded-2xl border border-[#F43F5E]/40 bg-[#0B0E14] p-6 flex flex-col items-center justify-center text-center space-y-3"
         >
           <AlertTriangle className="w-7 h-7 text-[#F43F5E]" aria-hidden="true" />
           <p className="text-sm font-semibold text-white">3D Venue Viewport Unavailable</p>
@@ -410,7 +410,7 @@ function PriorityVenueSceneComponent({
 
   return (
     <VenueSceneErrorBoundary onReset={onResetScene}>
-      <div className="relative h-[520px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#05080F]">
+      <div className="relative h-[70vh] min-h-[540px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#05080F]">
         <Canvas
           shadows
           frameloop="demand"

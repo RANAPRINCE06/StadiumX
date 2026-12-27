@@ -317,7 +317,7 @@ function PriorityVenueInteractiveShell({
           </button>
         )}
 
-        <button
+          <button
           type="button"
           onClick={() => {
             setInSeatView(false);
@@ -326,15 +326,48 @@ function PriorityVenueInteractiveShell({
           className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-text-secondary hover:text-white cursor-pointer"
         >
           <RotateCcw className="w-3 h-3" aria-hidden="true" />
-          Reset Camera
+          Return to Full Stadium View
         </button>
+      </div>
+
+      {/* Stand / Block Quick Selector */}
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]" aria-label="Stand selector">
+        <span className="text-text-secondary mr-1 font-medium">Stands:</span>
+        {spec.stands.map((stand) => {
+          const isActive =
+            selectedSeatA?.standId === stand.id ||
+            (compareMode && selectedSeatB?.standId === stand.id);
+          return (
+            <button
+              key={stand.id}
+              type="button"
+              onClick={() => {
+                const standSeats = seatCatalog.filter((s) => s.standId === stand.id);
+                const midSeat = standSeats[Math.floor(standSeats.length / 2)];
+                if (midSeat) {
+                  setPickingEnabled(true);
+                  handleSelectSeat(midSeat);
+                  setInSeatView(false);
+                }
+              }}
+              className={cn(
+                'rounded-full px-2.5 py-1 border cursor-pointer transition',
+                isActive
+                  ? 'bg-[#38BDF8]/20 text-[#E0F2FE] border-[#38BDF8]/50'
+                  : 'bg-white/[0.03] border-white/10 text-text-secondary hover:text-white hover:bg-white/[0.08]',
+              )}
+            >
+              {stand.shortLabel}
+            </button>
+          );
+        })}
       </div>
 
       {/* 3D Viewport */}
       {webglReady ? (
         <Suspense
           fallback={
-            <div className="h-[520px] w-full rounded-2xl border border-white/10 bg-[#05080F] flex items-center justify-center text-xs text-text-secondary">
+            <div className="h-[70vh] min-h-[540px] w-full rounded-2xl border border-white/10 bg-[#05080F] flex items-center justify-center text-xs text-text-secondary">
               Loading {spec.name} 3D Digital Twin...
             </div>
           }

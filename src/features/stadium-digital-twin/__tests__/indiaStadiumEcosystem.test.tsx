@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   get3DReadyStadiums,
   getStadiumByPrioritySlug,
@@ -159,17 +161,31 @@ describe('Shared Seat Selection & View From Seat Engine (Milestone 4)', () => {
   });
 });
 
-describe('India Stadium Explorer & Multi-Stadium Viewer SSR', () => {
-  it('renders the interactive India map, counts, and 3D_READY filters cleanly', () => {
-    const html = renderToStaticMarkup(<IndiaStadiumExplorer />);
-    expect(html).toContain('India Cricket Stadium Digital Twin Atlas');
-    expect(html).toContain('5 Venues 3D_READY');
-    expect(html).toContain(`${INDIA_STADIUM_REGISTRY.length} Indian Venues Cataloged`);
-    expect(html).toContain('Interactive map of Indian cricket stadiums');
+describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
+  it('renders the mapless 3D Stadium Explorer with 5 hero carousel tabs and zero geographical map', () => {
+    const html = renderToStaticMarkup(<IndiaStadiumExplorer onClose={() => {}} />);
+    expect(html).toContain('India 3D Stadium Explorer');
+    expect(html).toContain('5 interactive 3D stadiums • 43 venues cataloged');
+    expect(html).toContain('3D_READY (5)');
+    expect(html).toContain('All 43 Venues');
+    expect(html).toContain('Exit 3D Explorer');
+
+    // All 5 3D_READY hero carousel tabs present
+    const heroTabs = html.match(/data-testid="hero-stadium-tab-[^"]+"/g) ?? [];
+    expect(heroTabs).toHaveLength(5);
     expect(html).toContain('Narendra Modi Stadium');
+    expect(html).toContain('Eden Gardens');
+    expect(html).toContain('Wankhede Stadium');
+    expect(html).toContain('M. Chinnaswamy Stadium');
+    expect(html).toContain('HPCA Cricket Stadium');
+
+    // Geographical map, outline, and markers completely removed
+    expect(html).not.toContain('Interactive map of Indian cricket stadiums');
+    expect(html).not.toContain('data-testid="map-marker-');
+    expect(html).not.toContain('viewBox="0 0 420 480"');
   });
 
-  it('renders priority venue viewer with non-bookable safeguard and WebGL fallback', () => {
+  it('renders priority venue viewer with stand selector, non-bookable safeguard, and WebGL fallback', () => {
     const edenEntry = getStadiumByPrioritySlug('eden-gardens')!;
     const html = renderToStaticMarkup(
       <MultiStadiumDigitalTwinViewer stadium={edenEntry} />,
@@ -178,7 +194,96 @@ describe('India Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     expect(html).toContain('EDEN-CCU');
     expect(html).toContain('3D_READY — REFERENCE RECONSTRUCTION');
     expect(html).toContain('ESTIMATED_GEOMETRY • NON-BOOKABLE');
+    expect(html).toContain('Stands:');
+    expect(html).toContain('Club House');
     expect(html).toContain('Compare 2 Seats');
+    expect(html).toContain('Return to Full Stadium View');
     expect(html).toContain('WebGL Unavailable');
+  });
+
+  it('supports search by name, city, state, and code without hiding researched-only entries', () => {
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, DEFAULT_INDIA_STADIUM_FILTER),
+    ).toHaveLength(43);
+
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
+        ...DEFAULT_INDIA_STADIUM_FILTER,
+        query: 'Eden Gardens',
+      }).map((s) => s.code),
+    ).toContain('EDEN-CCU');
+
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
+        ...DEFAULT_INDIA_STADIUM_FILTER,
+        query: 'Kolkata',
+      }).map((s) => s.code),
+    ).toContain('EDEN-CCU');
+
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
+        ...DEFAULT_INDIA_STADIUM_FILTER,
+        query: 'Odisha',
+      }).length,
+    ).toBeGreaterThanOrEqual(3);
+
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
+        ...DEFAULT_INDIA_STADIUM_FILTER,
+        query: 'OCA-CTC',
+      }).map((s) => s.code),
+    ).toEqual(['OCA-CTC']);
+
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
+        ...DEFAULT_INDIA_STADIUM_FILTER,
+        modelStatus: '3D_READY',
+      }),
+    ).toHaveLength(5);
+
+    expect(
+      filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
+        ...DEFAULT_INDIA_STADIUM_FILTER,
+        modelStatus: 'RESEARCHED_ONLY',
+      }),
+    ).toHaveLength(38);
+  });
+
+  it('opens each of the 5 3D_READY venues cleanly and blocks generic fallback for researched-only venues', () => {
+    const ready = get3DReadyStadiums();
+    expect(ready).toHaveLength(5);
+
+    for (const venue of ready) {
+      const html = renderToStaticMarkup(
+        <MultiStadiumDigitalTwinViewer stadium={venue} onBackToExplorer={() => {}} />,
+      );
+      expect(html).not.toContain('3D Digital Twin Not Yet Reconstructed');
+      if (venue.modelPrioritySlug === 'nms-ahm') {
+        expect(html).toContain('NMS v3 Reference-Based');
+        expect(html).toContain('NMS v2 (47,904 Chairs)');
+      } else {
+        expect(html).toContain(venue.code);
+        expect(html).toContain('ESTIMATED_GEOMETRY • NON-BOOKABLE');
+      }
+    }
+
+    const researchedOnly = INDIA_STADIUM_REGISTRY.find(
+      (s) => s.modelStatus === 'RESEARCHED_ONLY',
+    )!;
+    const blockedHtml = renderToStaticMarkup(
+      <MultiStadiumDigitalTwinViewer stadium={researchedOnly} onBackToExplorer={() => {}} />,
+    );
+    expect(blockedHtml).toContain('3D Digital Twin Not Yet Reconstructed');
+  });
+
+  it('mounts LazyIndiaStadiumExplorer and LazyNmsV3DigitalTwinViewer strictly once inside VenueExplorer', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/screens/VenueExplorer.tsx'),
+      'utf8',
+    );
+    expect(source.match(/<LazyIndiaStadiumExplorer\b/g) ?? []).toHaveLength(1);
+    expect(source.match(/<LazyNmsV3DigitalTwinViewer\b/g) ?? []).toHaveLength(1);
+    expect(source).toContain('{!isIndiaAtlasOpen && (');
+    expect(source).toContain('onClose={() => setIsIndiaAtlasOpen(false)}');
   });
 });
