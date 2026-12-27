@@ -63,6 +63,9 @@ const LazyNmsArchitectTwinViewer = lazy(
 const LazyNmsV3DigitalTwinViewer = lazy(
   () => import('@/features/nms-architect-twin-v3/components/NmsV3DigitalTwinViewer'),
 );
+const LazyIndiaStadiumExplorer = lazy(
+  () => import('@/features/stadium-digital-twin/viewers/IndiaStadiumExplorer'),
+);
 
 export default function VenueExplorer() {
   const backendRole = useAppStore((state) => state.backendRole);
@@ -99,6 +102,7 @@ export default function VenueExplorer() {
   const [isStandaloneReferenceOpen, setIsStandaloneReferenceOpen] = useState(false);
   const [isArchitectTwinOpen, setIsArchitectTwinOpen] = useState(false);
   const [isV3TwinOpen, setIsV3TwinOpen] = useState(false);
+  const [isIndiaAtlasOpen, setIsIndiaAtlasOpen] = useState(false);
   const [defaultShowCrowdOverlay, setDefaultShowCrowdOverlay] = useState(false);
   const [defaultShowFanOverlay, setDefaultShowFanOverlay] = useState(false);
 
@@ -296,7 +300,8 @@ export default function VenueExplorer() {
     viewMode === '3d' ||
     isStandaloneReferenceOpen ||
     isArchitectTwinOpen ||
-    isV3TwinOpen;
+    isV3TwinOpen ||
+    isIndiaAtlasOpen;
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
@@ -325,6 +330,20 @@ export default function VenueExplorer() {
         }
         actions={
           <>
+            <Button
+              variant={isIndiaAtlasOpen ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => {
+                setIsStandaloneReferenceOpen(false);
+                setIsArchitectTwinOpen(false);
+                setIsV3TwinOpen(false);
+                setIsIndiaAtlasOpen((open) => !open);
+              }}
+              leftIcon={<Compass className="w-3.5 h-3.5" aria-hidden="true" />}
+            >
+              {isIndiaAtlasOpen ? 'Close India Atlas' : 'India 3D Atlas (43 Venues)'}
+            </Button>
+
             <Button
               variant="secondary"
               size="sm"
@@ -465,7 +484,17 @@ export default function VenueExplorer() {
             )}
 
             <div className="pt-2 border-t border-white/[0.08]">
-              {isV3TwinOpen ? (
+              {isIndiaAtlasOpen ? (
+            <Suspense
+              fallback={
+                <DigitalTwinLoadingState label="Loading India Cricket Stadium Digital Twin Atlas..." />
+              }
+            >
+              <LazyIndiaStadiumExplorer
+                onClose={() => setIsIndiaAtlasOpen(false)}
+              />
+            </Suspense>
+          ) : isV3TwinOpen ? (
             <Suspense
               fallback={
                 <DigitalTwinLoadingState label="Initializing Narendra Modi Stadium Reference-Based 3D Twin (v3)..." />
@@ -525,7 +554,17 @@ export default function VenueExplorer() {
             </div>
 
             <div className="pt-2 border-t border-white/[0.08]">
-              {isV3TwinOpen ? (
+              {isIndiaAtlasOpen ? (
+            <Suspense
+              fallback={
+                <DigitalTwinLoadingState label="Loading India Cricket Stadium Digital Twin Atlas..." />
+              }
+            >
+              <LazyIndiaStadiumExplorer
+                onClose={() => setIsIndiaAtlasOpen(false)}
+              />
+            </Suspense>
+          ) : isV3TwinOpen ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#38BDF8]/35 bg-[#38BDF8]/12 px-3 py-2">
                   <span className="font-mono text-xs text-[#BAE6FD]">
                     Reference-Based 3D Twin v3 Open
@@ -600,7 +639,17 @@ export default function VenueExplorer() {
             is3DStageDominant ? 'lg:col-span-12 order-1 lg:order-1' : 'lg:col-span-8',
           )}
         >
-          {isV3TwinOpen ? (
+          {isIndiaAtlasOpen ? (
+            <Suspense
+              fallback={
+                <DigitalTwinLoadingState label="Loading India Cricket Stadium Digital Twin Atlas..." />
+              }
+            >
+              <LazyIndiaStadiumExplorer
+                onClose={() => setIsIndiaAtlasOpen(false)}
+              />
+            </Suspense>
+          ) : isV3TwinOpen ? (
             <Suspense
               fallback={
                 <DigitalTwinLoadingState label="Initializing Narendra Modi Stadium Reference-Based 3D Twin (v3)..." />
