@@ -19,7 +19,7 @@
 10. **Hospitality Structures:** Corporate boxes along Garware, MCA & Divecha levels.
 11. **Pitch & Outfield Proportions:** Compact boundaries (~64 m square / ~69 m straight) over red-soil Mumbai pitch.
 12. **Surrounding Environment:** Landward urban South Mumbai skyline massing (ESTIMATED) with open Arabian Sea horizon westward.
-13. **Distinctive Architectural Features:** Folded white PTFE coastal canopy waves, pillar-less 25 m overhang, Arabian Sea breeze ventilation, 6 slender floodlight masts.
+13. **Distinctive Architectural Features:** Folded white PTFE coastal canopy waves, pillar-less 25 m overhang, Arabian Sea breeze ventilation, 4 asymmetric high-mast LED floodlight towers (2025 LED upgrade).
 
 ---
 

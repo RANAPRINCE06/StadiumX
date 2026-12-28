@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import * as THREE from 'three';
+import { buildSpectatorChairShellGeometry } from '@/features/nms-architect-twin/components/SeatingBowl';
 import {
   get3DReadyStadiums,
   getStadiumByPrioritySlug,
@@ -36,6 +38,14 @@ import {
   buildMoldedChairGeometry,
   createSkyDomeMaterial,
 } from '../geometry/cinematicStadiumGeometry';
+import {
+  buildCanopyArcTubeGeometry,
+  buildLatticeMastGeometry,
+  buildLayeredDhauladharRangeGeometries,
+  buildRoofUndersideTrussGeometry,
+  buildScallopedVenueCanopyGeometry,
+  buildStandAisleLinesGeometry,
+} from '../geometry/fourVenueArchitecture';
 import { validateIndiaStadiumEcosystem } from '../validation/stadiumValidation';
 import { IndiaStadiumExplorer } from '../viewers/IndiaStadiumExplorer';
 import { MultiStadiumDigitalTwinViewer } from '../viewers/MultiStadiumDigitalTwinViewer';
@@ -103,7 +113,7 @@ describe('Distinct Priority Venue Architectures (Milestone 3)', () => {
     expect(CHINNASWAMY_SPEC.stands.some((s) => s.hasSolarArray)).toBe(true);
     // Dharamshala exclusively uses the Dhauladhar Himalayan backdrop
     expect(HPCA_DHARAMSHALA_SPEC.environmentStyle).toBe('himalayan_dhauladhar');
-    expect(EDEN_GARDENS_SPEC.floodlightTowerCount).toBe(6);
+    expect(EDEN_GARDENS_SPEC.floodlightTowerCount).toBe(4);
     expect(WANKHEDE_SPEC.roofStyle).toBe('folded_teflon');
   });
 
@@ -155,6 +165,67 @@ describe('Distinct Priority Venue Architectures (Milestone 3)', () => {
     expect(circle.getAttribute('position').count).toBeGreaterThan(50);
     circle.dispose();
   });
+
+  it('builds NMS-v2-tier scalloped roofs, underside trusses, lattice masts, aisles, and 3-band Dhauladhar range', () => {
+    expect(WANKHEDE_SPEC.floodlightTowerCount).toBe(4);
+    expect(EDEN_GARDENS_SPEC.floodlightTowerCount).toBe(4);
+    expect(CHINNASWAMY_SPEC.floodlightTowerCount).toBe(4);
+    expect(HPCA_DHARAMSHALA_SPEC.floodlightTowerCount).toBe(4);
+
+    const canopy = buildScallopedVenueCanopyGeometry({
+      innerRadiusX: 74,
+      outerRadiusX: 112,
+      aspectZ: 1.05,
+      startAngleRad: 0,
+      endAngleRad: Math.PI * 0.5,
+      innerY: 32,
+      outerY: 30,
+      roofStyle: 'folded_teflon',
+      bays: 8,
+    });
+    expect(canopy.getAttribute('position').count).toBeGreaterThan(400);
+    canopy.dispose();
+
+    const truss = buildRoofUndersideTrussGeometry({
+      innerRadiusX: 74,
+      outerRadiusX: 112,
+      aspectZ: 1.05,
+      startAngleRad: 0,
+      endAngleRad: Math.PI * 0.5,
+      innerY: 32,
+      outerY: 30,
+      bays: 6,
+    });
+    expect(truss.getAttribute('position').count).toBeGreaterThan(150);
+    truss.dispose();
+
+    const tube = buildCanopyArcTubeGeometry({
+      radiusX: 112,
+      aspectZ: 1.05,
+      startAngleRad: 0,
+      endAngleRad: Math.PI * 0.5,
+      y: 30,
+      tubeRadius: 0.45,
+    });
+    expect(tube.getAttribute('position').count).toBeGreaterThan(150);
+    tube.dispose();
+
+    const aisles = buildStandAisleLinesGeometry(EDEN_GARDENS_SPEC.stands[1], EDEN_GARDENS_SPEC.aspectZ, 4);
+    expect(aisles.getAttribute('position').count).toBeGreaterThan(40);
+    aisles.dispose();
+
+    const mast = buildLatticeMastGeometry(5.6, 2.2, 68, 10);
+    expect(mast.getAttribute('position').count).toBeGreaterThan(200);
+    mast.dispose();
+
+    const bands = buildLayeredDhauladharRangeGeometries();
+    expect(bands.nearFoothills.getAttribute('position').count).toBeGreaterThan(400);
+    expect(bands.midRidges.getAttribute('position').count).toBeGreaterThan(400);
+    expect(bands.farSnowPeaks.getAttribute('position').count).toBeGreaterThan(400);
+    bands.nearFoothills.dispose();
+    bands.midRidges.dispose();
+    bands.farSnowPeaks.dispose();
+  });
 });
 
 describe('Shared Seat Selection & View From Seat Engine (Milestone 4)', () => {
@@ -180,6 +251,72 @@ describe('Shared Seat Selection & View From Seat Engine (Milestone 4)', () => {
 
     const presets = buildCameraPresetsForStadium(WANKHEDE_SPEC);
     expect(presets).toHaveLength(6);
+  });
+
+  it('raycasts real Three.js InstancedMesh seats accurately across all 4 venues and all 3 LOD tiers', () => {
+    const specs = [
+      EDEN_GARDENS_SPEC,
+      WANKHEDE_SPEC,
+      CHINNASWAMY_SPEC,
+      HPCA_DHARAMSHALA_SPEC,
+    ];
+    const dummy = new THREE.Object3D();
+    const raycaster = new THREE.Raycaster();
+
+    for (const spec of specs) {
+      const catalog = buildSeatCatalogForStadium(spec);
+      const targetIdx = Math.floor(catalog.length * 0.42);
+      const targetSeat = catalog[targetIdx];
+
+      for (const lod of [1, 2, 3] as const) {
+        const geo = buildSpectatorChairShellGeometry(lod);
+        const mat = new THREE.MeshBasicMaterial();
+        const mesh = new THREE.InstancedMesh(geo, mat, catalog.length);
+
+        for (let i = 0; i < catalog.length; i++) {
+          const s = catalog[i];
+          dummy.position.set(s.worldPosition[0], s.worldPosition[1], s.worldPosition[2]);
+          dummy.rotation.set(0, s.rotY, 0);
+          dummy.scale.setScalar(1.08);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        mesh.computeBoundingBox();
+        mesh.updateMatrixWorld(true);
+
+        // Fire ray from above/pitch-side directly onto target seat center
+        const origin = new THREE.Vector3(
+          targetSeat.worldPosition[0] + targetSeat.forwardDirection[0] * 10,
+          targetSeat.worldPosition[1] + 5,
+          targetSeat.worldPosition[2] + targetSeat.forwardDirection[2] * 10,
+        );
+        const targetPoint = new THREE.Vector3(
+          targetSeat.worldPosition[0],
+          targetSeat.worldPosition[1] + 0.34,
+          targetSeat.worldPosition[2],
+        );
+        const dir = targetPoint.clone().sub(origin).normalize();
+        raycaster.set(origin, dir);
+
+        const hits = raycaster.intersectObject(mesh, false);
+        expect(hits.length).toBeGreaterThan(0);
+        const hitSeat = pickSharedSeatByInstanceId(catalog, hits[0].instanceId);
+        expect(hitSeat?.seatId).toBe(targetSeat.seatId);
+
+        // Confirm View From Seat camera faces pitch center (0, 1.2, 0)
+        const rig = computeViewFromSeatRig(spec, targetSeat);
+        const eye = new THREE.Vector3(...rig.eyePosition);
+        const look = new THREE.Vector3(...rig.lookTarget);
+        const toPitch = new THREE.Vector3(0, 1.2, 0).sub(eye).normalize();
+        const camDir = look.sub(eye).normalize();
+        expect(camDir.dot(toPitch)).toBeGreaterThan(0.99);
+
+        geo.dispose();
+        mat.dispose();
+      }
+    }
   });
 });
 

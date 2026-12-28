@@ -155,7 +155,7 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     architectureType: 'Compact 3-tier urban coastal bowl (Shashi Prabhu & Associates + P.K. Das, 2011)',
     tiersCount: 3,
     roofStructure: 'Suspended pillar-less PTFE-coated glass fabric roof (~22–25 m cantilever) with built-in ventilation exhaust fans',
-    floodlightConfig: '6 slender tubular steel floodlight masts',
+    floodlightConfig: '4 asymmetric high-mast LED floodlight towers (2025 LED upgrade)',
     elevationMeters: 10,
     boundaryDimensions: {
       squareMeters: 64,
@@ -303,7 +303,7 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     architectureType: 'Historic grand multi-tier concrete oval bowl with iconic Dr. B.C. Roy Club House',
     tiersCount: 3,
     roofStructure: 'Sweeping tubular steel cantilevered canopy ring sheltering upper concrete tiers',
-    floodlightConfig: '6 towering lattice steel floodlight masts',
+    floodlightConfig: '4 tall LED high-mast lattice floodlight towers (CAB verified)',
     elevationMeters: 9,
     boundaryDimensions: {
       squareMeters: 67,
@@ -318,7 +318,7 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     hospitalityNote: 'Corporate boxes, Club House & President’s Box',
     practiceFacilitiesNote: 'CAB indoor/outdoor practice complex adjacent to Maidan',
     primaryReferences: ['https://en.wikipedia.org/wiki/Eden_Gardens'],
-    researchNotes: 'Milestone 3 priority 3D Digital Twin featuring distinct 3-tier historic bowl, Club House pavilion, tubular steel canopy & 6 towering floodlight masts.',
+    researchNotes: 'Milestone 3 priority 3D Digital Twin featuring distinct 3-tier historic bowl, Club House pavilion, tubular steel canopy & 4 tall LED floodlight masts.',
   },
 
   // ==================== TAMIL NADU ====================
@@ -366,7 +366,7 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     architectureType: 'Compact urban multi-tier bowl framed by Cubbon Park greenery',
     tiersCount: 2,
     roofStructure: 'Iconic cantilevered white tensile panels + 400 kW solar photovoltaic array (>1,400 panels) over Eastern stands',
-    floodlightConfig: '4 tall angled steel floodlight towers',
+    floodlightConfig: '4 modern unipole high-mast floodlight towers (KSCA replaced lattice masts)',
     elevationMeters: 920,
     boundaryDimensions: {
       squareMeters: 61,
@@ -384,7 +384,7 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
       'https://en.wikipedia.org/wiki/M._Chinnaswamy_Stadium',
       'https://www.thehindu.com/',
     ],
-    researchNotes: 'Milestone 3 priority 3D Digital Twin featuring distinct 400 kW Eastern stand solar array, tensile white canopy, 4 angled floodlight masts, and Cubbon Park tree perimeter.',
+    researchNotes: 'Milestone 3 priority 3D Digital Twin featuring distinct 400 kW Eastern stand solar array, tensile white canopy, 4 unipole floodlight masts, and Cubbon Park tree perimeter.',
   },
 
   // ==================== DELHI ====================

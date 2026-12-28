@@ -414,28 +414,71 @@ function CinematicPriorityVenueShell({
 
       {/* Floating Selected Seat / 2-Seat Comparison Card */}
       {(selectedSeatA || selectedSeatB) && (
-        <div className="absolute bottom-20 right-3 z-20 flex flex-col gap-2 max-w-[300px]">
+        <div className="absolute bottom-20 right-3 z-20 flex flex-col gap-2 max-w-[310px]">
           {selectedSeatA && rigA && (
-            <div className="rounded-xl border border-[#38BDF8]/40 bg-black/70 p-2.5 backdrop-blur-md text-[11px] space-y-0.5">
+            <div className="rounded-xl border border-[#38BDF8]/40 bg-black/75 p-2.5 backdrop-blur-md text-[11px] space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold text-[#BAE6FD]">A • {selectedSeatA.seatId}</span>
                 <span className="text-[9px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
               </div>
-              <div className="text-white">{selectedSeatA.standName} • Tier {selectedSeatA.tier}</div>
+              <div className="text-white">{selectedSeatA.standName} • Tier {selectedSeatA.tier} • Row {selectedSeatA.rowNumber}</div>
               <div className="text-white/70">
                 {rigA.sightline.distanceToPitchMeters}m • {rigA.sightline.elevationAngleDeg}° • {rigA.sightline.roofCoverageStatus}
+              </div>
+              <div className="flex items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSeatSlot('A');
+                    setInSeatView(true);
+                    setIntroActive(false);
+                  }}
+                  className="rounded-md bg-[#38BDF8]/25 px-2 py-0.5 text-[10px] font-medium text-[#BAE6FD] hover:bg-[#38BDF8]/35 cursor-pointer"
+                >
+                  View From Seat A
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSeatA(null);
+                    setInSeatView(false);
+                  }}
+                  className="rounded-md border border-white/15 px-2 py-0.5 text-[10px] text-white/70 hover:text-white cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
             </div>
           )}
           {selectedSeatB && rigB && (
-            <div className="rounded-xl border border-[#F59E0B]/40 bg-black/70 p-2.5 backdrop-blur-md text-[11px] space-y-0.5">
+            <div className="rounded-xl border border-[#F59E0B]/40 bg-black/75 p-2.5 backdrop-blur-md text-[11px] space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold text-[#FDE68A]">B • {selectedSeatB.seatId}</span>
                 <span className="text-[9px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
               </div>
-              <div className="text-white">{selectedSeatB.standName} • Tier {selectedSeatB.tier}</div>
+              <div className="text-white">{selectedSeatB.standName} • Tier {selectedSeatB.tier} • Row {selectedSeatB.rowNumber}</div>
               <div className="text-white/70">
                 {rigB.sightline.distanceToPitchMeters}m • {rigB.sightline.elevationAngleDeg}° • {rigB.sightline.roofCoverageStatus}
+              </div>
+              <div className="flex items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSeatSlot('B');
+                    setInSeatView(true);
+                    setIntroActive(false);
+                  }}
+                  className="rounded-md bg-[#F59E0B]/25 px-2 py-0.5 text-[10px] font-medium text-[#FDE68A] hover:bg-[#F59E0B]/35 cursor-pointer"
+                >
+                  View From Seat B
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSeatB(null)}
+                  className="rounded-md border border-white/15 px-2 py-0.5 text-[10px] text-white/70 hover:text-white cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
             </div>
           )}

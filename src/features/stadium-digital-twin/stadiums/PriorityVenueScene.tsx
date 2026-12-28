@@ -13,17 +13,27 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
-import type { StadiumArchitecturalSpec } from '../registry/stadiumRegistryTypes';
+// READ-ONLY reuse of NMS v2 benchmark chair geometry & LOD hysteresis (ZERO edits to NMS v2)
+import { buildSpectatorChairShellGeometry } from '@/features/nms-architect-twin/components/SeatingBowl';
 import {
-  buildCantileverCanopyArcGeometry,
-  buildDhauladharRangeGeometry,
-  buildTerracedStandArcGeometry,
-} from '../geometry/multiStadiumGeometry';
+  resolveLodFromDistance,
+  type NmsLodTier,
+} from '@/features/nms-architect-twin/utils/lodUtils';
+import type { StadiumArchitecturalSpec } from '../registry/stadiumRegistryTypes';
+import { buildTerracedStandArcGeometry } from '../geometry/multiStadiumGeometry';
 import {
   buildInner30YardCircleGeometry,
-  buildMoldedChairGeometry,
   createSkyDomeMaterial,
 } from '../geometry/cinematicStadiumGeometry';
+import {
+  buildCanopyArcTubeGeometry,
+  buildLatticeMastGeometry,
+  buildLayeredDhauladharRangeGeometries,
+  buildRoofUndersideTrussGeometry,
+  buildScallopedVenueCanopyGeometry,
+  buildStandAisleLinesGeometry,
+  type VenueRoofProfile,
+} from '../geometry/fourVenueArchitecture';
 import { createCinematicStadiumTextures } from '../materials/cinematicTextures';
 import {
   pickSharedSeatByInstanceId,
@@ -130,6 +140,26 @@ function SmoothVenueCamera({
   return null;
 }
 
+function VenueLodMonitor({
+  onTierChange,
+}: {
+  onTierChange: (tier: NmsLodTier) => void;
+}) {
+  const lastTierRef = useRef<NmsLodTier>(2);
+  const lastPosRef = useRef(new THREE.Vector3(Infinity, Infinity, Infinity));
+
+  useFrame(({ camera }) => {
+    if (camera.position.distanceToSquared(lastPosRef.current) < 4) return;
+    lastPosRef.current.copy(camera.position);
+    const next = resolveLodFromDistance(camera.position.length(), lastTierRef.current);
+    if (next !== lastTierRef.current) {
+      lastTierRef.current = next;
+      onTierChange(next);
+    }
+  });
+  return null;
+}
+
 function DemandInvalidator({ trigger }: { trigger: string }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -144,31 +174,57 @@ function AtmosphericSkyDome({ isNight }: { isNight: boolean }) {
 
   return (
     <mesh material={material}>
-      <sphereGeometry args={[1250, 32, 20]} />
+      <sphereGeometry args={[1350, 32, 20]} />
     </mesh>
   );
 }
 
-function InstancedMoldedSeats({
+/**
+ * Reuses NMS v2's contoured armless injection-molded chair shell geometry READ-ONLY
+ * with dynamic 3-tier distance LOD (`LOD 1` ~124 tris / `LOD 2` ~54 tris / `LOD 3` 24 tris).
+ *
+ * CRITICAL THREE.JS RAYCASTING FIX:
+ * - Calls `mesh.computeBoundingSphere()` and `mesh.computeBoundingBox()` after updating
+ *   instance matrices so R3F's raycaster NEVER culls seats at radius 72–127 m!
+ * - Uses `geometry={chairGeos[lodTier]}` instead of mutating `args`, preventing
+ *   destructive GPU object recreation during LOD transitions.
+ * - Uses `pointerDown` → `click` screen-space delta (`<= 6px`) instead of OrbitControls'
+ *   `isDragging` flag, ensuring crisp seat selection without accidental rotation or missed clicks.
+ */
+function InstancedLodChairs({
   catalog,
+  lodTier,
   selectedSeatA,
   selectedSeatB,
   pickingEnabled,
-  isDragging,
   onSelectSeat,
 }: {
   catalog: readonly SharedSeatRecord[];
+  lodTier: NmsLodTier;
   selectedSeatA: SharedSeatRecord | null;
   selectedSeatB: SharedSeatRecord | null;
   pickingEnabled: boolean;
-  isDragging: boolean;
   onSelectSeat: (seat: SharedSeatRecord) => void;
 }) {
   const meshRef = useRef<THREE.InstancedMesh>(null);
   const pointerDownPos = useRef<{ x: number; y: number } | null>(null);
 
-  const chairGeo = useMemo(() => buildMoldedChairGeometry(), []);
-  useEffect(() => () => chairGeo.dispose(), [chairGeo]);
+  const chairGeos = useMemo(
+    () => ({
+      1: buildSpectatorChairShellGeometry(1),
+      2: buildSpectatorChairShellGeometry(2),
+      3: buildSpectatorChairShellGeometry(3),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      chairGeos[1].dispose();
+      chairGeos[2].dispose();
+      chairGeos[3].dispose();
+    };
+  }, [chairGeos]);
 
   useEffect(() => {
     const mesh = meshRef.current;
@@ -182,7 +238,7 @@ function InstancedMoldedSeats({
       dummy.rotation.set(0, seat.rotY, 0);
       const isSelected =
         seat.seatId === selectedSeatA?.seatId || seat.seatId === selectedSeatB?.seatId;
-      dummy.scale.setScalar(isSelected ? 1.48 : 1.04);
+      dummy.scale.setScalar(isSelected ? 1.55 : 1.08);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
@@ -198,7 +254,10 @@ function InstancedMoldedSeats({
 
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [catalog, selectedSeatA, selectedSeatB]);
+    // CRITICAL: Recompute bounding volumes covering all seat instances (72–127 m)
+    mesh.computeBoundingSphere();
+    mesh.computeBoundingBox();
+  }, [catalog, selectedSeatA, selectedSeatB, lodTier]);
 
   useEffect(() => {
     return () => {
@@ -208,12 +267,18 @@ function InstancedMoldedSeats({
     };
   }, []);
 
+  useEffect(() => {
+    if (!pickingEnabled && typeof document !== 'undefined') {
+      document.body.style.cursor = 'auto';
+    }
+  }, [pickingEnabled]);
+
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     pointerDownPos.current = { x: e.clientX, y: e.clientY };
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!pickingEnabled || isDragging) return;
+    if (!pickingEnabled) return;
     if (pointerDownPos.current) {
       const dx = e.clientX - pointerDownPos.current.x;
       const dy = e.clientY - pointerDownPos.current.y;
@@ -225,24 +290,66 @@ function InstancedMoldedSeats({
   };
 
   return (
-    <instancedMesh
-      ref={meshRef}
-      args={[chairGeo, undefined, catalog.length]}
-      onPointerDown={handlePointerDown}
-      onClick={handleClick}
-      onPointerOver={() => {
-        if (pickingEnabled && typeof document !== 'undefined') {
-          document.body.style.cursor = 'pointer';
-        }
-      }}
-      onPointerOut={() => {
-        if (typeof document !== 'undefined') {
-          document.body.style.cursor = 'auto';
-        }
-      }}
-    >
-      <meshStandardMaterial roughness={0.44} metalness={0.08} />
-    </instancedMesh>
+    <group>
+      <instancedMesh
+        ref={meshRef}
+        geometry={chairGeos[lodTier]}
+        args={[undefined, undefined, catalog.length]}
+        frustumCulled={false}
+        onPointerDown={handlePointerDown}
+        onClick={handleClick}
+        onPointerOver={() => {
+          if (pickingEnabled && typeof document !== 'undefined') {
+            document.body.style.cursor = 'pointer';
+          }
+        }}
+        onPointerOut={() => {
+          if (typeof document !== 'undefined') {
+            document.body.style.cursor = 'auto';
+          }
+        }}
+      >
+        <meshStandardMaterial roughness={0.42} metalness={0.08} />
+      </instancedMesh>
+
+      {/* Unmistakable Glowing Selected-Seat Beacon Markers */}
+      {selectedSeatA && (
+        <group
+          position={[
+            selectedSeatA.worldPosition[0],
+            selectedSeatA.worldPosition[1] + 0.85,
+            selectedSeatA.worldPosition[2],
+          ]}
+        >
+          <mesh>
+            <coneGeometry args={[0.72, 1.35, 8]} />
+            <meshBasicMaterial color="#38BDF8" />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.78, 0]}>
+            <ringGeometry args={[0.68, 1.05, 20]} />
+            <meshBasicMaterial color="#38BDF8" side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      )}
+      {selectedSeatB && (
+        <group
+          position={[
+            selectedSeatB.worldPosition[0],
+            selectedSeatB.worldPosition[1] + 0.85,
+            selectedSeatB.worldPosition[2],
+          ]}
+        >
+          <mesh>
+            <coneGeometry args={[0.72, 1.35, 8]} />
+            <meshBasicMaterial color="#F59E0B" />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.78, 0]}>
+            <ringGeometry args={[0.68, 1.05, 20]} />
+            <meshBasicMaterial color="#F59E0B" side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      )}
+    </group>
   );
 }
 
@@ -282,9 +389,8 @@ function PriorityVenueSceneComponent({
   const isNight = lightingMode === 'night';
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [lodTier, setLodTier] = useState<NmsLodTier>(2);
 
-  // Build stadium-specific procedural PBR textures (disposed on venue change/unmount)
   const textures = useMemo(
     () =>
       createCinematicStadiumTextures({
@@ -335,12 +441,29 @@ function PriorityVenueSceneComponent({
     };
   }, [activePreset, inSeatView, introActive, spectatorRig]);
 
+  const maxOuter = useMemo(
+    () => Math.max(...spec.stands.map((s) => s.outerRadiusX)),
+    [spec.stands],
+  );
+
+  const roofProfile: VenueRoofProfile =
+    spec.roofStyle === 'ptfe_canopy' ? 'cantilever_steel' : spec.roofStyle;
+
   const geos = useMemo(() => {
     const fieldGeo = new THREE.CircleGeometry(1, 96);
     fieldGeo.rotateX(-Math.PI / 2);
     fieldGeo.scale(spec.fieldRadiusX, 1, spec.fieldRadiusZ);
 
     const innerCircleGeo = buildInner30YardCircleGeometry(20.12);
+
+    // Open-center perimeter concrete podium ring (never obstructs pitch or lower bowl)
+    const podiumShape = new THREE.Shape();
+    podiumShape.absellipse(0, 0, maxOuter + 24, (maxOuter + 24) * spec.aspectZ, 0, Math.PI * 2, false, 0);
+    const podiumHole = new THREE.Path();
+    podiumHole.absellipse(0, 0, maxOuter - 4, (maxOuter - 4) * spec.aspectZ, 0, Math.PI * 2, true, 0);
+    podiumShape.holes.push(podiumHole);
+    const podiumGeo = new THREE.ShapeGeometry(podiumShape, 96);
+    podiumGeo.rotateX(-Math.PI / 2);
 
     const ropePts: THREE.Vector3[] = [];
     const ledPts: THREE.Vector3[] = [];
@@ -357,97 +480,139 @@ function PriorityVenueSceneComponent({
       );
       ledPts.push(new THREE.Vector3(Math.cos(a) * ledRX, 0.72, Math.sin(a) * ledRZ));
     }
-    const ropeGeo = new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(ropePts, true),
-      96,
-      0.22,
-      8,
-      true,
-    );
-    const ledGeo = new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(ledPts, true),
-      96,
-      0.52,
-      6,
-      true,
-    );
+    const ropeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropePts, true), 96, 0.22, 8, true);
+    const ledGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ledPts, true), 96, 0.52, 6, true);
 
-    const standGeos = spec.stands.map((s) => ({
-      stand: s,
-      bowlGeo: buildTerracedStandArcGeometry({
-        innerRadiusX: s.innerRadiusX,
-        outerRadiusX: s.outerRadiusX,
-        aspectZ: spec.aspectZ,
-        startAngleRad: s.startAngleRad,
-        endAngleRad: s.endAngleRad,
-        baseY: s.baseElevationY,
-        topY: s.topElevationY,
-        steps: Math.max(6, Math.min(14, s.rows)),
-      }),
-      canopyGeo: s.hasRoofOverhang
-        ? buildCantileverCanopyArcGeometry({
-            innerRadiusX: s.innerRadiusX - 2.0,
-            outerRadiusX: s.outerRadiusX + 3.8,
-            aspectZ: spec.aspectZ,
-            startAngleRad: s.startAngleRad - 0.025,
-            endAngleRad: s.endAngleRad + 0.025,
-            innerY:
-              spec.roofStyle === 'tibetan_sloping'
-                ? s.topElevationY + 2.4
-                : s.topElevationY + 5.8,
-            outerY:
-              spec.roofStyle === 'tibetan_sloping'
-                ? s.topElevationY + 8.0
-                : s.topElevationY + 4.1,
-            waveAmpY:
-              spec.roofStyle === 'folded_teflon'
-                ? 1.75
-                : spec.roofStyle === 'tensile_solar'
-                  ? 0.95
-                  : 0.25,
-            waveFreq: spec.roofStyle === 'folded_teflon' ? 10 : 5,
-          })
-        : null,
-    }));
+    const standGeos = spec.stands.map((s) => {
+      const bays = Math.max(4, Math.round(((s.endAngleRad - s.startAngleRad) / Math.PI) * 14));
+      const innerY =
+        spec.roofStyle === 'tibetan_sloping' ? s.topElevationY + 2.4 : s.topElevationY + 6.2;
+      const outerY =
+        spec.roofStyle === 'tibetan_sloping' ? s.topElevationY + 8.6 : s.topElevationY + 4.4;
+      const canopyInnerR = s.innerRadiusX - 2.4;
+      const canopyOuterR = s.outerRadiusX + 4.4;
 
-    const dhauladharGeo =
+      return {
+        stand: s,
+        bowlGeo: buildTerracedStandArcGeometry({
+          innerRadiusX: s.innerRadiusX,
+          outerRadiusX: s.outerRadiusX,
+          aspectZ: spec.aspectZ,
+          startAngleRad: s.startAngleRad,
+          endAngleRad: s.endAngleRad,
+          baseY: s.baseElevationY,
+          topY: s.topElevationY,
+          steps: Math.max(8, Math.min(18, s.rows)),
+          angularSegs: 36,
+        }),
+        aisleGeo: buildStandAisleLinesGeometry(s, spec.aspectZ, s.endAngleRad - s.startAngleRad > 1.2 ? 5 : 3),
+        canopyGeo: s.hasRoofOverhang
+          ? buildScallopedVenueCanopyGeometry({
+              innerRadiusX: canopyInnerR,
+              outerRadiusX: canopyOuterR,
+              aspectZ: spec.aspectZ,
+              startAngleRad: s.startAngleRad - 0.025,
+              endAngleRad: s.endAngleRad + 0.025,
+              innerY,
+              outerY,
+              roofStyle: roofProfile,
+              bays,
+            })
+          : null,
+        trussGeo: s.hasRoofOverhang
+          ? buildRoofUndersideTrussGeometry({
+              innerRadiusX: canopyInnerR + 0.5,
+              outerRadiusX: canopyOuterR - 0.5,
+              aspectZ: spec.aspectZ,
+              startAngleRad: s.startAngleRad,
+              endAngleRad: s.endAngleRad,
+              innerY: innerY - 0.2,
+              outerY: outerY - 0.2,
+              bays: Math.max(4, Math.round(bays * 0.65)),
+            })
+          : null,
+        innerRingTube: s.hasRoofOverhang
+          ? buildCanopyArcTubeGeometry({
+              radiusX: canopyInnerR,
+              aspectZ: spec.aspectZ,
+              startAngleRad: s.startAngleRad - 0.02,
+              endAngleRad: s.endAngleRad + 0.02,
+              y: innerY,
+              tubeRadius: 0.36,
+            })
+          : null,
+        outerRingTube: s.hasRoofOverhang
+          ? buildCanopyArcTubeGeometry({
+              radiusX: canopyOuterR,
+              aspectZ: spec.aspectZ,
+              startAngleRad: s.startAngleRad - 0.02,
+              endAngleRad: s.endAngleRad + 0.02,
+              y: outerY,
+              tubeRadius: 0.52,
+            })
+          : null,
+      };
+    });
+
+    const mastHeight =
+      spec.floodlightStyle === 'tall_mast' ? 68 : spec.floodlightStyle === 'angled_mast' ? 56 : 48;
+    const latticeMastGeo = buildLatticeMastGeometry(5.6, 2.2, mastHeight, 10);
+
+    const dhauladharBands =
       spec.environmentStyle === 'himalayan_dhauladhar'
-        ? buildDhauladharRangeGeometry(430, -14, 158)
+        ? buildLayeredDhauladharRangeGeometries()
         : null;
 
-    return { fieldGeo, innerCircleGeo, ropeGeo, ledGeo, standGeos, dhauladharGeo };
-  }, [spec]);
+    return {
+      fieldGeo,
+      innerCircleGeo,
+      podiumGeo,
+      ropeGeo,
+      ledGeo,
+      standGeos,
+      latticeMastGeo,
+      mastHeight,
+      dhauladharBands,
+    };
+  }, [maxOuter, roofProfile, spec]);
 
   useEffect(() => {
     return () => {
       geos.fieldGeo.dispose();
       geos.innerCircleGeo.dispose();
+      geos.podiumGeo.dispose();
       geos.ropeGeo.dispose();
       geos.ledGeo.dispose();
+      geos.latticeMastGeo.dispose();
       geos.standGeos.forEach((sg) => {
         sg.bowlGeo.dispose();
+        sg.aisleGeo.dispose();
         sg.canopyGeo?.dispose();
+        sg.trussGeo?.dispose();
+        sg.innerRingTube?.dispose();
+        sg.outerRingTube?.dispose();
       });
-      geos.dhauladharGeo?.dispose();
+      geos.dhauladharBands?.nearFoothills.dispose();
+      geos.dhauladharBands?.midRidges.dispose();
+      geos.dhauladharBands?.farSnowPeaks.dispose();
     };
   }, [geos]);
 
-  // Distinct structural columns, vomitory portals, and roof steel struts per stand
   const standDetails = useMemo(() => {
     return spec.stands.map((s) => {
       const sweep = s.endAngleRad - s.startAngleRad;
-      const colCount = Math.max(4, Math.round((sweep / Math.PI) * 10));
+      const colCount = Math.max(5, Math.round((sweep / Math.PI) * 12));
       const columns = Array.from({ length: colCount }, (_, idx) => {
         const theta = s.startAngleRad + (idx / Math.max(1, colCount - 1)) * sweep;
         return {
           theta,
-          x: Math.cos(theta) * (s.outerRadiusX + 1.4),
-          z: Math.sin(theta) * (s.outerRadiusX + 1.4) * spec.aspectZ,
-          h: s.topElevationY + (s.hasRoofOverhang ? 4.4 : 0.8),
+          x: Math.cos(theta) * (s.outerRadiusX + 1.5),
+          z: Math.sin(theta) * (s.outerRadiusX + 1.5) * spec.aspectZ,
+          h: s.topElevationY + (s.hasRoofOverhang ? 4.6 : 0.8),
         };
       });
       const midTheta = (s.startAngleRad + s.endAngleRad) * 0.5;
-      const vomCount = sweep > 0.75 ? 3 : 2;
+      const vomCount = sweep > 0.75 ? 4 : 2;
       const vomitories = Array.from({ length: vomCount }, (_, idx) => {
         const frac = (idx + 1) / (vomCount + 1);
         const theta = s.startAngleRad + sweep * frac;
@@ -459,20 +624,25 @@ function PriorityVenueSceneComponent({
           y: s.baseElevationY + (s.topElevationY - s.baseElevationY) * 0.35 + 1.6,
         };
       });
-      return { standId: s.id, columns, vomitories, midTheta, stand: s };
+      // Corporate / VIP Hospitality glass box bays on pavilions and upper stands
+      const boxCount = s.isPavilion || s.tier >= 2 ? Math.max(4, Math.round((sweep / Math.PI) * 14)) : 0;
+      const hospitalityBoxes = Array.from({ length: boxCount }, (_, idx) => {
+        const theta = s.startAngleRad + ((idx + 0.5) / boxCount) * sweep;
+        const r = s.innerRadiusX + (s.outerRadiusX - s.innerRadiusX) * 0.92;
+        return {
+          theta,
+          x: Math.cos(theta) * r,
+          z: Math.sin(theta) * r * spec.aspectZ,
+          y: s.topElevationY + 1.35,
+        };
+      });
+      return { standId: s.id, columns, vomitories, hospitalityBoxes, midTheta, stand: s };
     });
   }, [spec]);
 
-  // Floodlight towers
   const towers = useMemo(() => {
     const count = spec.floodlightTowerCount;
-    const baseRadius = Math.max(...spec.stands.map((s) => s.outerRadiusX)) + 13;
-    const height =
-      spec.floodlightStyle === 'tall_mast'
-        ? 66
-        : spec.floodlightStyle === 'angled_mast'
-          ? 54
-          : 46;
+    const baseRadius = maxOuter + 14;
     return Array.from({ length: count }, (_, idx) => {
       const theta = (idx / count) * Math.PI * 2 + Math.PI / count;
       return {
@@ -480,12 +650,25 @@ function PriorityVenueSceneComponent({
         x: Math.cos(theta) * baseRadius,
         z: Math.sin(theta) * baseRadius * spec.aspectZ,
         theta,
-        height,
       };
     });
-  }, [spec]);
+  }, [maxOuter, spec.aspectZ, spec.floodlightTowerCount]);
 
-  // Distinct surrounding context elements (reference-appropriate ONLY)
+  // 4 Panoramic vertical staircase / elevator core towers & 4 cardinal gate portals
+  const perimeterCores = useMemo(() => {
+    return [0, 1, 2, 3].map((i) => {
+      const theta = i * (Math.PI / 2) + Math.PI / 4;
+      const r = maxOuter + 9.5;
+      return {
+        i,
+        theta,
+        x: Math.cos(theta) * r,
+        z: Math.sin(theta) * r * spec.aspectZ,
+        gateR: maxOuter + 18,
+      };
+    });
+  }, [maxOuter, spec.aspectZ]);
+
   const trees = useMemo(() => {
     if (
       spec.environmentStyle !== 'garden_city_trees' &&
@@ -494,16 +677,16 @@ function PriorityVenueSceneComponent({
     ) {
       return [];
     }
-    const baseR = Math.max(...spec.stands.map((s) => s.outerRadiusX)) + 28;
+    const baseR = maxOuter + 32;
     const count =
       spec.environmentStyle === 'himalayan_dhauladhar'
-        ? 44
+        ? 48
         : spec.environmentStyle === 'garden_city_trees'
-          ? 38
-          : 26;
+          ? 42
+          : 28;
     return Array.from({ length: count }, (_, i) => {
       const a = (i / count) * Math.PI * 2;
-      const rJitter = (i % 3) * 11;
+      const rJitter = (i % 3) * 12;
       const h =
         spec.environmentStyle === 'himalayan_dhauladhar'
           ? 16 + (i % 4) * 3.5
@@ -515,14 +698,13 @@ function PriorityVenueSceneComponent({
         h,
       };
     });
-  }, [spec]);
+  }, [maxOuter, spec.aspectZ, spec.environmentStyle]);
 
-  // Stylized contextual urban massing strictly for Wankhede Mumbai (coastal compact urban plot)
   const coastalUrbanBlocks = useMemo(() => {
     if (spec.environmentStyle !== 'urban_coastal') return [];
-    const baseR = Math.max(...spec.stands.map((s) => s.outerRadiusX)) + 44;
+    const baseR = maxOuter + 46;
     return Array.from({ length: 16 }, (_, i) => {
-      const a = -0.35 + (i / 15) * Math.PI * 1.15; // East/North urban skyline side; leave Arabian Sea horizon open!
+      const a = -0.35 + (i / 15) * Math.PI * 1.15;
       const h = 18 + (i % 5) * 9;
       return {
         i,
@@ -533,10 +715,10 @@ function PriorityVenueSceneComponent({
         h,
       };
     });
-  }, [spec]);
+  }, [maxOuter, spec.environmentStyle]);
 
-  const invalidationKey = `${spec.venueId}-${activePreset.id}-${lightingMode}-${inSeatView}-${introActive}-${selectedSeatA?.seatId ?? ''}-${selectedSeatB?.seatId ?? ''}`;
-  const scoreboardRadius = Math.max(...spec.stands.map((s) => s.outerRadiusX)) - 12;
+  const invalidationKey = `${spec.venueId}-${activePreset.id}-${lightingMode}-${lodTier}-${inSeatView}-${introActive}-${selectedSeatA?.seatId ?? ''}-${selectedSeatB?.seatId ?? ''}`;
+  const scoreboardRadius = maxOuter - 12;
 
   return (
     <VenueSceneErrorBoundary onReset={onResetScene}>
@@ -549,7 +731,7 @@ function PriorityVenueSceneComponent({
             position: introActive ? initialIntroPos : [...activePreset.position],
             fov: activePreset.fov,
             near: 0.35,
-            far: 1800,
+            far: 2000,
           }}
           gl={{
             antialias: true,
@@ -561,9 +743,8 @@ function PriorityVenueSceneComponent({
           }}
         >
           <AtmosphericSkyDome isNight={isNight} />
-          <fog attach="fog" args={[isNight ? '#0B1528' : '#BBD4EA', 320, 1180]} />
+          <fog attach="fog" args={[isNight ? '#0B1528' : '#BBD4EA', 340, 1280]} />
 
-          {/* Physically believable Day / Night lighting rig */}
           <ambientLight intensity={isNight ? 0.24 : 0.62} />
           <hemisphereLight
             args={[
@@ -578,14 +759,14 @@ function PriorityVenueSceneComponent({
             color={isNight ? '#B8D4FF' : '#FFF4E0'}
             castShadow
             shadow-mapSize={[1024, 1024]}
-            shadow-camera-left={-190}
-            shadow-camera-right={190}
-            shadow-camera-top={190}
-            shadow-camera-bottom={-190}
+            shadow-camera-left={-195}
+            shadow-camera-right={195}
+            shadow-camera-top={195}
+            shadow-camera-bottom={-195}
             shadow-bias={-0.0004}
           />
           {isNight && (
-            <pointLight position={[0, 58, 0]} intensity={3.2} distance={340} decay={1.2} color="#EAF4FF" />
+            <pointLight position={[0, 62, 0]} intensity={3.4} distance={360} decay={1.2} color="#EAF4FF" />
           )}
 
           <Environment resolution={128} frames={1}>
@@ -600,6 +781,7 @@ function PriorityVenueSceneComponent({
           </Environment>
 
           <DemandInvalidator trigger={invalidationKey} />
+          <VenueLodMonitor onTierChange={setLodTier} />
           <SmoothVenueCamera
             goalRef={goalRef}
             cameraRef={cameraRef}
@@ -619,34 +801,35 @@ function PriorityVenueSceneComponent({
             onStart={() => {
               goalRef.current.active = false;
               goalRef.current.isIntro = false;
-              setIsDragging(true);
               onUserInteract?.();
             }}
-            onEnd={() => setIsDragging(false)}
           />
 
           {/* Ground terrain plane */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.25, 0]} receiveShadow>
-            <planeGeometry args={[1800, 1800]} />
+            <planeGeometry args={[2000, 2000]} />
             <meshStandardMaterial
               color={
                 spec.environmentStyle === 'himalayan_dhauladhar'
-                  ? isNight
-                    ? '#0D1E16'
-                    : '#264F34'
+                  ? isNight ? '#0D1E16' : '#264F34'
                   : spec.environmentStyle === 'urban_coastal'
-                    ? isNight
-                      ? '#081320'
-                      : '#22313F'
-                    : isNight
-                      ? '#091219'
-                      : '#1F3128'
+                    ? isNight ? '#081320' : '#22313F'
+                    : isNight ? '#091219' : '#1F3128'
               }
               roughness={0.95}
             />
           </mesh>
 
-          {/* Subtle Arabian Sea coastal horizon shimmer strictly for Wankhede Mumbai */}
+          {/* Open-center perimeter concourse podium ring */}
+          <mesh geometry={geos.podiumGeo} position={[0, 0.06, 0]} receiveShadow>
+            <meshStandardMaterial
+              map={textures.concreteArchitectural ?? undefined}
+              color={isNight ? '#334155' : '#CBD5E1'}
+              roughness={0.86}
+            />
+          </mesh>
+
+          {/* Arabian Sea horizon shimmer strictly for Wankhede Mumbai */}
           {spec.environmentStyle === 'urban_coastal' && (
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-420, -0.18, 0]}>
               <planeGeometry args={[520, 1400]} />
@@ -673,17 +856,10 @@ function PriorityVenueSceneComponent({
             <lineBasicMaterial color="#FFFFFF" transparent opacity={0.78} />
           </lineLoop>
 
-          {/* Match boundary rope */}
+          {/* Match boundary rope & LED ribbon */}
           <mesh geometry={geos.ropeGeo}>
-            <meshStandardMaterial
-              color="#FFFFFF"
-              emissive={isNight ? '#CBD5E1' : '#000000'}
-              emissiveIntensity={isNight ? 0.25 : 0}
-              roughness={0.4}
-            />
+            <meshStandardMaterial color="#FFFFFF" roughness={0.4} />
           </mesh>
-
-          {/* Pitch-side LED advertising ribbon */}
           <mesh geometry={geos.ledGeo}>
             <meshStandardMaterial
               map={textures.ledRibbon ?? undefined}
@@ -694,7 +870,7 @@ function PriorityVenueSceneComponent({
             />
           </mesh>
 
-          {/* Rolled clay 22-yard cricket pitch strip with creases */}
+          {/* Rolled clay 22-yard cricket pitch strip & 3D stumps + bails */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} receiveShadow>
             <planeGeometry args={[3.15, 22.56]} />
             <meshStandardMaterial
@@ -703,8 +879,6 @@ function PriorityVenueSceneComponent({
               roughness={0.9}
             />
           </mesh>
-
-          {/* 3D wickets & bails at both ends */}
           {[-10.06, 10.06].map((zEnd, eIdx) => (
             <group key={`wk-${eIdx}`} position={[0, 0.05, zEnd]}>
               {[-0.114, 0, 0.114].map((sx, sIdx) => (
@@ -720,7 +894,7 @@ function PriorityVenueSceneComponent({
             </group>
           ))}
 
-          {/* North & South dual-post white sightscreens behind bowler's arms */}
+          {/* North & South dual-post white sightscreens */}
           {[-spec.boundaryRopeRadiusZ - 2.4, spec.boundaryRopeRadiusZ + 2.4].map((sz, idx) => (
             <group key={`sight-${idx}`} position={[0, 0, sz]}>
               <mesh position={[0, 3.6, 0]} castShadow>
@@ -738,12 +912,9 @@ function PriorityVenueSceneComponent({
             </group>
           ))}
 
-          {/* Twin Team Dugouts behind boundary rope near Main Pavilion */}
+          {/* Twin Team Dugouts behind boundary rope */}
           {[-14, 14].map((dx, dIdx) => (
-            <group
-              key={`dugout-${dIdx}`}
-              position={[dx, 0.02, -spec.boundaryRopeRadiusZ - 4.2]}
-            >
+            <group key={`dugout-${dIdx}`} position={[dx, 0.02, -spec.boundaryRopeRadiusZ - 4.2]}>
               <mesh position={[0, 1.15, 0]} castShadow>
                 <boxGeometry args={[10.5, 2.3, 2.8]} />
                 <meshStandardMaterial color="#0F172A" roughness={0.5} metalness={0.45} />
@@ -776,245 +947,396 @@ function PriorityVenueSceneComponent({
             </mesh>
           </group>
 
-          {/* Stadium-Specific Terraced Stands, Textured Canopies, Columns, Vomitories & Roof Struts */}
-          {geos.standGeos.map(({ stand, bowlGeo, canopyGeo }, idx) => {
-            const detail = standDetails[idx];
-            const isCrimsonRoof =
-              spec.roofStyle === 'tibetan_sloping' && (stand.isPavilion || stand.hasRoofOverhang);
-            return (
-              <group key={stand.id}>
-                <mesh geometry={bowlGeo} castShadow receiveShadow>
-                  <meshStandardMaterial
-                    map={textures.concreteArchitectural ?? undefined}
-                    color={stand.isPavilion ? spec.exteriorColor : spec.concreteColor}
-                    roughness={0.82}
-                  />
-                </mesh>
+          {/* 4 Panoramic Stair / Elevator Core Towers, Concourse F&B Kiosks & Entry Gate Portals */}
+          {perimeterCores.map((core) => (
+            <group key={`core-${core.i}`}>
+              <mesh
+                position={[core.x, 12, core.z]}
+                rotation={[0, -core.theta + Math.PI / 2, 0]}
+                castShadow
+              >
+                <boxGeometry args={[7.2, 24, 6.2]} />
+                <meshStandardMaterial
+                  color={isNight ? '#1E293B' : '#94A3B8'}
+                  roughness={0.42}
+                  metalness={0.45}
+                />
+              </mesh>
+              <mesh
+                position={[
+                  Math.cos(core.theta) * core.gateR,
+                  4.2,
+                  Math.sin(core.theta) * core.gateR * spec.aspectZ,
+                ]}
+                rotation={[0, -core.theta + Math.PI / 2, 0]}
+              >
+                <boxGeometry args={[14, 1.8, 4.8]} />
+                <meshStandardMaterial color="#0F172A" roughness={0.4} metalness={0.72} />
+              </mesh>
+              {/* Concourse F&B Kiosk Pod adjacent to core */}
+              <mesh
+                position={[
+                  Math.cos(core.theta + 0.14) * (core.gateR - 4.5),
+                  1.9,
+                  Math.sin(core.theta + 0.14) * (core.gateR - 4.5) * spec.aspectZ,
+                ]}
+                rotation={[0, -(core.theta + 0.14) + Math.PI / 2, 0]}
+              >
+                <boxGeometry args={[8.5, 3.6, 4.2]} />
+                <meshStandardMaterial
+                  color={isNight ? '#1E293B' : '#E2E8F0'}
+                  emissive={isNight ? spec.accentColor : '#000000'}
+                  emissiveIntensity={isNight ? 0.3 : 0}
+                  roughness={0.5}
+                />
+              </mesh>
+            </group>
+          ))}
 
-                {/* Structural exterior concrete columns & inclined roof cantilever back-stay struts */}
-                {detail.columns.map((col, cIdx) => (
-                  <group key={`col-${stand.id}-${cIdx}`}>
-                    <mesh
-                      position={[col.x, col.h * 0.5, col.z]}
-                      rotation={[0, -col.theta + Math.PI / 2, 0]}
-                      castShadow
-                    >
-                      <boxGeometry args={[1.35, col.h, 2.2]} />
-                      <meshStandardMaterial color="#94A3B8" roughness={0.74} metalness={0.18} />
-                    </mesh>
-                    {stand.hasRoofOverhang && (
+          {/* Stadium-Specific Terraced Stands, Scalloped Roofs, Trusses, Hospitality Boxes, Aisles */}
+          {geos.standGeos.map(
+            ({ stand, bowlGeo, aisleGeo, canopyGeo, trussGeo, innerRingTube, outerRingTube }, idx) => {
+              const detail = standDetails[idx];
+              const isCrimsonRoof =
+                spec.roofStyle === 'tibetan_sloping' && (stand.isPavilion || stand.hasRoofOverhang);
+              return (
+                <group key={stand.id}>
+                  <mesh geometry={bowlGeo} castShadow receiveShadow>
+                    <meshStandardMaterial
+                      map={textures.concreteArchitectural ?? undefined}
+                      color={stand.isPavilion ? spec.exteriorColor : spec.concreteColor}
+                      roughness={0.82}
+                    />
+                  </mesh>
+
+                  {/* Radial stepped concrete aisle dividers slicing stands into blocks */}
+                  <lineSegments geometry={aisleGeo}>
+                    <lineBasicMaterial color="#F8FAFC" transparent opacity={0.52} />
+                  </lineSegments>
+
+                  {/* Exterior structural columns & inclined cantilever roof back-stay struts */}
+                  {detail.columns.map((col, cIdx) => (
+                    <group key={`col-${stand.id}-${cIdx}`}>
                       <mesh
-                        position={[
-                          Math.cos(col.theta) * (stand.outerRadiusX - 3.6),
-                          stand.topElevationY + 4.2,
-                          Math.sin(col.theta) * (stand.outerRadiusX - 3.6) * spec.aspectZ,
-                        ]}
-                        rotation={[0.38, -col.theta + Math.PI / 2, 0]}
+                        position={[col.x, col.h * 0.5, col.z]}
+                        rotation={[0, -col.theta + Math.PI / 2, 0]}
+                        castShadow
                       >
-                        <boxGeometry args={[0.45, 0.45, 11.8]} />
-                        <meshStandardMaterial color="#475569" roughness={0.36} metalness={0.82} />
+                        <boxGeometry args={[1.35, col.h, 2.2]} />
+                        <meshStandardMaterial color="#94A3B8" roughness={0.74} metalness={0.18} />
                       </mesh>
-                    )}
-                  </group>
-                ))}
+                      {stand.hasRoofOverhang && (
+                        <mesh
+                          position={[
+                            Math.cos(col.theta) * (stand.outerRadiusX - 3.8),
+                            stand.topElevationY + 4.4,
+                            Math.sin(col.theta) * (stand.outerRadiusX - 3.8) * spec.aspectZ,
+                          ]}
+                          rotation={[0.36, -col.theta + Math.PI / 2, 0]}
+                        >
+                          <boxGeometry args={[0.45, 0.45, 12.2]} />
+                          <meshStandardMaterial color="#475569" roughness={0.35} metalness={0.82} />
+                        </mesh>
+                      )}
+                    </group>
+                  ))}
 
-                {/* Tier-front parapet safety railing (omitted on Dharamshala lower tier for zero-fence authenticity) */}
-                {!(spec.venueId === 'hpca-dharamshala' && stand.tier === 1) && (
+                  {/* Elevated Glazed VIP / Corporate Hospitality Box Band */}
+                  {detail.hospitalityBoxes.map((box, bIdx) => (
+                    <group
+                      key={`box-${stand.id}-${bIdx}`}
+                      position={[box.x, box.y, box.z]}
+                      rotation={[0, -box.theta + Math.PI / 2, 0]}
+                    >
+                      <mesh>
+                        <boxGeometry args={[6.4, 2.7, 0.45]} />
+                        <meshStandardMaterial
+                          color={isNight ? '#FEF3C7' : '#BAE6FD'}
+                          emissive={isNight ? '#F59E0B' : '#0284C7'}
+                          emissiveIntensity={isNight ? 0.85 : 0.14}
+                          roughness={0.14}
+                          metalness={0.74}
+                          transparent
+                          opacity={0.86}
+                        />
+                      </mesh>
+                      <mesh position={[3.3, 0, 0.08]}>
+                        <boxGeometry args={[0.36, 2.85, 0.72]} />
+                        <meshStandardMaterial color="#0F172A" roughness={0.4} metalness={0.75} />
+                      </mesh>
+                    </group>
+                  ))}
+
+                  {/* Dark vomitory spectator entry tunnels */}
+                  {detail.vomitories.map((vom, vIdx) => (
+                    <mesh
+                      key={`vom-${stand.id}-${vIdx}`}
+                      position={[vom.x, vom.y, vom.z]}
+                      rotation={[0, -vom.theta + Math.PI / 2, 0]}
+                    >
+                      <boxGeometry args={[3.8, 2.6, 1.4]} />
+                      <meshStandardMaterial color="#090D16" roughness={0.95} />
+                    </mesh>
+                  ))}
+
+                  {/* Tier-front glass/steel parapet safety railing (omitted on Dharamshala lower tier) */}
+                  {!(spec.venueId === 'hpca-dharamshala' && stand.tier === 1) && (
+                    <mesh
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.innerRadiusX - 0.15),
+                        stand.baseElevationY + 0.6,
+                        Math.sin(detail.midTheta) * (stand.innerRadiusX - 0.15) * spec.aspectZ,
+                      ]}
+                      rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
+                    >
+                      <boxGeometry
+                        args={[
+                          Math.min(
+                            68,
+                            stand.innerRadiusX * (stand.endAngleRad - stand.startAngleRad) * 0.9,
+                          ),
+                          0.85,
+                          0.18,
+                        ]}
+                      />
+                      <meshStandardMaterial
+                        color="#93C5FD"
+                        transparent
+                        opacity={0.38}
+                        roughness={0.15}
+                        metalness={0.6}
+                      />
+                    </mesh>
+                  )}
+
+                  {/* Sculpted Scalloped Roof Canopy + Underside Radial Truss + Edge Ring Tubes */}
+                  {canopyGeo && (
+                    <mesh geometry={canopyGeo} castShadow receiveShadow>
+                      <meshStandardMaterial
+                        map={
+                          stand.hasSolarArray
+                            ? textures.solarPanelGrid ?? undefined
+                            : isCrimsonRoof
+                              ? textures.crimsonRoofSeam ?? undefined
+                              : textures.ptfeMembrane ?? undefined
+                        }
+                        color={stand.hasSolarArray || isCrimsonRoof ? '#FFFFFF' : spec.roofColor}
+                        roughness={stand.hasSolarArray ? 0.22 : isCrimsonRoof ? 0.48 : 0.34}
+                        metalness={stand.hasSolarArray ? 0.78 : isCrimsonRoof ? 0.35 : 0.14}
+                        side={THREE.DoubleSide}
+                      />
+                    </mesh>
+                  )}
+                  {trussGeo && (
+                    <lineSegments geometry={trussGeo}>
+                      <lineBasicMaterial color="#64748B" />
+                    </lineSegments>
+                  )}
+                  {innerRingTube && (
+                    <mesh geometry={innerRingTube}>
+                      <meshStandardMaterial color="#475569" roughness={0.32} metalness={0.85} />
+                    </mesh>
+                  )}
+                  {outerRingTube && (
+                    <mesh geometry={outerRingTube}>
+                      <meshStandardMaterial color="#334155" roughness={0.36} metalness={0.82} />
+                    </mesh>
+                  )}
+
+                  {/* Secondary mid-span structural steel purlin arc (adds roof underside depth) */}
+                  {stand.hasRoofOverhang && (
+                    <mesh
+                      position={[
+                        Math.cos(detail.midTheta) * ((stand.innerRadiusX + stand.outerRadiusX) * 0.5),
+                        stand.topElevationY + 4.9,
+                        Math.sin(detail.midTheta) * ((stand.innerRadiusX + stand.outerRadiusX) * 0.5) * spec.aspectZ,
+                      ]}
+                      rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
+                    >
+                      <boxGeometry
+                        args={[
+                          Math.min(
+                            82,
+                            ((stand.innerRadiusX + stand.outerRadiusX) * 0.5) *
+                              (stand.endAngleRad - stand.startAngleRad) *
+                              0.88,
+                          ),
+                          0.62,
+                          1.15,
+                        ]}
+                      />
+                      <meshStandardMaterial color="#475569" roughness={0.38} metalness={0.82} />
+                    </mesh>
+                  )}
+
+                  {/* Exterior spandrel arcade beam breaking up plain concrete wall */}
                   <mesh
                     position={[
-                      Math.cos(detail.midTheta) * (stand.innerRadiusX - 0.15),
-                      stand.baseElevationY + 0.6,
-                      Math.sin(detail.midTheta) * (stand.innerRadiusX - 0.15) * spec.aspectZ,
+                      Math.cos(detail.midTheta) * (stand.outerRadiusX + 1.8),
+                      stand.baseElevationY + (stand.topElevationY - stand.baseElevationY) * 0.52,
+                      Math.sin(detail.midTheta) * (stand.outerRadiusX + 1.8) * spec.aspectZ,
                     ]}
                     rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
                   >
                     <boxGeometry
                       args={[
                         Math.min(
-                          64,
-                          stand.innerRadiusX * (stand.endAngleRad - stand.startAngleRad) * 0.9,
+                          90,
+                          stand.outerRadiusX * (stand.endAngleRad - stand.startAngleRad) * 0.92,
                         ),
-                        0.85,
-                        0.18,
+                        1.4,
+                        2.1,
                       ]}
                     />
-                    <meshStandardMaterial
-                      color="#93C5FD"
+                    <meshStandardMaterial color="#64748B" roughness={0.62} metalness={0.35} />
+                  </mesh>
+
+                  {/* Wankhede roof exhaust ventilation cowls (coastal breeze extraction feature) */}
+                  {spec.venueId === 'wankhede' && stand.hasRoofOverhang && (
+                    <mesh
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.outerRadiusX + 1.2),
+                        stand.topElevationY + 6.4,
+                        Math.sin(detail.midTheta) * (stand.outerRadiusX + 1.2) * spec.aspectZ,
+                      ]}
+                    >
+                      <cylinderGeometry args={[1.2, 1.4, 1.1, 10]} />
+                      <meshStandardMaterial color="#64748B" roughness={0.4} metalness={0.75} />
+                    </mesh>
+                  )}
+
+                  {/* Eden Gardens Dr. B.C. Roy Club House arched glazing & fascia */}
+                  {spec.venueId === 'eden-gardens' && stand.isPavilion && (
+                    <group
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.innerRadiusX + 1.5),
+                        stand.topElevationY + 1.4,
+                        Math.sin(detail.midTheta) * (stand.innerRadiusX + 1.5) * spec.aspectZ,
+                      ]}
+                      rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
+                    >
+                      <mesh>
+                        <boxGeometry args={[30, 1.8, 0.85]} />
+                        <meshStandardMaterial color="#1E3A8A" roughness={0.4} metalness={0.35} />
+                      </mesh>
+                      <mesh position={[0, -2.5, 0.25]}>
+                        <boxGeometry args={[28, 3.0, 0.35]} />
+                        <meshStandardMaterial
+                          color={isNight ? '#FEF3C7' : '#BAE6FD'}
+                          emissive={isNight ? '#F59E0B' : '#0284C7'}
+                          emissiveIntensity={isNight ? 0.85 : 0.14}
+                          roughness={0.15}
+                          metalness={0.72}
+                        />
+                      </mesh>
+                    </group>
+                  )}
+
+                  {/* HPCA Dharamshala crisp white Tibetan/Himachali fascia eaves trim */}
+                  {spec.venueId === 'hpca-dharamshala' && stand.hasRoofOverhang && (
+                    <mesh
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.innerRadiusX - 2.0),
+                        stand.topElevationY + 2.3,
+                        Math.sin(detail.midTheta) * (stand.innerRadiusX - 2.0) * spec.aspectZ,
+                      ]}
+                      rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
+                    >
+                      <boxGeometry args={[28, 0.72, 0.75]} />
+                      <meshStandardMaterial color="#F8FAFC" roughness={0.55} />
+                    </mesh>
+                  )}
+
+                  {/* Chinnaswamy 400 kW solar PV frame trim */}
+                  {stand.hasSolarArray && (
+                    <mesh
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.outerRadiusX + 4.1),
+                        stand.topElevationY + 4.3,
+                        Math.sin(detail.midTheta) * (stand.outerRadiusX + 4.1) * spec.aspectZ,
+                      ]}
+                      rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
+                    >
+                      <boxGeometry args={[34, 0.65, 0.85]} />
+                      <meshStandardMaterial color="#334155" roughness={0.3} metalness={0.85} />
+                    </mesh>
+                  )}
+                </group>
+              );
+            },
+          )}
+
+          {/* Read-Only Reused NMS v2 Contoured Molded Chairs + 3-Tier Distance LOD */}
+          <InstancedLodChairs
+            catalog={seatCatalog}
+            lodTier={lodTier}
+            selectedSeatA={selectedSeatA}
+            selectedSeatB={selectedSeatB}
+            pickingEnabled={pickingEnabled}
+            onSelectSeat={onSelectSeat}
+          />
+
+          {/* Floodlight Masts: KSCA tapered unipole for Chinnaswamy; 4-chord lattice masts for Eden/Wankhede/HPCA */}
+          {towers.map((t) => {
+            const isUnipole = spec.venueId === 'chinnaswamy';
+            return (
+              <group
+                key={`tower-${t.idx}`}
+                position={[t.x, 0, t.z]}
+                rotation={[0, -t.theta + Math.PI / 2, 0]}
+              >
+                {isUnipole ? (
+                  <mesh position={[0, geos.mastHeight * 0.5, 0]} castShadow>
+                    <cylinderGeometry args={[0.85, 1.85, geos.mastHeight, 12]} />
+                    <meshStandardMaterial color="#CBD5E1" roughness={0.34} metalness={0.78} />
+                  </mesh>
+                ) : (
+                  <lineSegments geometry={geos.latticeMastGeo}>
+                    <lineBasicMaterial color="#94A3B8" />
+                  </lineSegments>
+                )}
+                <mesh position={[0, geos.mastHeight + 0.4, 0]}>
+                  <boxGeometry args={[6.8, 0.6, 3.6]} />
+                  <meshStandardMaterial color="#334155" roughness={0.45} metalness={0.8} />
+                </mesh>
+                <mesh position={[0, geos.mastHeight + 3.2, 0.9]}>
+                  <boxGeometry args={[13.2, 6.4, 1.4]} />
+                  <meshStandardMaterial
+                    color="#F8FAFC"
+                    emissive="#E0F2FE"
+                    emissiveIntensity={isNight ? 3.2 : 0.14}
+                    toneMapped={false}
+                  />
+                </mesh>
+                {isNight && (
+                  <mesh position={[0, geos.mastHeight * 0.54, -26]} rotation={[0.92, 0, 0]}>
+                    <coneGeometry args={[24, 72, 14, 1, true]} />
+                    <meshBasicMaterial
+                      color="#CFE7FF"
                       transparent
-                      opacity={0.38}
-                      roughness={0.15}
-                      metalness={0.6}
-                    />
-                  </mesh>
-                )}
-
-                {/* Dark vomitory spectator access tunnels */}
-                {detail.vomitories.map((vom, vIdx) => (
-                  <mesh
-                    key={`vom-${stand.id}-${vIdx}`}
-                    position={[vom.x, vom.y, vom.z]}
-                    rotation={[0, -vom.theta + Math.PI / 2, 0]}
-                  >
-                    <boxGeometry args={[3.8, 2.6, 1.4]} />
-                    <meshStandardMaterial color="#090D16" roughness={0.95} />
-                  </mesh>
-                ))}
-
-                {/* Textured Roof Canopy */}
-                {canopyGeo && (
-                  <mesh geometry={canopyGeo} castShadow receiveShadow>
-                    <meshStandardMaterial
-                      map={
-                        stand.hasSolarArray
-                          ? textures.solarPanelGrid ?? undefined
-                          : isCrimsonRoof
-                            ? textures.crimsonRoofSeam ?? undefined
-                            : textures.ptfeMembrane ?? undefined
-                      }
-                      color={
-                        stand.hasSolarArray
-                          ? '#FFFFFF'
-                          : isCrimsonRoof
-                            ? '#FFFFFF'
-                            : spec.roofColor
-                      }
-                      roughness={stand.hasSolarArray ? 0.22 : isCrimsonRoof ? 0.48 : 0.36}
-                      metalness={stand.hasSolarArray ? 0.78 : isCrimsonRoof ? 0.35 : 0.14}
+                      opacity={0.045}
                       side={THREE.DoubleSide}
+                      depthWrite={false}
                     />
-                  </mesh>
-                )}
-
-                {/* Iconic Eden Gardens Dr. B.C. Roy Club House fascia & arched hospitality glazing */}
-                {spec.venueId === 'eden-gardens' && stand.isPavilion && (
-                  <group
-                    position={[
-                      Math.cos(detail.midTheta) * (stand.innerRadiusX + 1.5),
-                      stand.topElevationY + 1.4,
-                      Math.sin(detail.midTheta) * (stand.innerRadiusX + 1.5) * spec.aspectZ,
-                    ]}
-                    rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
-                  >
-                    <mesh>
-                      <boxGeometry args={[30, 1.8, 0.85]} />
-                      <meshStandardMaterial color="#1E3A8A" roughness={0.4} metalness={0.35} />
-                    </mesh>
-                    <mesh position={[0, -2.5, 0.25]}>
-                      <boxGeometry args={[28, 3.0, 0.35]} />
-                      <meshStandardMaterial
-                        color={isNight ? '#FEF3C7' : '#BAE6FD'}
-                        emissive={isNight ? '#F59E0B' : '#0284C7'}
-                        emissiveIntensity={isNight ? 0.85 : 0.14}
-                        roughness={0.15}
-                        metalness={0.72}
-                      />
-                    </mesh>
-                  </group>
-                )}
-
-                {/* Wankhede coastal pergola trim (Mahimtura / RTF 8.65m + 5m pergola reference) */}
-                {spec.venueId === 'wankhede' && stand.hasRoofOverhang && (
-                  <mesh
-                    position={[
-                      Math.cos(detail.midTheta) * (stand.outerRadiusX + 3.8),
-                      stand.topElevationY + 3.9,
-                      Math.sin(detail.midTheta) * (stand.outerRadiusX + 3.8) * spec.aspectZ,
-                    ]}
-                    rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
-                  >
-                    <boxGeometry args={[24, 0.55, 2.8]} />
-                    <meshStandardMaterial color="#E2E8F0" roughness={0.4} metalness={0.62} />
-                  </mesh>
-                )}
-
-                {/* HPCA Dharamshala white Tibetan/Himachali roof fascia eaves trim */}
-                {spec.venueId === 'hpca-dharamshala' && stand.hasRoofOverhang && (
-                  <mesh
-                    position={[
-                      Math.cos(detail.midTheta) * (stand.innerRadiusX - 1.6),
-                      stand.topElevationY + 2.35,
-                      Math.sin(detail.midTheta) * (stand.innerRadiusX - 1.6) * spec.aspectZ,
-                    ]}
-                    rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
-                  >
-                    <boxGeometry args={[26, 0.65, 0.7]} />
-                    <meshStandardMaterial color="#F8FAFC" roughness={0.55} />
-                  </mesh>
-                )}
-
-                {/* Chinnaswamy 400 kW solar PV array anodized frame trim */}
-                {stand.hasSolarArray && (
-                  <mesh
-                    position={[
-                      Math.cos(detail.midTheta) * (stand.outerRadiusX + 3.6),
-                      stand.topElevationY + 4.1,
-                      Math.sin(detail.midTheta) * (stand.outerRadiusX + 3.6) * spec.aspectZ,
-                    ]}
-                    rotation={[0, -detail.midTheta + Math.PI / 2, 0]}
-                  >
-                    <boxGeometry args={[32, 0.6, 0.8]} />
-                    <meshStandardMaterial color="#334155" roughness={0.3} metalness={0.85} />
                   </mesh>
                 )}
               </group>
             );
           })}
 
-          {/* Ergonomic Molded GPU-Instanced Spectator Chairs (ESTIMATED_NON_BOOKABLE) */}
-          <InstancedMoldedSeats
-            catalog={seatCatalog}
-            selectedSeatA={selectedSeatA}
-            selectedSeatB={selectedSeatB}
-            pickingEnabled={pickingEnabled}
-            isDragging={isDragging}
-            onSelectSeat={onSelectSeat}
-          />
-
-          {/* Stadium Floodlight Masts + Subtle Controlled Night Light Cones */}
-          {towers.map((t) => (
-            <group
-              key={`tower-${t.idx}`}
-              position={[t.x, 0, t.z]}
-              rotation={[0, -t.theta + Math.PI / 2, 0]}
-            >
-              <mesh position={[0, t.height * 0.5, 0]} castShadow>
-                <cylinderGeometry args={[0.72, 1.95, t.height, 8]} />
-                <meshStandardMaterial color="#64748B" roughness={0.4} metalness={0.8} />
+          {/* 3-Band Parallax Snow-Capped Dhauladhar Himalayan Range — HPCA Dharamshala ONLY */}
+          {geos.dhauladharBands && (
+            <group name="hpca-dhauladhar-parallax-range">
+              <mesh geometry={geos.dhauladharBands.nearFoothills}>
+                <meshStandardMaterial vertexColors roughness={0.94} side={THREE.DoubleSide} />
               </mesh>
-              <mesh position={[0, t.height + 2.0, 0.9]}>
-                <boxGeometry args={[12.5, 6.2, 1.4]} />
-                <meshStandardMaterial
-                  color="#F8FAFC"
-                  emissive="#E0F2FE"
-                  emissiveIntensity={isNight ? 3.2 : 0.14}
-                  toneMapped={false}
-                />
+              <mesh geometry={geos.dhauladharBands.midRidges}>
+                <meshStandardMaterial vertexColors roughness={0.9} side={THREE.DoubleSide} />
               </mesh>
-              {isNight && (
-                <mesh position={[0, t.height * 0.52, -26]} rotation={[0.92, 0, 0]}>
-                  <coneGeometry args={[24, 72, 14, 1, true]} />
-                  <meshBasicMaterial
-                    color="#CFE7FF"
-                    transparent
-                    opacity={0.045}
-                    side={THREE.DoubleSide}
-                    depthWrite={false}
-                  />
-                </mesh>
-              )}
+              <mesh geometry={geos.dhauladharBands.farSnowPeaks}>
+                <meshStandardMaterial vertexColors roughness={0.86} side={THREE.DoubleSide} />
+              </mesh>
             </group>
-          ))}
-
-          {/* Dhauladhar Snow-Capped Himalayan Range — STRICTLY HPCA Dharamshala ONLY */}
-          {geos.dhauladharGeo && (
-            <mesh geometry={geos.dhauladharGeo}>
-              <meshStandardMaterial
-                vertexColors
-                roughness={0.9}
-                metalness={0.03}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
           )}
 
           {/* Contextual Trees (Dharamshala Foothill Pines / Cubbon Park / Maidan Park) */}

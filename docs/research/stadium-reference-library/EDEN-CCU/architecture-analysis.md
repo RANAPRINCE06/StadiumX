@@ -19,7 +19,7 @@
 10. **Hospitality Structures:** Dr. B.C. Roy Club House, President’s Box, corporate boxes & broadcast media gallery.
 11. **Pitch & Outfield Proportions:** Square boundaries ~66–68 m; straight boundaries ~76–78 m; fast lush outfield.
 12. **Surrounding Environment:** Maidan green park apron & perimeter mature shade trees.
-13. **Distinctive Architectural Features:** Historic 1864 heritage, arched Dr. B.C. Roy Club House, 6 towering lattice floodlight masts, grand 3-tier presence.
+13. **Distinctive Architectural Features:** Historic 1864 heritage, arched Dr. B.C. Roy Club House, 4 tall LED lattice floodlight masts (CAB verified), grand 3-tier presence.
 
 ---
 

@@ -19,7 +19,7 @@
 10. **Hospitality Structures:** Corporate boxes, KSCA Members Lounge, broadcast suites.
 11. **Pitch & Outfield Proportions:** Compact boundaries (~61 m square / ~66 m straight) with SubAir fast-drainage outfield.
 12. **Surrounding Environment:** Dense lush Cubbon Park tree canopy framing the stadium perimeter.
-13. **Distinctive Architectural Features:** World’s first solar-powered cricket stadium (400 kW PV array), Cubbon Park green halo, 4 tall angled floodlight masts.
+13. **Distinctive Architectural Features:** World’s first solar-powered cricket stadium (400 kW PV array), Cubbon Park green halo, 4 modern unipole high-mast floodlight towers (KSCA replaced older lattice masts).
 
 ---
 
