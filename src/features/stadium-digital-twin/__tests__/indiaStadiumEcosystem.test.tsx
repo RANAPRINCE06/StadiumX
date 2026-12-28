@@ -31,6 +31,11 @@ import {
   buildDhauladharRangeGeometry,
   buildTerracedStandArcGeometry,
 } from '../geometry/multiStadiumGeometry';
+import {
+  buildInner30YardCircleGeometry,
+  buildMoldedChairGeometry,
+  createSkyDomeMaterial,
+} from '../geometry/cinematicStadiumGeometry';
 import { validateIndiaStadiumEcosystem } from '../validation/stadiumValidation';
 import { IndiaStadiumExplorer } from '../viewers/IndiaStadiumExplorer';
 import { MultiStadiumDigitalTwinViewer } from '../viewers/MultiStadiumDigitalTwinViewer';
@@ -133,6 +138,23 @@ describe('Distinct Priority Venue Architectures (Milestone 3)', () => {
     expect(mtn.getAttribute('color').count).toBe(mtn.getAttribute('position').count);
     mtn.dispose();
   });
+
+  it('builds ergonomic molded stadium chairs, atmospheric sky dome, and 30-yd circle', () => {
+    const chair = buildMoldedChairGeometry();
+    expect(chair.getAttribute('position').count).toBeGreaterThan(60);
+    expect(chair.getAttribute('normal').count).toBe(chair.getAttribute('position').count);
+    chair.dispose();
+
+    const daySky = createSkyDomeMaterial(false);
+    const nightSky = createSkyDomeMaterial(true);
+    expect(daySky.uniforms.topColor.value).not.toEqual(nightSky.uniforms.topColor.value);
+    daySky.dispose();
+    nightSky.dispose();
+
+    const circle = buildInner30YardCircleGeometry(20.12);
+    expect(circle.getAttribute('position').count).toBeGreaterThan(50);
+    circle.dispose();
+  });
 });
 
 describe('Shared Seat Selection & View From Seat Engine (Milestone 4)', () => {
@@ -185,7 +207,7 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     expect(html).not.toContain('viewBox="0 0 420 480"');
   });
 
-  it('renders priority venue viewer with stand selector, non-bookable safeguard, and WebGL fallback', () => {
+  it('renders priority venue viewer with floating HUD, stand selector, non-bookable safeguard, and WebGL fallback', () => {
     const edenEntry = getStadiumByPrioritySlug('eden-gardens')!;
     const html = renderToStaticMarkup(
       <MultiStadiumDigitalTwinViewer stadium={edenEntry} />,
@@ -199,6 +221,10 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     expect(html).toContain('Compare 2 Seats');
     expect(html).toContain('Return to Full Stadium View');
     expect(html).toContain('WebGL Unavailable');
+    expect(html).toContain('Explore');
+    expect(html).toContain('Select Seat');
+    expect(html).toContain('Cameras');
+    expect(html).toContain('Night');
   });
 
   it('supports search by name, city, state, and code without hiding researched-only entries', () => {

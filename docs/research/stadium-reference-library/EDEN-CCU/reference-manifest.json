@@ -1,0 +1,75 @@
+{
+  "stadiumCode": "EDEN-CCU",
+  "stadiumName": "Eden Gardens",
+  "city": "Kolkata, West Bengal",
+  "referenceCount": 6,
+  "storagePolicy": "External editorial & Wikimedia Commons references are URL-indexed with attribution/license metadata rather than redistributing unlicensed local copies.",
+  "references": [
+    {
+      "id": "EDEN-01",
+      "url": "https://commons.wikimedia.org/wiki/Category:Eden_Gardens",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA / CC0 (per individual file page)",
+      "component": "exterior / interior / seating / pitch",
+      "angle": "Multiple historic & post-2011 renovation angles",
+      "context": "Primary open-license media category",
+      "confidence": "High",
+      "establishes": "Grand oval bowl scale, three-tier concrete stand geometry, block signage (B–L), and Dr. B.C. Roy Club House profile."
+    },
+    {
+      "id": "EDEN-02",
+      "url": "https://commons.wikimedia.org/wiki/File:Eden_Gardens_under_floodlights_during_a_match.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA (see Commons file page)",
+      "component": "night-lighting / interior",
+      "angle": "Elevated interior night match view",
+      "context": "Floodlight illumination reference",
+      "confidence": "High",
+      "establishes": "6 tall floodlight towers, bright turf illumination, tiered overhang shadows."
+    },
+    {
+      "id": "EDEN-03",
+      "url": "https://commons.wikimedia.org/wiki/File:Eden_Gardens,_Kolkata_street_view.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA (see Commons file page)",
+      "component": "exterior / structural-details",
+      "angle": "Street-level exterior facade",
+      "context": "Maidan-facing perimeter reference",
+      "confidence": "High",
+      "establishes": "Exterior perimeter cladding rhythm, Maidan park frontage, tree-lined access road."
+    },
+    {
+      "id": "EDEN-04",
+      "url": "https://www.hcp.co.in/",
+      "source": "HCP Design, Planning and Management (1987 Renovation)",
+      "license": "Editorial architect portfolio reference (URL index only)",
+      "component": "roof / structural-details",
+      "angle": "Structural space-frame engineering documentation",
+      "context": "1987 World Cup canopy retrofit",
+      "confidence": "High",
+      "establishes": "42 identical space frames (110 ft × 32 ft), each on a single column, max 82 ft (25 m) cantilever, gable frames linking irregular historic bowl."
+    },
+    {
+      "id": "EDEN-05",
+      "url": "https://www.inidesignstudio.com/",
+      "source": "INI Design Studio (2011 Modernization)",
+      "license": "Editorial architect portfolio reference (URL index only)",
+      "component": "exterior / roof / hospitality",
+      "angle": "Facade unification & modernization brief",
+      "context": "2011 ICC World Cup upgrade",
+      "confidence": "Medium",
+      "establishes": "Unified curved metal roof skins, tubular perimeter facade unifying older stands, upgraded hospitality & vertical circulation."
+    },
+    {
+      "id": "EDEN-06",
+      "url": "https://en.wikipedia.org/wiki/Eden_Gardens",
+      "source": "Wikipedia / CAB public records",
+      "license": "CC BY-SA 4.0",
+      "component": "pitch / seating / exterior",
+      "angle": "Venue factsheet & referenced photos",
+      "context": "Post-2011 capacity ~68,000",
+      "confidence": "High",
+      "establishes": "68,000 capacity, High Court End & Pavilion End, 66–68 m square / 76–78 m straight boundaries."
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "stadiumCode": "HPCA-DHM",
+  "stadiumName": "HPCA Cricket Stadium",
+  "city": "Dharamshala, Himachal Pradesh",
+  "referenceCount": 5,
+  "storagePolicy": "External editorial & Wikimedia Commons references are URL-indexed with attribution/license metadata rather than redistributing unlicensed local copies.",
+  "references": [
+    {
+      "id": "DHM-01",
+      "url": "https://commons.wikimedia.org/wiki/Category:Himachal_Pradesh_Cricket_Association_Stadium",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA / CC0 (per individual file page)",
+      "component": "exterior / aerial / interior / roof",
+      "angle": "Multiple landscape & mountain-backdrop angles",
+      "context": "Primary open-license media category",
+      "confidence": "High",
+      "establishes": "Snow-capped Dhauladhar Himalayan range framing north end, crimson Tibetan/Himachali pitched roofs, intimate open seating."
+    },
+    {
+      "id": "DHM-02",
+      "url": "https://commons.wikimedia.org/wiki/File:HPCA_Stadium_Dharamsala.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA (see Commons file page)",
+      "component": "exterior / roof / aerial",
+      "angle": "Wide landscape establishing shot",
+      "context": "Iconic mountain-framed stadium view",
+      "confidence": "High",
+      "establishes": "Low-rise seating height keeping Himalayan horizon unobstructed; crimson sloping pavilion roof."
+    },
+    {
+      "id": "DHM-03",
+      "url": "https://commons.wikimedia.org/wiki/File:Dharamshala_Cricket_Stadium_Landscape.jpg",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA (see Commons file page)",
+      "component": "interior / pitch / surroundings",
+      "angle": "Elevated bowl & Dhauladhar skyline view",
+      "context": "Landscape integration reference",
+      "confidence": "High",
+      "establishes": "Open grassy mountain bank, zero spectator fences between seating & field, pine foothills."
+    },
+    {
+      "id": "DHM-04",
+      "url": "https://hpcricket.org/",
+      "source": "Himachal Pradesh Cricket Association (HPCA)",
+      "license": "Official association portal reference",
+      "component": "exterior / roof / hospitality",
+      "angle": "Venue overview & Tibetan pavilion references",
+      "context": "Official operator documentation",
+      "confidence": "High",
+      "establishes": "Traditional Tibetan & Himachali pitched roof identity harmonizing with Dharamshala hill architecture."
+    },
+    {
+      "id": "DHM-05",
+      "url": "https://hpkangra.nic.in/",
+      "source": "District Administration Kangra (GoHP)",
+      "license": "Government public portal reference",
+      "component": "surroundings / aerial",
+      "angle": "Regional geographic context",
+      "context": "Official district tourism/venue profile",
+      "confidence": "High",
+      "establishes": "1,457 m (4,780 ft) altitude beneath outer Dhauladhar range."
+    }
+  ]
+}

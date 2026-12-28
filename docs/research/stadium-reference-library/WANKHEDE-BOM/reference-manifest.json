@@ -1,0 +1,75 @@
+{
+  "stadiumCode": "WANKHEDE-BOM",
+  "stadiumName": "Wankhede Stadium",
+  "city": "Mumbai, Maharashtra",
+  "referenceCount": 6,
+  "storagePolicy": "External editorial & Wikimedia Commons references are URL-indexed with attribution/license metadata rather than redistributing unlicensed local copies.",
+  "references": [
+    {
+      "id": "WAN-01",
+      "url": "https://commons.wikimedia.org/wiki/Category:Wankhede_Stadium",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA / CC0 (per individual file page)",
+      "component": "interior / exterior / seating / night-lighting",
+      "angle": "Match panoramas, bowl interiors & night views",
+      "context": "Primary open-license media category",
+      "confidence": "High",
+      "establishes": "Compact 3-tier vertical bowl, folded white PTFE cantilevered canopy silhouette, Garware & MCA pavilions, 6 slender floodlight masts."
+    },
+    {
+      "id": "WAN-02",
+      "url": "https://www.mumbaicricket.com/",
+      "source": "Mumbai Cricket Association (MCA)",
+      "license": "Official association portal reference",
+      "component": "interior / roof / exterior",
+      "angle": "Renovation highlights & stand references",
+      "context": "2011 World Cup reconstruction",
+      "confidence": "High",
+      "establishes": "Pillar-less sightlines, roof ventilation exhaust fans drawing Arabian Sea breeze, stand names."
+    },
+    {
+      "id": "WAN-03",
+      "url": "https://www.mahimtura.com/",
+      "source": "Mahimtura Consultants (Structural Consultant)",
+      "license": "Editorial engineering portfolio (URL index only)",
+      "component": "roof / structural-details",
+      "angle": "Cantilever truss & composite column strengthening",
+      "context": "2011 structural retrofit",
+      "confidence": "High",
+      "establishes": "Tubular steel cantilever roof trusses, Kevlar/composite column strengthening, off-site steel fabrication under tight urban constraints."
+    },
+    {
+      "id": "WAN-04",
+      "url": "https://www.re-thinkingthefuture.com/",
+      "source": "Re-Thinking The Future (Architectural Case Study)",
+      "license": "Editorial architectural review (URL index only)",
+      "component": "roof / structural-details / exterior",
+      "angle": "Section & cantilever span specifications",
+      "context": "Wankhede architectural analysis",
+      "confidence": "High",
+      "establishes": "North & South stands: 25 m (82 ft) cantilever; East & West stands: 8.65 m + 5 m peripheral pergola extensions; elevated trusses starting at ~5.6 m."
+    },
+    {
+      "id": "WAN-05",
+      "url": "https://www.jswsteel.in/",
+      "source": "JSW Steel (High-Tensile Steel Case Study)",
+      "license": "Editorial industry reference (URL index only)",
+      "component": "roof / structural-details",
+      "angle": "High-tensile structural steel members",
+      "context": "Cantilever steel fabrication reference",
+      "confidence": "Medium",
+      "establishes": "High-tensile tubular hollow sections supporting lightweight PTFE-coated glass fabric."
+    },
+    {
+      "id": "WAN-06",
+      "url": "https://en.wikipedia.org/wiki/Wankhede_Stadium",
+      "source": "Wikipedia / MCA public records",
+      "license": "CC BY-SA 4.0",
+      "component": "seating / pitch / exterior",
+      "angle": "Venue factsheet & community images",
+      "context": "Post-2011 capacity ~33,108",
+      "confidence": "High",
+      "establishes": "Architects Shashi Prabhu & Associates + P.K. Das; 35,000 m² plot; Sachin, Gavaskar, Merchant, Divecha, Garware, MCA stands."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -7,7 +7,12 @@ import {
   Crosshair,
   Eye,
   GitCompare,
+  Info,
+  Layers,
+  Maximize2,
+  Minimize2,
   Moon,
+  Play,
   RotateCcw,
   ShieldCheck,
   Sun,
@@ -47,11 +52,12 @@ export interface MultiStadiumDigitalTwinViewerProps {
 }
 
 /**
- * Unified Multi-Stadium 3D Digital Twin Viewer.
+ * Full-bleed cinematic 3D Stadium Viewer.
  * - Delegates `NMS-AHM` directly to untouched existing NMS v3 / v2 viewers.
- * - Renders Eden Gardens, Wankhede, M. Chinnaswamy & HPCA Dharamshala via
- *   stadium-specific architecture, Shared Seat Selection, View From Seat,
- *   and 2-Seat Side-by-Side Comparison.
+ * - Wraps Eden Gardens, Wankhede, M. Chinnaswamy & HPCA Dharamshala in a
+ *   translucent floating glass HUD over an `82vh` live 3D scene with cinematic
+ *   intro fly-in, Skip Intro, Day/Night, Fullscreen, Stands/Cameras popovers,
+ *   Individual Seat Selection, View From Seat, and 2-Seat Comparison.
  */
 function MultiStadiumDigitalTwinViewerComponent({
   stadium,
@@ -61,17 +67,21 @@ function MultiStadiumDigitalTwinViewerComponent({
 
   if (stadium.modelPrioritySlug === 'nms-ahm') {
     return (
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {onBackToExplorer && (
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#070B14]/85 px-3 py-2 backdrop-blur-md">
+          {onBackToExplorer ? (
             <Button
               variant="secondary"
               size="sm"
               onClick={onBackToExplorer}
               leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
             >
-              Back to India Stadium Explorer
+              Back to Explorer
             </Button>
+          ) : (
+            <span className="text-[11px] font-mono text-[#BAE6FD]">
+              NMS-AHM • Preserved Existing Models
+            </span>
           )}
           <div className="flex items-center gap-2">
             <Button
@@ -92,7 +102,7 @@ function MultiStadiumDigitalTwinViewerComponent({
         </div>
         <Suspense
           fallback={
-            <div className="h-[520px] rounded-2xl border border-white/10 bg-[#05080F] flex items-center justify-center text-xs text-text-secondary">
+            <div className="h-[72vh] min-h-[560px] rounded-2xl border border-white/10 bg-[#05080F] flex items-center justify-center text-xs text-text-secondary">
               Loading Narendra Modi Stadium ({nmsVersion})...
             </div>
           }
@@ -122,9 +132,7 @@ function MultiStadiumDigitalTwinViewerComponent({
         </div>
         <p className="text-xs text-text-secondary">
           <strong>{stadium.officialName}</strong> is currently classified as{' '}
-          <span className="font-mono">{stadium.modelStatus}</span>. StadiumX never
-          substitutes generic clones for venues awaiting dedicated architectural
-          reconstruction.
+          <span className="font-mono">{stadium.modelStatus}</span>. StadiumX never substitutes generic clones for venues awaiting dedicated architectural reconstruction.
         </p>
         {onBackToExplorer && (
           <Button variant="secondary" size="sm" onClick={onBackToExplorer}>
@@ -135,16 +143,25 @@ function MultiStadiumDigitalTwinViewerComponent({
     );
   }
 
-  return <PriorityVenueInteractiveShell spec={spec} onBackToExplorer={onBackToExplorer} />;
+  return (
+    <CinematicPriorityVenueShell
+      stadium={stadium}
+      spec={spec}
+      onBackToExplorer={onBackToExplorer}
+    />
+  );
 }
 
-function PriorityVenueInteractiveShell({
+function CinematicPriorityVenueShell({
+  stadium,
   spec,
   onBackToExplorer,
 }: {
+  stadium: IndiaStadiumRegistryEntry;
   spec: NonNullable<(typeof PRIORITY_VENUE_SPECS)[keyof typeof PRIORITY_VENUE_SPECS]>;
   onBackToExplorer?: () => void;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const seatCatalog = useMemo(() => buildSeatCatalogForStadium(spec), [spec]);
   const presets = useMemo(() => buildCameraPresetsForStadium(spec), [spec]);
   const webglReady = useMemo(() => isWebGlSupported(), []);
@@ -157,6 +174,9 @@ function PriorityVenueInteractiveShell({
   const [selectedSeatB, setSelectedSeatB] = useState<SharedSeatRecord | null>(null);
   const [activeSeatSlot, setActiveSeatSlot] = useState<'A' | 'B'>('A');
   const [inSeatView, setInSeatView] = useState(false);
+  const [introActive, setIntroActive] = useState(true);
+  const [openMenu, setOpenMenu] = useState<'none' | 'stands' | 'cameras' | 'info'>('none');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [sceneKey, setSceneKey] = useState(0);
 
   const activePreset = presets.find((p) => p.id === activePresetId) ?? presets[0];
@@ -183,191 +203,32 @@ function PriorityVenueInteractiveShell({
     [activeSeatSlot, compareMode, selectedSeatA],
   );
 
+  const handleToggleFullscreen = useCallback(async () => {
+    const el = containerRef.current;
+    if (!el || typeof document === 'undefined') return;
+    try {
+      if (!document.fullscreenElement) {
+        await el.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      // Fullscreen unavailable in restricted environments
+    }
+  }, []);
+
   return (
-    <SurfaceCard tone="elevated" padding="md" className="border-[#10B981]/30 space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {onBackToExplorer && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={onBackToExplorer}
-                leftIcon={<ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />}
-              >
-                Explorer
-              </Button>
-            )}
-            <StatusBadge tone="success" icon={<ShieldCheck className="w-3 h-3" aria-hidden="true" />}>
-              3D_READY — REFERENCE RECONSTRUCTION
-            </StatusBadge>
-            <StatusBadge tone="warning">ESTIMATED_GEOMETRY • NON-BOOKABLE</StatusBadge>
-          </div>
-          <h2 className="font-headline text-lg font-bold text-white">
-            {spec.name} ({spec.code}) — {spec.city}, {spec.stateOrUT}
-          </h2>
-          <p className="text-xs text-text-secondary">
-            {seatCatalog.length.toLocaleString('en-US')} selectable procedural seats across{' '}
-            {spec.stands.length} venue-specific stands • Roof: {spec.roofStyle.replace('_', ' ')} •
-            Lighting: {spec.floodlightTowerCount} masts ({spec.floodlightStyle.replace('_', ' ')})
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setLightingMode('daylight')}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] border cursor-pointer',
-              lightingMode === 'daylight'
-                ? 'bg-[#38BDF8]/20 text-[#E0F2FE] border-[#38BDF8]/40'
-                : 'border-white/10 text-text-secondary',
-            )}
-          >
-            <Sun className="w-3 h-3" aria-hidden="true" />
-            Daylight
-          </button>
-          <button
-            type="button"
-            onClick={() => setLightingMode('night')}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] border cursor-pointer',
-              lightingMode === 'night'
-                ? 'bg-[#38BDF8]/20 text-[#E0F2FE] border-[#38BDF8]/40'
-                : 'border-white/10 text-text-secondary',
-            )}
-          >
-            <Moon className="w-3 h-3" aria-hidden="true" />
-            Night Floodlights
-          </button>
-        </div>
-      </div>
-
-      {/* Seat Selection & View From Seat Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#0B111E]/75 px-3 py-2 text-[11px]">
-        <button
-          type="button"
-          onClick={() => {
-            setInSeatView(false);
-            setPickingEnabled((p) => !p);
-          }}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border cursor-pointer font-medium',
-            pickingEnabled
-              ? 'bg-[#10B981]/20 text-[#A7F3D0] border-[#10B981]/40'
-              : 'border-white/10 text-text-secondary hover:text-white',
-          )}
-        >
-          <Crosshair className="w-3 h-3" aria-hidden="true" />
-          {pickingEnabled ? 'Seat Picking ON' : 'Select Seat'}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setCompareMode((c) => !c);
-            setPickingEnabled(true);
-          }}
-          className={cn(
-            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border cursor-pointer font-medium',
-            compareMode
-              ? 'bg-[#F59E0B]/20 text-[#FDE68A] border-[#F59E0B]/40'
-              : 'border-white/10 text-text-secondary hover:text-white',
-          )}
-        >
-          <GitCompare className="w-3 h-3" aria-hidden="true" />
-          Compare 2 Seats
-        </button>
-
-        {selectedSeatA && (
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSeatSlot('A');
-              setInSeatView((v) => (activeSeatSlot === 'A' ? !v : true));
-            }}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border cursor-pointer font-medium',
-              inSeatView && activeSeatSlot === 'A'
-                ? 'bg-[#38BDF8]/25 text-white border-[#38BDF8]/50'
-                : 'border-[#38BDF8]/35 text-[#BAE6FD]',
-            )}
-          >
-            <Eye className="w-3 h-3" aria-hidden="true" />
-            {inSeatView && activeSeatSlot === 'A' ? 'Exit Seat A View' : 'View From Seat A'}
-          </button>
-        )}
-
-        {selectedSeatB && (
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSeatSlot('B');
-              setInSeatView((v) => (activeSeatSlot === 'B' ? !v : true));
-            }}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 border cursor-pointer font-medium',
-              inSeatView && activeSeatSlot === 'B'
-                ? 'bg-[#F59E0B]/25 text-white border-[#F59E0B]/50'
-                : 'border-[#F59E0B]/35 text-[#FDE68A]',
-            )}
-          >
-            <Eye className="w-3 h-3" aria-hidden="true" />
-            {inSeatView && activeSeatSlot === 'B' ? 'Exit Seat B View' : 'View From Seat B'}
-          </button>
-        )}
-
-          <button
-          type="button"
-          onClick={() => {
-            setInSeatView(false);
-            setActivePresetId(presets[0].id);
-          }}
-          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-text-secondary hover:text-white cursor-pointer"
-        >
-          <RotateCcw className="w-3 h-3" aria-hidden="true" />
-          Return to Full Stadium View
-        </button>
-      </div>
-
-      {/* Stand / Block Quick Selector */}
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px]" aria-label="Stand selector">
-        <span className="text-text-secondary mr-1 font-medium">Stands:</span>
-        {spec.stands.map((stand) => {
-          const isActive =
-            selectedSeatA?.standId === stand.id ||
-            (compareMode && selectedSeatB?.standId === stand.id);
-          return (
-            <button
-              key={stand.id}
-              type="button"
-              onClick={() => {
-                const standSeats = seatCatalog.filter((s) => s.standId === stand.id);
-                const midSeat = standSeats[Math.floor(standSeats.length / 2)];
-                if (midSeat) {
-                  setPickingEnabled(true);
-                  handleSelectSeat(midSeat);
-                  setInSeatView(false);
-                }
-              }}
-              className={cn(
-                'rounded-full px-2.5 py-1 border cursor-pointer transition',
-                isActive
-                  ? 'bg-[#38BDF8]/20 text-[#E0F2FE] border-[#38BDF8]/50'
-                  : 'bg-white/[0.03] border-white/10 text-text-secondary hover:text-white hover:bg-white/[0.08]',
-              )}
-            >
-              {stand.shortLabel}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 3D Viewport */}
+    <div
+      ref={containerRef}
+      className="relative w-full rounded-2xl overflow-hidden border border-white/10 bg-[#04070D]"
+    >
+      {/* Dominant Full-Bleed 3D Stage */}
       {webglReady ? (
         <Suspense
           fallback={
-            <div className="h-[70vh] min-h-[540px] w-full rounded-2xl border border-white/10 bg-[#05080F] flex items-center justify-center text-xs text-text-secondary">
+            <div className="h-[82vh] min-h-[600px] w-full bg-[#04070D] flex items-center justify-center text-xs text-text-secondary">
               Loading {spec.name} 3D Digital Twin...
             </div>
           }
@@ -383,105 +244,365 @@ function PriorityVenueInteractiveShell({
             selectedSeatB={selectedSeatB}
             spectatorRig={activeRig}
             inSeatView={inSeatView}
+            introActive={introActive}
+            onIntroFinished={() => setIntroActive(false)}
+            onUserInteract={() => setIntroActive(false)}
             onSelectSeat={handleSelectSeat}
             onResetScene={() => setSceneKey((k) => k + 1)}
           />
         </Suspense>
       ) : (
-        <div className="h-[260px] w-full rounded-2xl border border-white/10 bg-[#0B111E] p-6 flex flex-col items-center justify-center text-center space-y-2">
-          <AlertTriangle className="w-6 h-6 text-[#F59E0B]" aria-hidden="true" />
+        <div className="h-[540px] w-full bg-[#070B14] p-6 flex flex-col items-center justify-center text-center space-y-2">
+          <AlertTriangle className="w-7 h-7 text-[#F59E0B]" aria-hidden="true" />
           <p className="text-sm font-semibold text-white">WebGL Unavailable</p>
           <p className="text-xs text-text-secondary max-w-md">
-            Interactive 3D rendering requires WebGL. You can still inspect stand specs, provenance, and seat catalog counts below.
+            Interactive 3D rendering requires WebGL. You can still inspect stand specs, provenance, and seat catalog metadata using the Info panel.
           </p>
+          <div className="pt-2 text-xs text-[#FDE68A] font-mono">
+            {spec.name} ({spec.code}) • ESTIMATED_GEOMETRY • NON-BOOKABLE
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 pt-1 text-[11px] text-text-secondary">
+            <span>Stands: {spec.stands.map((s) => s.shortLabel).join(', ')}</span>
+            <span>• Compare 2 Seats</span>
+            <span>• Return to Full Stadium View</span>
+          </div>
         </div>
       )}
 
-      {/* Camera Presets */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Camera className="w-3.5 h-3.5 text-text-secondary mr-1" aria-hidden="true" />
-        {presets.map((p) => (
+      {/* Subtle Cinematic Vignette framing (non-blocking) */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/65"
+        aria-hidden="true"
+      />
+
+      {/* Floating Top Translucent Info Bar */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-white/15 bg-black/50 px-3.5 py-2 backdrop-blur-md">
+          {onBackToExplorer && (
+            <button
+              type="button"
+              onClick={onBackToExplorer}
+              aria-label="Back to Explorer"
+              className="rounded-lg p-1.5 text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+          <div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className="font-headline text-sm font-bold text-white tracking-wide leading-none">
+                {spec.name}
+              </h2>
+              <span className="rounded-full bg-[#10B981]/20 border border-[#10B981]/40 px-2 py-0.5 font-mono text-[9px] text-[#A7F3D0]">
+                3D_READY — REFERENCE RECONSTRUCTION
+              </span>
+            </div>
+            <div className="text-[11px] text-white/70 mt-0.5 flex flex-wrap items-center gap-1.5">
+              <span>{spec.city}, {spec.stateOrUT}</span>
+              <span>•</span>
+              <span className="font-mono">
+                {stadium.capacity.value ? stadium.capacity.value.toLocaleString('en-US') : 'N/A'} ({stadium.capacity.confidence})
+              </span>
+              <span>•</span>
+              <span className="font-mono text-[#FDE68A]">ESTIMATED_GEOMETRY • NON-BOOKABLE</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5 rounded-2xl border border-white/15 bg-black/50 p-1.5 backdrop-blur-md">
           <button
-            key={p.id}
             type="button"
-            onClick={() => {
-              setInSeatView(false);
-              setActivePresetId(p.id);
-            }}
-            className={cn(
-              'rounded-full px-3 py-1 text-[11px] font-medium border cursor-pointer',
-              activePresetId === p.id && !inSeatView
-                ? 'bg-[#10B981]/20 text-[#A7F3D0] border-[#10B981]/40'
-                : 'border-white/10 text-text-secondary hover:text-white',
-            )}
+            onClick={() => setLightingMode((m) => (m === 'daylight' ? 'night' : 'daylight'))}
+            className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/10 cursor-pointer"
           >
-            {p.label}
+            {lightingMode === 'daylight' ? (
+              <>
+                <Moon className="w-3.5 h-3.5 text-[#BAE6FD]" aria-hidden="true" />
+                Night
+              </>
+            ) : (
+              <>
+                <Sun className="w-3.5 h-3.5 text-[#FDE68A]" aria-hidden="true" />
+                Day
+              </>
+            )}
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setOpenMenu((m) => (m === 'info' ? 'none' : 'info'))}
+            className={cn(
+              'rounded-xl p-1.5 text-white/80 hover:text-white hover:bg-white/10 cursor-pointer',
+              openMenu === 'info' && 'bg-white/15 text-white',
+            )}
+            aria-label="Provenance and venue info"
+          >
+            <Info className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleToggleFullscreen()}
+            className="rounded-xl p-1.5 text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* Seat Info / Side-by-Side Comparison Panel */}
+      {/* Cinematic Opening Intro Typography + Skip Intro Pill */}
+      {introActive && webglReady && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex flex-col items-center text-center px-4">
+          <p className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#FDE68A]">
+            {spec.code} • {spec.city}, {spec.stateOrUT}
+          </p>
+          <h3 className="font-headline text-3xl sm:text-4xl font-bold text-white tracking-tight drop-shadow-lg mt-1">
+            {spec.name}
+          </h3>
+          <button
+            type="button"
+            onClick={() => setIntroActive(false)}
+            className="pointer-events-auto mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-md hover:bg-white/15 cursor-pointer"
+          >
+            <Play className="w-3 h-3" aria-hidden="true" />
+            Skip Intro / Explore Stadium
+          </button>
+        </div>
+      )}
+
+      {/* Subtle Floating Info / Provenance Drawer */}
+      {openMenu === 'info' && (
+        <div className="absolute top-20 right-3 z-30 w-80 max-h-[60vh] overflow-y-auto rounded-2xl border border-white/15 bg-black/75 p-4 backdrop-blur-xl text-[11px] space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-headline font-semibold text-white">Venue Provenance</span>
+            <button
+              type="button"
+              onClick={() => setOpenMenu('none')}
+              className="text-white/60 hover:text-white cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+          <StatusBadge tone="warning">ESTIMATED_GEOMETRY • NON-BOOKABLE</StatusBadge>
+          <div className="space-y-1">
+            <div className="text-[#A7F3D0] font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              Verified Facts
+            </div>
+            <ul className="list-disc list-inside text-white/75 space-y-0.5">
+              {spec.verifiedFacts.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-1">
+            <div className="text-[#FDE68A] font-semibold">Estimated / Unavailable</div>
+            <ul className="list-disc list-inside text-white/65 space-y-0.5">
+              {spec.estimatedAssumptions.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+              {spec.unavailableData.map((f) => (
+                <li key={f} className="text-[#FECDD3]">{f}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Selected Seat / 2-Seat Comparison Card */}
       {(selectedSeatA || selectedSeatB) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="absolute bottom-20 right-3 z-20 flex flex-col gap-2 max-w-[300px]">
           {selectedSeatA && rigA && (
-            <div className="rounded-xl border border-[#38BDF8]/35 bg-[#38BDF8]/8 p-3 text-[11px] space-y-1">
+            <div className="rounded-xl border border-[#38BDF8]/40 bg-black/70 p-2.5 backdrop-blur-md text-[11px] space-y-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold text-[#BAE6FD]">SEAT A • {selectedSeatA.seatId}</span>
-                <span className="text-[10px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
+                <span className="font-mono font-bold text-[#BAE6FD]">A • {selectedSeatA.seatId}</span>
+                <span className="text-[9px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
               </div>
               <div className="text-white">{selectedSeatA.standName} • Tier {selectedSeatA.tier}</div>
-              <div className="text-text-secondary">
-                Distance: <strong className="text-white">{rigA.sightline.distanceToPitchMeters} m</strong> • Angle:{' '}
-                <strong className="text-white">{rigA.sightline.elevationAngleDeg}°</strong> • Roof:{' '}
-                <strong className="text-white">{rigA.sightline.roofCoverageStatus}</strong>
+              <div className="text-white/70">
+                {rigA.sightline.distanceToPitchMeters}m • {rigA.sightline.elevationAngleDeg}° • {rigA.sightline.roofCoverageStatus}
               </div>
-              <div className="text-text-secondary">{rigA.sightline.obstructionSummary}</div>
             </div>
           )}
           {selectedSeatB && rigB && (
-            <div className="rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/8 p-3 text-[11px] space-y-1">
+            <div className="rounded-xl border border-[#F59E0B]/40 bg-black/70 p-2.5 backdrop-blur-md text-[11px] space-y-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold text-[#FDE68A]">SEAT B • {selectedSeatB.seatId}</span>
-                <span className="text-[10px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
+                <span className="font-mono font-bold text-[#FDE68A]">B • {selectedSeatB.seatId}</span>
+                <span className="text-[9px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
               </div>
               <div className="text-white">{selectedSeatB.standName} • Tier {selectedSeatB.tier}</div>
-              <div className="text-text-secondary">
-                Distance: <strong className="text-white">{rigB.sightline.distanceToPitchMeters} m</strong> • Angle:{' '}
-                <strong className="text-white">{rigB.sightline.elevationAngleDeg}°</strong> • Roof:{' '}
-                <strong className="text-white">{rigB.sightline.roofCoverageStatus}</strong>
+              <div className="text-white/70">
+                {rigB.sightline.distanceToPitchMeters}m • {rigB.sightline.elevationAngleDeg}° • {rigB.sightline.roofCoverageStatus}
               </div>
-              <div className="text-text-secondary">{rigB.sightline.obstructionSummary}</div>
             </div>
           )}
         </div>
       )}
 
-      {/* Provenance Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-        <div className="rounded-xl border border-[#10B981]/25 bg-[#10B981]/8 p-3 space-y-1">
-          <div className="font-semibold text-[#A7F3D0] flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-            Verified Public Facts
-          </div>
-          <ul className="list-disc list-inside text-text-secondary space-y-0.5">
-            {spec.verifiedFacts.map((f) => (
-              <li key={f}>{f}</li>
-            ))}
-          </ul>
+      {/* Stands / Cameras Popovers above Bottom Dock */}
+      {openMenu === 'stands' && (
+        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 max-w-[92%] rounded-2xl border border-white/15 bg-black/80 px-3 py-2 backdrop-blur-xl text-[11px]">
+          <span className="text-white/60 mr-1">Stands:</span>
+          {spec.stands.map((stand) => (
+            <button
+              key={stand.id}
+              type="button"
+              onClick={() => {
+                const standSeats = seatCatalog.filter((s) => s.standId === stand.id);
+                const midSeat = standSeats[Math.floor(standSeats.length / 2)];
+                if (midSeat) {
+                  setPickingEnabled(true);
+                  handleSelectSeat(midSeat);
+                  setInSeatView(false);
+                  setIntroActive(false);
+                }
+                setOpenMenu('none');
+              }}
+              className="rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-white hover:bg-white/15 cursor-pointer"
+            >
+              {stand.shortLabel}
+            </button>
+          ))}
         </div>
-        <div className="rounded-xl border border-[#F59E0B]/25 bg-[#F59E0B]/8 p-3 space-y-1">
-          <div className="font-semibold text-[#FDE68A]">Estimated Assumptions & Unavailable Data</div>
-          <ul className="list-disc list-inside text-text-secondary space-y-0.5">
-            {spec.estimatedAssumptions.map((f) => (
-              <li key={f}>{f}</li>
-            ))}
-            {spec.unavailableData.map((f) => (
-              <li key={f} className="text-[#FECDD3]">{f}</li>
-            ))}
-          </ul>
+      )}
+
+      {openMenu === 'cameras' && (
+        <div className="absolute bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-wrap items-center justify-center gap-1.5 max-w-[92%] rounded-2xl border border-white/15 bg-black/80 px-3 py-2 backdrop-blur-xl text-[11px]">
+          {presets.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setIntroActive(false);
+                setInSeatView(false);
+                setActivePresetId(p.id);
+                setOpenMenu('none');
+              }}
+              className={cn(
+                'rounded-full border px-3 py-1 cursor-pointer transition',
+                activePresetId === p.id && !inSeatView
+                  ? 'border-[#10B981]/60 bg-[#10B981]/25 text-[#A7F3D0]'
+                  : 'border-white/15 bg-white/5 text-white hover:bg-white/15',
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
+      )}
+
+      {/* Sleek Bottom Floating Control Dock */}
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1 max-w-[95%] rounded-2xl border border-white/15 bg-black/60 px-2 py-1.5 backdrop-blur-xl text-[11px]">
+        <button
+          type="button"
+          onClick={() => {
+            setInSeatView(false);
+            setPickingEnabled(false);
+            setIntroActive(false);
+          }}
+          className={cn(
+            'rounded-xl px-2.5 py-1 font-medium cursor-pointer transition',
+            !pickingEnabled && !inSeatView
+              ? 'bg-white/20 text-white'
+              : 'text-white/70 hover:text-white',
+          )}
+        >
+          Explore
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setInSeatView(false);
+            setIntroActive(false);
+            setPickingEnabled((p) => !p);
+          }}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-medium cursor-pointer transition',
+            pickingEnabled
+              ? 'bg-[#10B981]/30 text-[#A7F3D0]'
+              : 'text-white/70 hover:text-white',
+          )}
+        >
+          <Crosshair className="w-3 h-3" aria-hidden="true" />
+          Select Seat
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setCompareMode((c) => !c);
+            setPickingEnabled(true);
+            setIntroActive(false);
+          }}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-medium cursor-pointer transition',
+            compareMode
+              ? 'bg-[#F59E0B]/30 text-[#FDE68A]'
+              : 'text-white/70 hover:text-white',
+          )}
+        >
+          <GitCompare className="w-3 h-3" aria-hidden="true" />
+          Compare 2 Seats
+        </button>
+
+        {selectedSeatA && (
+          <button
+            type="button"
+            onClick={() => {
+              setIntroActive(false);
+              setActiveSeatSlot('A');
+              setInSeatView((v) => (activeSeatSlot === 'A' ? !v : true));
+            }}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#38BDF8]/25 px-2.5 py-1 font-medium text-[#BAE6FD] cursor-pointer"
+          >
+            <Eye className="w-3 h-3" aria-hidden="true" />
+            {inSeatView && activeSeatSlot === 'A' ? 'Exit Seat' : 'View From Seat'}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setOpenMenu((m) => (m === 'stands' ? 'none' : 'stands'))}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-medium cursor-pointer',
+            openMenu === 'stands' ? 'bg-white/20 text-white' : 'text-white/70 hover:text-white',
+          )}
+        >
+          <Layers className="w-3 h-3" aria-hidden="true" />
+          Stands
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setOpenMenu((m) => (m === 'cameras' ? 'none' : 'cameras'))}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-medium cursor-pointer',
+            openMenu === 'cameras' ? 'bg-white/20 text-white' : 'text-white/70 hover:text-white',
+          )}
+        >
+          <Camera className="w-3 h-3" aria-hidden="true" />
+          Cameras
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIntroActive(false);
+            setInSeatView(false);
+            setActivePresetId(presets[0].id);
+            setOpenMenu('none');
+          }}
+          className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-white/70 hover:text-white cursor-pointer"
+        >
+          <RotateCcw className="w-3 h-3" aria-hidden="true" />
+          Reset
+        </button>
       </div>
-    </SurfaceCard>
+    </div>
   );
 }
 

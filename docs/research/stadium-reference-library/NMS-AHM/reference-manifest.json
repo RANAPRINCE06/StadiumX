@@ -1,0 +1,97 @@
+{
+  "stadiumCode": "NMS-AHM",
+  "stadiumName": "Narendra Modi Stadium",
+  "city": "Ahmedabad, Gujarat",
+  "referenceCount": 8,
+  "storagePolicy": "External editorial & Wikimedia Commons references are URL-indexed with attribution/license metadata rather than redistributing unlicensed local copies.",
+  "references": [
+    {
+      "id": "NMS-01",
+      "url": "https://commons.wikimedia.org/wiki/Category:Narendra_Modi_Stadium",
+      "source": "Wikimedia Commons",
+      "license": "CC BY-SA / CC0 (per individual file page)",
+      "component": "exterior / aerial / interior / night-lighting",
+      "angle": "Multiple crowd-contributed exterior, bowl, and floodlight angles",
+      "context": "Category index of reusable community photography",
+      "confidence": "High",
+      "establishes": "Overall circular stadium composition, two-tier bowl seating color pattern, Y-columns, PTFE roof ring, and night LED halo."
+    },
+    {
+      "id": "NMS-02",
+      "url": "https://populous.com/showcases/narendra-modi-stadium",
+      "source": "Populous (Lead Architect)",
+      "license": "Editorial portfolio reference (URL index only — not redistributed)",
+      "component": "exterior / aerial / interior / structural-details",
+      "angle": "Architectural photography & elevated North ramp views",
+      "context": "Official architect project showcase",
+      "confidence": "High",
+      "establishes": "12 m elevated pedestrian podium via sweeping North ramp, single large concourse serving two tiers, unobstructed 360° sightlines."
+    },
+    {
+      "id": "NMS-03",
+      "url": "https://www.walterpmoore.com/projects/narendra-modi-stadium-roof-design",
+      "source": "Walter P Moore (Roof Structural Engineer)",
+      "license": "Editorial engineering portfolio (URL index only)",
+      "component": "roof / structural-details",
+      "angle": "Roof cantilever & underside cable-net views",
+      "context": "Official structural engineering project page",
+      "confidence": "High",
+      "establishes": "PTFE-coated fiberglass membrane, ~30 m cantilever, dual-chord outer compression ring + lower-chord gutter, single inner tension ring, Zone III seismic isolation."
+    },
+    {
+      "id": "NMS-04",
+      "url": "https://www.walterpmoore.com/perspectives/designing-narendra-modi-stadium",
+      "source": "Walter P Moore (Perspectives)",
+      "license": "Editorial engineering article (URL index only)",
+      "component": "structural-details / roof",
+      "angle": "Engineering elevation & lateral seismic diagram commentary",
+      "context": "Seismic Zone III engineering commentary",
+      "confidence": "High",
+      "establishes": "Bicycle-wheel radial cable-net roof decoupled from heavy RC concrete bowl."
+    },
+    {
+      "id": "NMS-05",
+      "url": "https://worldsteel.org/media/steel-stories/construction-building/narendra-modi-stadium-construction/",
+      "source": "World Steel Association",
+      "license": "Editorial industry reference (URL index only)",
+      "component": "structural-details / exterior",
+      "angle": "Steel truss erection & Y-column construction imagery",
+      "context": "Construction methodology overview",
+      "confidence": "High",
+      "establishes": "Perimeter Y/V-shaped roof support framing transferring gravity and seismic loads."
+    },
+    {
+      "id": "NMS-06",
+      "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=1700231&lang=2&reg=48",
+      "source": "Press Information Bureau (GoI)",
+      "license": "Government public release reference",
+      "component": "pitch / night-lighting / interior / exterior",
+      "angle": "Technical factsheet",
+      "context": "PRID 1700231 official inauguration release",
+      "confidence": "High",
+      "establishes": "132,000 capacity, 63 acres, 11 alternating red/black soil pitches, precast Y-columns (~260 t each), shadowless roof-edge LED lights (700 u/hr), 76 corporate boxes."
+    },
+    {
+      "id": "NMS-07",
+      "url": "https://gujaratcricketassociation.com/narendra-modi-stadium/",
+      "source": "Gujarat Cricket Association (GCA)",
+      "license": "Official venue portal reference",
+      "component": "pitch / exterior / seating",
+      "angle": "Venue specifications",
+      "context": "Official operator documentation",
+      "confidence": "High",
+      "establishes": "180 yd × 150 yd oval playing field, 4 entry points, 3 outdoor practice grounds, 6 indoor academy pitches."
+    },
+    {
+      "id": "NMS-08",
+      "url": "https://www.tandfonline.com/doi/full/10.1080/10168664.2022.2121011",
+      "source": "Structural Engineering International (Vol. 33, Issue 2, 2023)",
+      "license": "Academic publication reference (metadata/citation only)",
+      "component": "structural-details / roof",
+      "angle": "Structural drawings & erection sequencing",
+      "context": "Patel, Acharya & Waggoner (2023)",
+      "confidence": "High",
+      "establishes": "42 major L&T precast structural bays (5–285 MT elements) and radial ridge/valley cable-net roof."
+    }
+  ]
+}
