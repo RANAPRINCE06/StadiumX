@@ -170,7 +170,7 @@ export default function InteractiveSeatMap({
 
       addToast({
         title: 'Firestore Lock Acquired',
-        message: `Held ${selectedSeats.length} seat(s) for 10 minutes. Complete Express demo checkout.`,
+        message: `Held ${selectedSeats.length} seat(s) for 10 minutes. Proceed to checkout.`,
         type: 'success',
       });
       onProceedToCheckout(selectedSeats);

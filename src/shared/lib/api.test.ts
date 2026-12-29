@@ -12,7 +12,6 @@ import {
   springFetch,
   SpringApiError,
   fetchCurrentSpringUserProfile,
-  createPaymentIntent,
   getSpringApiBaseUrl,
 } from './api';
 
@@ -241,23 +240,8 @@ describe('Spring Boot API client (springFetch)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves existing Express API functions', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(
-      new Response(JSON.stringify({ clientSecret: 'pi_secret_123' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-    globalThis.fetch = fetchMock as typeof fetch;
-
-    const intent = await createPaymentIntent({
-      amount: 1500,
-      bookingId: 'bk-1',
-      userId: 'usr-1',
-    });
-
-    expect(intent).toEqual({ clientSecret: 'pi_secret_123' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toContain('/payments/create-intent');
+  it('uses Spring Boot as the sole API base URL (Express prototype retired)', () => {
+    expect(getSpringApiBaseUrl()).toMatch(/\/api\/v1$/);
+    expect(getSpringApiBaseUrl()).not.toContain(':3001');
   });
 });

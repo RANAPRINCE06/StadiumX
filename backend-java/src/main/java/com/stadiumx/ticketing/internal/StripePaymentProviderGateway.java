@@ -74,9 +74,27 @@ public class StripePaymentProviderGateway implements PaymentProviderGateway {
 
     @Override
     public boolean isPaymentApiConfigured() {
-        return !stripeSecretKey.isEmpty()
+        boolean hasValidSecret = !stripeSecretKey.isEmpty()
                 && !stripeSecretKey.startsWith("sk_test_mock")
                 && !stripeSecretKey.equalsIgnoreCase("sk_test_sample_secret");
+        if (!hasValidSecret) {
+            return false;
+        }
+        String pk = getPublishableKey();
+        if (pk != null) {
+            boolean secretIsLive = stripeSecretKey.startsWith("sk_live_");
+            boolean secretIsTest = stripeSecretKey.startsWith("sk_test_");
+            boolean pkIsLive = pk.startsWith("pk_live_");
+            boolean pkIsTest = pk.startsWith("pk_test_");
+            if ((secretIsLive && pkIsTest) || (secretIsTest && pkIsLive)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean isLiveMode() {
+        return isPaymentApiConfigured() && stripeSecretKey.startsWith("sk_live_");
     }
 
     @Override

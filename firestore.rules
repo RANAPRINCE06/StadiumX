@@ -2,178 +2,160 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // Global Safety Net: Default Deny All
-    match /{document=**} { 
-      allow read, write: if false; 
+    match /{document=**} {
+      allow read, write: if false;
     }
 
     // --- PRIMITIVES ---
-    function isValidId(id) { 
+    function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128;
     }
-    function incoming() { return request.resource.data; }
-    function existing() { return resource.data; }
-    
-    function isSignedIn() { 
-      return request.auth != null; 
+
+    function incoming() {
+      return request.resource.data;
     }
-    
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
     function isUserDoc(userId) {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
-    
+
+    // Roles come strictly from server-controlled user docs or Firebase Admin custom claims.
+    // NEVER infer admin or staff privileges from email domain regexes.
     function getUserRole() {
-      return isUserDoc(request.auth.uid) ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role : 'user';
+      return request.auth.token.role is string
+        ? request.auth.token.role
+        : (isUserDoc(request.auth.uid)
+            ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+            : 'user');
     }
-    
-    function isAdmin() { 
-      return isSignedIn() && (
-        getUserRole() == 'admin' || 
-        (request.auth.token.email != null && request.auth.token.email.matches('.*admin.*@stadiumx\\.com'))
-      ); 
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'admin';
     }
-    
+
     function isStaff() {
-      return isSignedIn() && (
-        getUserRole() == 'staff' || 
-        getUserRole() == 'admin' ||
-        (request.auth.token.email != null && request.auth.token.email.matches('.*@stadiumx\\.com'))
-      );
-    }
-    
-    function isOwner(userId) { 
-      return isSignedIn() && request.auth.uid == userId; 
+      return isSignedIn() && getUserRole() in ['staff', 'admin'];
     }
 
     // --- VALIDATION HELPERS ---
-    function isValidUser(data, userId) {
-      let isIdentityValid = userId == request.auth.uid;
-      let isEmailValid = data.email is string && data.email.size() >= 3 && data.email.size() <= 255;
-      let isDisplayNameValid = !('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128);
-      let isRoleValid = data.role in ['user', 'staff', 'admin'];
-
-      return isIdentityValid && isEmailValid && isDisplayNameValid && isRoleValid;
+    function isValidNewUser(data, userId) {
+      return userId == request.auth.uid
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 255
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
+        && data.role == 'user';
     }
 
-    function isValidOrder(data) {
-      let isUserIdValid = data.userId is string && data.userId == request.auth.uid;
-      let isItemsValid = data.items is list && data.items.size() > 0;  
-      let isTotalValid = data.total is number && data.total >= 0;
-      let isStatusValid = data.status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled'];
-      
-      return isUserIdValid && isItemsValid && isTotalValid && isStatusValid;
+    function isValidNewOrder(data) {
+      return data.keys().hasOnly(['userId', 'items', 'total', 'status', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 50
+        && data.total is number && data.total >= 0 && data.total <= 100000
+        && data.status == 'pending';
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['pending', 'preparing', 'ready', 'delivered', 'cancelled'];
     }
 
     function isValidAlert(data) {
-      let isTitleValid = data.title is string && data.title.size() > 0;
-      let isMessageValid = data.message is string && data.message.size() > 0;
-      let isPriorityValid = data.priority in ['low', 'medium', 'high', 'critical'];
-      let isStatusValid = data.status in ['active', 'resolved'];
-
-      return isTitleValid && isMessageValid && isPriorityValid && isStatusValid;
+      return data.keys().hasOnly(['title', 'message', 'priority', 'status', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 2000
+        && data.priority in ['low', 'medium', 'high', 'critical']
+        && data.status in ['active', 'resolved'];
     }
 
-    function isValidBooking(data) {
-      let isUserIdValid = data.userId is string && data.userId == request.auth.uid;
-      let isEventIdValid = data.eventId is string && data.eventId.size() <= 128;
-      let isSeatIdsValid = data.seatIds is list && data.seatIds.size() > 0;
-      let isTotalAmountValid = data.totalAmount is number && data.totalAmount >= 0;
-      let isStatusValid = data.status in ['pending', 'confirmed', 'cancelled'];
+    // --- COLLECTIONS ---
 
-      return isUserIdValid && isEventIdValid && isSeatIdsValid && isTotalAmountValid && isStatusValid;
-    }
-
-    function isValidTicket(data) {
-      let isBookingIdValid = data.bookingId is string;
-      let isUserIdValid = data.userId is string;
-      let isEventIdValid = data.eventId is string;
-      let isStatusValid = data.status in ['valid', 'used', 'revoked'];
-
-      return isBookingIdValid && isUserIdValid && isEventIdValid && isStatusValid;
-    }
-
-    // --- RULES BY COLLECTION ---
-
-    // 1. USERS COLLECTION
+    // 1. USERS: Owners may create strictly with role == 'user' and edit only displayName/updatedAt.
+    //    Role changes must happen strictly via Firebase Admin SDK / Spring Boot backend.
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isStaff());
-      allow list: if isStaff(); 
+      allow list: if isStaff();
 
-      allow create: if 
-        isValidId(userId) &&
-        isSignedIn() &&
-        isValidUser(incoming(), userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidNewUser(incoming(), userId);
 
-      allow update: if 
-        isValidId(userId) &&
-        isSignedIn() &&
-        (isStaff() || (isOwner(userId) && incoming().role == existing().role));
-        
-      allow delete: if isAdmin();
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && (!('displayName' in incoming()) || (incoming().displayName is string && incoming().displayName.size() <= 128))
+        && incoming().role == existing().role
+        && incoming().email == existing().email;
+
+      allow delete: if false;
     }
 
-    // 2. EVENTS COLLECTION & SUBCOLLECTIONS (Publicly browsable events & seats)
+    // 2. EVENTS & SEATS: Official seat inventory is server-authoritative in Spring Boot / PostgreSQL.
     match /events/{eventId} {
       allow read: if true;
       allow create, update, delete: if isStaff();
 
       match /seats/{seatId} {
         allow read: if true;
-        allow create, update, delete: if isSignedIn();
+        allow create, update, delete: if false;
       }
     }
 
-    // 3. BOOKINGS COLLECTION
+    // 3. BOOKINGS: Server-authoritative only (Spring Boot / PostgreSQL). Clients cannot create or alter amounts/status.
     match /bookings/{bookingId} {
       allow get: if isValidId(bookingId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isStaff());
-
-      allow create: if
-        isValidId(bookingId) &&
-        isSignedIn() &&
-        isValidBooking(incoming());
-
-      allow update: if
-        isValidId(bookingId) &&
-        isSignedIn() &&
-        (isStaff() || existing().userId == request.auth.uid);
-
-      allow delete: if isAdmin();
+      allow create, update, delete: if false;
     }
 
-    // 4. TICKETS COLLECTION
+    // 4. TICKETS: Official tickets & HMAC QR credentials are issued solely by Spring Boot. Clients cannot forge tickets.
     match /tickets/{ticketId} {
       allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isStaff());
-
-      allow create: if isValidId(ticketId) && isSignedIn() && isValidTicket(incoming());
-      allow update: if isValidId(ticketId) && isStaff() && isValidTicket(incoming());
-      allow delete: if isAdmin();
+      allow create, update, delete: if false;
     }
 
-    // 5. ORDERS COLLECTION (Digital Canteen)
+    // 5. ORDERS (Digital Canteen prototype): Owners can create pending orders and cancel their own pending order only.
+    //    Owners can NEVER modify total, items, userId, or mark orders paid/delivered.
     match /orders/{orderId} {
       allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isStaff());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isStaff());
 
-      allow create: if 
-        isValidId(orderId) &&
-        isSignedIn() &&
-        isValidOrder(incoming());
-        
-      allow update: if 
-        isValidId(orderId) &&
-        isSignedIn() &&
-        (isStaff() || existing().userId == request.auth.uid);
-        
-      allow delete: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isSignedIn()
+        && isValidNewOrder(incoming());
+
+      allow update: if isValidId(orderId)
+        && isSignedIn()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && isValidOrderStatus(incoming().status)
+        && (
+          isStaff()
+          || (existing().userId == request.auth.uid
+              && existing().status == 'pending'
+              && incoming().status == 'cancelled')
+        );
+
+      allow delete: if false;
     }
 
-    // 6. ALERTS COLLECTION (Zenith Command Center)
+    // 6. ALERTS (Command Center / Matchday feed)
     match /alerts/{alertId} {
       allow read: if true;
-      allow create, update, delete: if isStaff();
+      allow create, update: if isValidId(alertId) && isStaff() && isValidAlert(incoming());
+      allow delete: if isAdmin();
     }
   }
 }

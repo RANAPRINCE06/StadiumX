@@ -22,6 +22,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class TicketCredentialService {
 
+    private static final int MIN_SIGNING_SECRET_LENGTH = 32;
+    private static final java.util.Set<String> FORBIDDEN_PLACEHOLDER_SECRETS = java.util.Set.of(
+            "stadiumx_dev_256bit_hmac_signing_key_placeholder",
+            "stadiumx_super_secret_hmac_key_for_qr_tickets",
+            "stadiumx_secret_gate_key_2026",
+            "replace_with_at_least_32_byte_random_hmac_secret",
+            "changeme",
+            "secret"
+    );
+
     private final SecureRandom secureRandom = new SecureRandom();
     private final String signingSecret;
 
@@ -29,15 +39,30 @@ public class TicketCredentialService {
     public TicketCredentialService(
             @Value("${stadiumx.payments.qr-signing-secret:${TICKET_SECRET_KEY:}}") String signingSecret
     ) {
-        String trimmed = signingSecret != null ? signingSecret.trim() : "";
+        this.signingSecret = validateSigningSecret(signingSecret);
+    }
+
+    private static String validateSigningSecret(String rawSecret) {
+        String trimmed = rawSecret != null ? rawSecret.trim() : "";
         if (trimmed.isEmpty()) {
-            // Ephemeral process secret if TICKET_SECRET_KEY is not configured locally
-            byte[] randomBytes = new byte[32];
-            new SecureRandom().nextBytes(randomBytes);
-            this.signingSecret = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
-        } else {
-            this.signingSecret = trimmed;
+            throw new IllegalStateException(
+                    "CRITICAL: TICKET_SECRET_KEY (stadiumx.payments.qr-signing-secret) is required. "
+                            + "Ephemeral fallback secrets are prohibited so issued QR credentials remain valid across restarts."
+            );
         }
+        if (trimmed.length() < MIN_SIGNING_SECRET_LENGTH) {
+            throw new IllegalStateException(
+                    "CRITICAL: TICKET_SECRET_KEY must be at least " + MIN_SIGNING_SECRET_LENGTH
+                            + " characters long for HMAC-SHA256 QR credential signing."
+            );
+        }
+        if (FORBIDDEN_PLACEHOLDER_SECRETS.contains(trimmed.toLowerCase(Locale.ROOT))) {
+            throw new IllegalStateException(
+                    "CRITICAL: TICKET_SECRET_KEY is set to a known placeholder value. "
+                            + "Supply a cryptographically random secret via environment variable or secrets manager."
+            );
+        }
+        return trimmed;
     }
 
     public String generateUniqueTicketCode() {

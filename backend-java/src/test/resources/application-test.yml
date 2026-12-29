@@ -37,6 +37,7 @@ stadiumx:
   payments:
     tax-rate-bps: 0
     default-currency: USD
+    qr-signing-secret: test_only_stadiumx_hmac_signing_secret_32bytes_min
 
 logging:
   level:
