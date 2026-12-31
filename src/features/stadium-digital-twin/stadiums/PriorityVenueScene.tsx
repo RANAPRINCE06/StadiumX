@@ -41,6 +41,18 @@ import {
 } from '../seating/sharedSeatEngine';
 import type { MultiStadiumCameraPreset } from '../camera/stadiumCameraPresets';
 import type { StadiumSpectatorCameraRig } from '../seat-view/viewFromSeatEngine';
+import {
+  createCameraFlyToState,
+  prefersReducedMotion,
+  resolveControlsBounds,
+  sampleCameraFlyTo,
+  SEAT_MAX_DISTANCE_METERS,
+  SEAT_MAX_POLAR_ANGLE_RAD,
+  SEAT_MIN_DISTANCE_METERS,
+  TRANSITION_MAX_DISTANCE_METERS,
+  type CameraFlyToState,
+  type CameraTransitionKind,
+} from '../camera/flyToTransition';
 
 interface SceneErrorBoundaryState {
   hasError: boolean;
@@ -90,24 +102,44 @@ interface CameraGoal {
   position: THREE.Vector3;
   target: THREE.Vector3;
   fov: number;
+  kind: CameraTransitionKind;
   isIntro?: boolean;
+  /** True once a new goal has been queued and needs start pose captured on next frame */
+  needsStartCapture?: boolean;
+}
+
+interface SavedOrbitPose {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  fov: number;
+  presetId: string;
 }
 
 function SmoothVenueCamera({
   goalRef,
+  flyRef,
   cameraRef,
   controlsRef,
   initialTarget,
+  inSeatView,
   onIntroFinished,
+  onSeatArrival,
+  onTransitionStateChange,
 }: {
   goalRef: MutableRefObject<CameraGoal>;
+  flyRef: MutableRefObject<CameraFlyToState | null>;
   cameraRef: MutableRefObject<THREE.PerspectiveCamera | null>;
   controlsRef: MutableRefObject<ComponentRef<typeof OrbitControls> | null>;
   initialTarget: readonly [number, number, number];
+  inSeatView: boolean;
   onIntroFinished?: () => void;
+  onSeatArrival?: () => void;
+  onTransitionStateChange?: (transitioning: boolean) => void;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const initializedRef = useRef(false);
+  const scratchPosRef = useRef(new THREE.Vector3());
+  const scratchTargetRef = useRef(new THREE.Vector3());
 
   useEffect(() => {
     const ctrl = controlsRef.current;
@@ -122,7 +154,7 @@ function SmoothVenueCamera({
     const goal = goalRef.current;
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
-    if (!ctrl) return;
+    if (!ctrl || !cam) return;
 
     if (!initializedRef.current) {
       ctrl.target.set(initialTarget[0], initialTarget[1], initialTarget[2]);
@@ -130,33 +162,92 @@ function SmoothVenueCamera({
       initializedRef.current = true;
     }
 
-    if (!goal.active || !cam) return;
+    // Lazily capture the user's live camera position & target when a new goal starts
+    if (goal.active && goal.needsStartCapture) {
+      goal.needsStartCapture = false;
+      const reduced = prefersReducedMotion();
+      flyRef.current = createCameraFlyToState({
+        kind: goal.kind,
+        startPos: cam.position,
+        startTarget: ctrl.target,
+        startFov: cam.fov,
+        endPos: goal.position,
+        endTarget: goal.target,
+        endFov: goal.fov,
+        reducedMotion: reduced,
+      });
 
-    const speed = goal.isIntro ? 1.9 : 5.6;
-    const alpha = Math.min(1, Math.max(0.03, delta * speed));
-    cam.position.lerp(goal.position, alpha);
-    ctrl.target.lerp(goal.target, alpha);
-    if (Math.abs(cam.fov - goal.fov) > 0.05) {
-      cam.fov = THREE.MathUtils.lerp(cam.fov, goal.fov, alpha);
+      // Immediately relax OrbitControls bounds before calling update() so nothing clamps mid-flight
+      ctrl.minDistance = SEAT_MIN_DISTANCE_METERS;
+      ctrl.maxDistance = TRANSITION_MAX_DISTANCE_METERS;
+      ctrl.maxPolarAngle = SEAT_MAX_POLAR_ANGLE_RAD;
+      onTransitionStateChange?.(!reduced);
+    }
+
+    const fly = flyRef.current;
+    if (!goal.active || !fly || !fly.active) return;
+
+    // Clamp delta to avoid giant skips if the browser tab was backgrounded
+    fly.elapsed += Math.min(delta, 0.05);
+    const sample = sampleCameraFlyTo(
+      fly,
+      fly.elapsed,
+      scratchPosRef.current,
+      scratchTargetRef.current,
+    );
+
+    cam.position.copy(sample.position);
+    ctrl.target.copy(sample.target);
+    if (Math.abs(cam.fov - sample.fov) > 0.02) {
+      cam.fov = sample.fov;
       cam.updateProjectionMatrix();
     }
-    ctrl.update();
-    invalidate();
 
-    if (
-      cam.position.distanceTo(goal.position) < 0.08 &&
-      ctrl.target.distanceTo(goal.target) < 0.08
-    ) {
-      cam.position.copy(goal.position);
-      ctrl.target.copy(goal.target);
-      cam.fov = goal.fov;
-      cam.updateProjectionMatrix();
+    // Keep bounds relaxed while flying; engage seat head-look clamp ONLY on arrival (t >= 1)
+    if (!sample.done) {
+      ctrl.minDistance = SEAT_MIN_DISTANCE_METERS;
+      ctrl.maxDistance = TRANSITION_MAX_DISTANCE_METERS;
+      ctrl.maxPolarAngle = SEAT_MAX_POLAR_ANGLE_RAD;
       ctrl.update();
-      const wasIntro = Boolean(goal.isIntro);
-      goal.active = false;
-      goal.isIntro = false;
-      if (wasIntro) onIntroFinished?.();
+      invalidate();
+      return;
     }
+
+    // Clean arrival snap
+    cam.position.copy(fly.endPos);
+    ctrl.target.copy(fly.endTarget);
+    cam.fov = fly.endFov;
+    cam.updateProjectionMatrix();
+
+    const arrivedAtSeat =
+      inSeatView && (fly.kind === 'enter_seat' || fly.kind === 'switch_seat');
+    if (arrivedAtSeat) {
+      ctrl.minDistance = SEAT_MIN_DISTANCE_METERS;
+      ctrl.maxDistance = SEAT_MAX_DISTANCE_METERS;
+      ctrl.maxPolarAngle = SEAT_MAX_POLAR_ANGLE_RAD;
+    } else {
+      const orbitBounds = resolveControlsBounds({
+        inSeatView: false,
+        isTransitioning: false,
+        seatLocked: false,
+      });
+      ctrl.minDistance = orbitBounds.minDistance;
+      ctrl.maxDistance = orbitBounds.maxDistance;
+      ctrl.maxPolarAngle = orbitBounds.maxPolarAngle;
+    }
+
+    ctrl.update();
+    const wasIntro = Boolean(goal.isIntro);
+    goal.active = false;
+    goal.isIntro = false;
+    fly.active = false;
+    flyRef.current = null;
+    onTransitionStateChange?.(false);
+    if (arrivedAtSeat) {
+      onSeatArrival?.();
+    }
+    if (wasIntro) onIntroFinished?.();
+    invalidate();
   });
   return null;
 }
@@ -252,6 +343,8 @@ function InstancedLodChairs({
     if (!mesh) return;
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
+    const isDenseBowl = catalog.length > 20000;
+    const baseScale = isDenseBowl ? 0.96 : 1.08;
 
     for (let i = 0; i < catalog.length; i++) {
       const seat = catalog[i];
@@ -259,7 +352,7 @@ function InstancedLodChairs({
       dummy.rotation.set(0, seat.rotY, 0);
       const isSelected =
         seat.seatId === selectedSeatA?.seatId || seat.seatId === selectedSeatB?.seatId;
-      dummy.scale.setScalar(isSelected ? 1.55 : 1.08);
+      dummy.scale.setScalar(isSelected ? 1.55 : baseScale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
 
@@ -278,7 +371,11 @@ function InstancedLodChairs({
     // CRITICAL: Recompute bounding volumes covering all seat instances (72–127 m)
     mesh.computeBoundingSphere();
     mesh.computeBoundingBox();
-  }, [catalog, selectedSeatA, selectedSeatB, lodTier]);
+  }, [catalog, selectedSeatA, selectedSeatB]);
+
+  // Keep 33,108-seat bowls smoothly at 60fps by capping max geometric detail to LOD 2
+  const effectiveLod: NmsLodTier =
+    catalog.length > 20000 && lodTier === 1 ? 2 : lodTier;
 
   useEffect(() => {
     return () => {
@@ -314,7 +411,7 @@ function InstancedLodChairs({
     <group>
       <instancedMesh
         ref={meshRef}
-        geometry={chairGeos[lodTier]}
+        geometry={chairGeos[effectiveLod]}
         args={[undefined, undefined, catalog.length]}
         frustumCulled={false}
         onPointerDown={handlePointerDown}
@@ -374,6 +471,99 @@ function InstancedLodChairs({
   );
 }
 
+function StandFasciaSign({
+  label,
+  position,
+  rotationY,
+  width = 22,
+  accentHex = '#0284C7',
+}: {
+  label: string;
+  position: readonly [number, number, number];
+  rotationY: number;
+  width?: number;
+  accentHex?: string;
+}) {
+  const texture = useMemo(() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#0B1220';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(0, 0, canvas.width, 8);
+    ctx.fillRect(0, canvas.height - 8, canvas.width, 8);
+
+    ctx.font = 'bold 34px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = '#F8FAFC';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label.toUpperCase(), canvas.width / 2, canvas.height / 2 + 1);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, [accentHex, label]);
+
+  useEffect(() => () => texture?.dispose(), [texture]);
+  if (!texture) return null;
+
+  return (
+    <mesh position={[position[0], position[1], position[2]]} rotation={[0, rotationY, 0]}>
+      <planeGeometry args={[width, 2.4]} />
+      <meshBasicMaterial map={texture} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+function WankhedeCantileverCables({
+  spec,
+}: {
+  spec: StadiumArchitecturalSpec;
+}) {
+  const cableGeo = useMemo(() => {
+    const pts: number[] = [];
+    for (const stand of spec.stands) {
+      if (!stand.hasRoofOverhang) continue;
+      const sweep = stand.endAngleRad - stand.startAngleRad;
+      const count = Math.max(4, Math.round((sweep / Math.PI) * 14));
+      const mastR = stand.outerRadiusX + 5.2;
+      const mastTopY = stand.topElevationY + 13.5;
+      const innerR = stand.innerRadiusX - 2.0;
+      const midR = (stand.innerRadiusX + stand.outerRadiusX) * 0.5;
+      const canopyInnerY = stand.topElevationY + 6.2;
+      const canopyMidY = stand.topElevationY + 5.2;
+
+      for (let i = 0; i < count; i++) {
+        const theta = stand.startAngleRad + ((i + 0.5) / count) * sweep;
+        const cos = Math.cos(theta);
+        const sin = Math.sin(theta) * spec.aspectZ;
+        // Fore-stay tension cable from pylon top to inner PTFE ring
+        pts.push(cos * mastR, mastTopY, sin * mastR, cos * innerR, canopyInnerY, sin * innerR);
+        // Secondary mid-span stay cable supporting radial truss rib
+        pts.push(cos * mastR, mastTopY, sin * mastR, cos * midR, canopyMidY, sin * midR);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    return geo;
+  }, [spec]);
+
+  useEffect(() => () => cableGeo.dispose(), [cableGeo]);
+
+  return (
+    <lineSegments geometry={cableGeo}>
+      <lineBasicMaterial color="#CBD5E1" transparent opacity={0.62} />
+    </lineSegments>
+  );
+}
+
 export interface PriorityVenueSceneProps {
   spec: StadiumArchitecturalSpec;
   seatCatalog: readonly SharedSeatRecord[];
@@ -410,7 +600,12 @@ function PriorityVenueSceneComponent({
   const isNight = lightingMode === 'night';
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
+  const flyRef = useRef<CameraFlyToState | null>(null);
+  const savedOrbitPoseRef = useRef<SavedOrbitPose | null>(null);
+  const wasInSeatViewRef = useRef<boolean>(false);
   const [lodTier, setLodTier] = useState<NmsLodTier>(2);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isSeatLocked, setIsSeatLocked] = useState(false);
 
   const textures = useMemo(
     () =>
@@ -438,6 +633,8 @@ function PriorityVenueSceneComponent({
   const goalRef = useRef<CameraGoal>({
     active: introActive,
     isIntro: introActive,
+    kind: introActive ? 'intro' : 'preset',
+    needsStartCapture: introActive,
     position: new THREE.Vector3(...activePreset.position),
     target: new THREE.Vector3(...activePreset.target),
     fov: activePreset.fov,
@@ -453,25 +650,49 @@ function PriorityVenueSceneComponent({
     if (!introActive && goalRef.current.isIntro) {
       goalRef.current.active = false;
       goalRef.current.isIntro = false;
+      goalRef.current.needsStartCapture = false;
+      if (flyRef.current?.kind === 'intro') {
+        flyRef.current.active = false;
+        flyRef.current = null;
+        setIsTransitioning(false);
+      }
     }
   }, [introActive]);
 
   useEffect(() => {
     if (inSeatView && spectatorRig) {
       const seatKey = `seat:${spectatorRig.cameraPosition.join(',')}`;
+      const wasInSeat = wasInSeatViewRef.current;
+
+      // Save the user's current orbit pose right before entering seat view so Exit flies back
+      if (!wasInSeat && cameraRef.current && controlsRef.current) {
+        savedOrbitPoseRef.current = {
+          position: cameraRef.current.position.clone(),
+          target: controlsRef.current.target.clone(),
+          fov: cameraRef.current.fov,
+          presetId: activePreset.id,
+        };
+      }
+
+      wasInSeatViewRef.current = true;
       lastCameraIntentRef.current = seatKey;
+
       // Place OrbitControls target 0.18 m IN FRONT of eye along gaze toward pitch so
       // maxDistance (0.35 m) keeps the camera anchored at the seat instead of clamping
-      // it onto the pitch center (73–107 m away).
+      // it onto the pitch center (73–107 m away) — engaged ONLY after arrival (t >= 1).
       const eyePos = new THREE.Vector3(...spectatorRig.cameraPosition);
       const gazeDir = new THREE.Vector3(...spectatorRig.lookTarget)
         .sub(eyePos)
         .normalize();
       const headLookTarget = eyePos.clone().addScaledVector(gazeDir, 0.18);
 
+      setIsSeatLocked(false);
+      setIsTransitioning(true);
       goalRef.current = {
         active: true,
         isIntro: false,
+        kind: wasInSeat ? 'switch_seat' : 'enter_seat',
+        needsStartCapture: true,
         position: eyePos,
         target: headLookTarget,
         fov: spectatorRig.fov,
@@ -479,18 +700,38 @@ function PriorityVenueSceneComponent({
       return;
     }
 
+    const exitingSeatView = wasInSeatViewRef.current;
+    wasInSeatViewRef.current = false;
+    setIsSeatLocked(false);
+
     const presetKey = `preset:${activePreset.id}`;
     // Skip re-arming preset lerp if only introActive changed while already on this preset
-    if (lastCameraIntentRef.current === presetKey && !goalRef.current.isIntro) {
+    if (!exitingSeatView && lastCameraIntentRef.current === presetKey && !goalRef.current.isIntro) {
       return;
     }
     lastCameraIntentRef.current = presetKey;
+
+    const saved = savedOrbitPoseRef.current;
+    const returnToSavedPose =
+      exitingSeatView && saved && saved.presetId === activePreset.id;
+
+    if (exitingSeatView && !returnToSavedPose) {
+      savedOrbitPoseRef.current = null;
+    }
+
+    setIsTransitioning(true);
     goalRef.current = {
       active: true,
       isIntro: false,
-      position: new THREE.Vector3(...activePreset.position),
-      target: new THREE.Vector3(...activePreset.target),
-      fov: activePreset.fov,
+      kind: exitingSeatView ? 'exit_seat' : 'preset',
+      needsStartCapture: true,
+      position: returnToSavedPose
+        ? saved.position.clone()
+        : new THREE.Vector3(...activePreset.position),
+      target: returnToSavedPose
+        ? saved.target.clone()
+        : new THREE.Vector3(...activePreset.target),
+      fov: returnToSavedPose ? saved.fov : activePreset.fov,
     };
   }, [activePreset, inSeatView, spectatorRig]);
 
@@ -770,7 +1011,13 @@ function PriorityVenueSceneComponent({
     });
   }, [maxOuter, spec.environmentStyle]);
 
-  const invalidationKey = `${spec.venueId}-${activePreset.id}-${lightingMode}-${lodTier}-${inSeatView}-${introActive}-${selectedSeatA?.seatId ?? ''}-${selectedSeatB?.seatId ?? ''}`;
+  const controlsBounds = resolveControlsBounds({
+    inSeatView,
+    isTransitioning,
+    seatLocked: isSeatLocked,
+  });
+
+  const invalidationKey = `${spec.venueId}-${activePreset.id}-${lightingMode}-${lodTier}-${inSeatView}-${isTransitioning}-${isSeatLocked}-${introActive}-${selectedSeatA?.seatId ?? ''}-${selectedSeatB?.seatId ?? ''}`;
   const scoreboardRadius = maxOuter - 12;
 
   return (
@@ -837,10 +1084,14 @@ function PriorityVenueSceneComponent({
           <VenueLodMonitor onTierChange={setLodTier} />
           <SmoothVenueCamera
             goalRef={goalRef}
+            flyRef={flyRef}
             cameraRef={cameraRef}
             controlsRef={controlsRef}
             initialTarget={activePreset.target}
+            inSeatView={inSeatView}
             onIntroFinished={onIntroFinished}
+            onSeatArrival={() => setIsSeatLocked(true)}
+            onTransitionStateChange={setIsTransitioning}
           />
 
           <OrbitControls
@@ -848,12 +1099,18 @@ function PriorityVenueSceneComponent({
             makeDefault
             enableDamping
             dampingFactor={0.075}
-            minDistance={inSeatView ? 0.04 : 8}
-            maxDistance={inSeatView ? 0.35 : 540}
-            maxPolarAngle={inSeatView ? Math.PI * 0.85 : Math.PI * 0.488}
+            minDistance={controlsBounds.minDistance}
+            maxDistance={controlsBounds.maxDistance}
+            maxPolarAngle={controlsBounds.maxPolarAngle}
             onStart={() => {
               goalRef.current.active = false;
               goalRef.current.isIntro = false;
+              goalRef.current.needsStartCapture = false;
+              if (flyRef.current) {
+                flyRef.current.active = false;
+                flyRef.current = null;
+              }
+              setIsTransitioning(false);
               onUserInteract?.();
             }}
           />
@@ -923,7 +1180,7 @@ function PriorityVenueSceneComponent({
             />
           </mesh>
 
-          {/* Rolled clay 22-yard cricket pitch strip & 3D stumps + bails */}
+          {/* Rolled clay 22-yard cricket pitch strip, crisp white creases & 3D stumps + bails */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} receiveShadow>
             <planeGeometry args={[3.15, 22.56]} />
             <meshStandardMaterial
@@ -932,20 +1189,43 @@ function PriorityVenueSceneComponent({
               roughness={0.9}
             />
           </mesh>
-          {[-10.06, 10.06].map((zEnd, eIdx) => (
-            <group key={`wk-${eIdx}`} position={[0, 0.05, zEnd]}>
-              {[-0.114, 0, 0.114].map((sx, sIdx) => (
-                <mesh key={sIdx} position={[sx, 0.36, 0]} castShadow>
-                  <cylinderGeometry args={[0.022, 0.022, 0.72, 6]} />
-                  <meshStandardMaterial color="#E7D3AE" roughness={0.62} />
+          {[-10.06, 10.06].map((zEnd, eIdx) => {
+            const creaseSign = zEnd < 0 ? 1 : -1;
+            return (
+              <group key={`wk-${eIdx}`} position={[0, 0.05, zEnd]}>
+                {/* Popping crease (1.22 m in front of stumps) */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, creaseSign * 1.22]}>
+                  <planeGeometry args={[3.66, 0.075]} />
+                  <meshBasicMaterial color="#FFFFFF" />
                 </mesh>
-              ))}
-              <mesh position={[0, 0.73, 0]}>
-                <boxGeometry args={[0.25, 0.025, 0.025]} />
-                <meshStandardMaterial color="#F3E5C8" />
-              </mesh>
-            </group>
-          ))}
+                {/* Bowling crease & return creases */}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+                  <planeGeometry args={[2.64, 0.06]} />
+                  <meshBasicMaterial color="#FFFFFF" />
+                </mesh>
+                {[-1.32, 1.32].map((rx, rIdx) => (
+                  <mesh
+                    key={rIdx}
+                    rotation={[-Math.PI / 2, 0, 0]}
+                    position={[rx, 0.015, creaseSign * 0.6]}
+                  >
+                    <planeGeometry args={[0.06, 2.44]} />
+                    <meshBasicMaterial color="#FFFFFF" />
+                  </mesh>
+                ))}
+                {[-0.114, 0, 0.114].map((sx, sIdx) => (
+                  <mesh key={sIdx} position={[sx, 0.36, 0]} castShadow>
+                    <cylinderGeometry args={[0.022, 0.022, 0.72, 6]} />
+                    <meshStandardMaterial color="#E7D3AE" roughness={0.62} />
+                  </mesh>
+                ))}
+                <mesh position={[0, 0.73, 0]}>
+                  <boxGeometry args={[0.25, 0.025, 0.025]} />
+                  <meshStandardMaterial color="#F3E5C8" />
+                </mesh>
+              </group>
+            );
+          })}
 
           {/* North & South dual-post white sightscreens */}
           {[-spec.boundaryRopeRadiusZ - 2.4, spec.boundaryRopeRadiusZ + 2.4].map((sz, idx) => (
@@ -983,7 +1263,7 @@ function PriorityVenueSceneComponent({
             </group>
           ))}
 
-          {/* Giant Stadium LED Scoreboard */}
+          {/* Giant Stadium LED Scoreboard (Dual replay scoreboards for Wankhede) */}
           <group position={[0, 26, scoreboardRadius * spec.aspectZ]}>
             <mesh castShadow>
               <boxGeometry args={[28, 12.5, 1.4]} />
@@ -999,6 +1279,26 @@ function PriorityVenueSceneComponent({
               />
             </mesh>
           </group>
+          {spec.venueId === 'wankhede' && (
+            <group
+              position={[0, 28.5, -scoreboardRadius * spec.aspectZ]}
+              rotation={[0, Math.PI, 0]}
+            >
+              <mesh castShadow>
+                <boxGeometry args={[26, 11.5, 1.4]} />
+                <meshStandardMaterial color="#0B1120" roughness={0.4} metalness={0.7} />
+              </mesh>
+              <mesh position={[0, 0, -0.76]} rotation={[0, Math.PI, 0]}>
+                <planeGeometry args={[24.4, 10.2]} />
+                <meshStandardMaterial
+                  map={textures.scoreboard ?? undefined}
+                  emissive="#FFFFFF"
+                  emissiveMap={textures.scoreboard ?? undefined}
+                  emissiveIntensity={isNight ? 0.95 : 0.45}
+                />
+              </mesh>
+            </group>
+          )}
 
           {/* 4 Panoramic Stair / Elevator Core Towers, Concourse F&B Kiosks & Entry Gate Portals */}
           {perimeterCores.map((core) => (
@@ -1244,7 +1544,7 @@ function PriorityVenueSceneComponent({
                     <meshStandardMaterial color="#64748B" roughness={0.62} metalness={0.35} />
                   </mesh>
 
-                  {/* Wankhede roof exhaust ventilation cowls (coastal breeze extraction feature) */}
+                  {/* Wankhede roof exhaust ventilation cowls + stand fascia name signage */}
                   {spec.venueId === 'wankhede' && stand.hasRoofOverhang && (
                     <mesh
                       position={[
@@ -1256,6 +1556,19 @@ function PriorityVenueSceneComponent({
                       <cylinderGeometry args={[1.2, 1.4, 1.1, 10]} />
                       <meshStandardMaterial color="#64748B" roughness={0.4} metalness={0.75} />
                     </mesh>
+                  )}
+                  {spec.venueId === 'wankhede' && (stand.tier >= 2 || stand.id === 'vijay-merchant') && (
+                    <StandFasciaSign
+                      label={stand.shortLabel}
+                      accentHex={stand.isPavilion ? '#F59E0B' : '#0284C7'}
+                      width={stand.endAngleRad - stand.startAngleRad > 0.3 ? 24 : 16}
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.innerRadiusX - 0.55),
+                        stand.tier === 1 ? stand.baseElevationY + 1.4 : stand.baseElevationY - 0.35,
+                        Math.sin(detail.midTheta) * (stand.innerRadiusX - 0.55) * spec.aspectZ,
+                      ]}
+                      rotationY={-detail.midTheta - Math.PI / 2}
+                    />
                   )}
 
                   {/* Eden Gardens Dr. B.C. Roy Club House arched glazing & fascia */}
@@ -1319,6 +1632,9 @@ function PriorityVenueSceneComponent({
             },
           )}
 
+          {/* Wankhede iconic suspended radial tension cables (pillar-less cantilevered PTFE roof) */}
+          {spec.venueId === 'wankhede' && <WankhedeCantileverCables spec={spec} />}
+
           {/* Read-Only Reused NMS v2 Contoured Molded Chairs + 3-Tier Distance LOD */}
           <InstancedLodChairs
             catalog={seatCatalog}
@@ -1332,6 +1648,7 @@ function PriorityVenueSceneComponent({
           {/* Floodlight Masts: KSCA tapered unipole for Chinnaswamy; 4-chord lattice masts for Eden/Wankhede/HPCA */}
           {towers.map((t) => {
             const isUnipole = spec.venueId === 'chinnaswamy';
+            const isWankhede = spec.venueId === 'wankhede';
             return (
               <group
                 key={`tower-${t.idx}`}
@@ -1355,12 +1672,20 @@ function PriorityVenueSceneComponent({
                 <mesh position={[0, geos.mastHeight + 3.2, 0.9]}>
                   <boxGeometry args={[13.2, 6.4, 1.4]} />
                   <meshStandardMaterial
-                    color="#F8FAFC"
-                    emissive="#E0F2FE"
-                    emissiveIntensity={isNight ? 3.2 : 0.14}
+                    color={isWankhede ? '#FFF8EB' : '#F8FAFC'}
+                    emissive={isWankhede ? '#FFF1D0' : '#E0F2FE'}
+                    emissiveIntensity={isNight ? 3.2 : 0.16}
                     toneMapped={false}
                   />
                 </mesh>
+                {/* Steel LED bank mullions giving realistic grid lamps on Wankhede masts */}
+                {isWankhede &&
+                  [-1.6, 0, 1.6].map((my) => (
+                    <mesh key={my} position={[0, geos.mastHeight + 3.2 + my, 1.65]}>
+                      <boxGeometry args={[13.4, 0.22, 0.14]} />
+                      <meshStandardMaterial color="#1E293B" roughness={0.4} metalness={0.8} />
+                    </mesh>
+                  ))}
                 {isNight && (
                   <mesh position={[0, geos.mastHeight * 0.54, -26]} rotation={[0.92, 0, 0]}>
                     <coneGeometry args={[24, 72, 14, 1, true]} />

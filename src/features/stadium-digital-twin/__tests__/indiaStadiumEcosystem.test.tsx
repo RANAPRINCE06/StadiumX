@@ -29,6 +29,15 @@ import {
 import { computeViewFromSeatRig } from '../seat-view/viewFromSeatEngine';
 import { buildCameraPresetsForStadium } from '../camera/stadiumCameraPresets';
 import {
+  computeHeadLookTarget,
+  createCameraFlyToState,
+  easeInOutCubic,
+  resolveControlsBounds,
+  sampleCameraFlyTo,
+  SEAT_MAX_DISTANCE_METERS,
+  TRANSITION_MAX_DISTANCE_METERS,
+} from '../camera/flyToTransition';
+import {
   buildCantileverCanopyArcGeometry,
   buildDhauladharRangeGeometry,
   buildTerracedStandArcGeometry,
@@ -495,5 +504,161 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
       const actualLookDir = headLookTarget.clone().sub(eyePos).normalize();
       expect(actualLookDir.dot(gazeDir)).toBeGreaterThan(0.9999);
     }
+  });
+
+  it('flies smoothly from current camera pose to seat eye pose without clamping maxDistance mid-flight', () => {
+    expect(easeInOutCubic(0)).toBe(0);
+    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5, 6);
+    expect(easeInOutCubic(1)).toBe(1);
+    expect(easeInOutCubic(0.25)).toBeLessThan(0.25);
+    expect(easeInOutCubic(0.75)).toBeGreaterThan(0.75);
+
+    const seats = buildSeatCatalogForStadium(EDEN_GARDENS_SPEC);
+    const seatA = seats[0];
+    const seatB = seats[Math.floor(seats.length / 2)];
+    const rigA = computeViewFromSeatRig(EDEN_GARDENS_SPEC, seatA);
+    const rigB = computeViewFromSeatRig(EDEN_GARDENS_SPEC, seatB);
+    const overview = buildCameraPresetsForStadium(EDEN_GARDENS_SPEC)[0];
+
+    const startPos = new THREE.Vector3(...overview.position);
+    const startTarget = new THREE.Vector3(...overview.target);
+    const headA = computeHeadLookTarget(rigA.cameraPosition, rigA.lookTarget);
+
+    // 1. Mid-flight bounds MUST stay relaxed so OrbitControls never clamps camera to 0.35 m
+    const midBounds = resolveControlsBounds({
+      inSeatView: true,
+      isTransitioning: true,
+      seatLocked: false,
+    });
+    expect(midBounds.maxDistance).toBe(TRANSITION_MAX_DISTANCE_METERS);
+    expect(midBounds.maxDistance).toBeGreaterThan(100);
+
+    // 2. Arrival bounds engage seat-view head-look clamp (0.35 m) ONLY after arrival
+    const arrivedBounds = resolveControlsBounds({
+      inSeatView: true,
+      isTransitioning: false,
+      seatLocked: true,
+    });
+    expect(arrivedBounds.maxDistance).toBe(SEAT_MAX_DISTANCE_METERS);
+
+    // 3. Enter seat fly-to interpolates smoothly with arc lift, FOV lerp, and exact arrival gaze
+    const enterFly = createCameraFlyToState({
+      kind: 'enter_seat',
+      startPos,
+      startTarget,
+      startFov: overview.fov,
+      endPos: headA.eyePos,
+      endTarget: headA.headLookTarget,
+      endFov: rigA.fov,
+      reducedMotion: false,
+    });
+    expect(enterFly.duration).toBeGreaterThanOrEqual(1.15);
+    expect(enterFly.duration).toBeLessThanOrEqual(1.35);
+
+    const s0 = sampleCameraFlyTo(enterFly, 0);
+    expect(s0.done).toBe(false);
+    expect(s0.position.distanceTo(startPos)).toBeLessThan(1e-6);
+    expect(s0.fov).toBeCloseTo(overview.fov, 5);
+
+    const sMid = sampleCameraFlyTo(enterFly, enterFly.duration * 0.5);
+    expect(sMid.done).toBe(false);
+    const linearMidY = THREE.MathUtils.lerp(startPos.y, headA.eyePos.y, 0.5);
+    expect(sMid.position.y).toBeGreaterThan(linearMidY + 1); // smooth arc lift
+    expect(sMid.fov).toBeCloseTo((overview.fov + rigA.fov) * 0.5, 4);
+
+    const sEnd = sampleCameraFlyTo(enterFly, enterFly.duration);
+    expect(sEnd.done).toBe(true);
+    expect(sEnd.position.distanceTo(headA.eyePos)).toBeLessThan(1e-6);
+    expect(sEnd.target.distanceTo(headA.headLookTarget)).toBeLessThan(1e-6);
+    expect(sEnd.fov).toBeCloseTo(rigA.fov, 5);
+
+    const arrivalGaze = sEnd.target.clone().sub(sEnd.position).normalize();
+    expect(arrivalGaze.dot(headA.gazeDir)).toBeGreaterThan(0.9999);
+
+    // 4. Seat-to-seat switch smoothly moves from Seat A to Seat B with smaller arc lift
+    const headB = computeHeadLookTarget(rigB.cameraPosition, rigB.lookTarget);
+    const switchFly = createCameraFlyToState({
+      kind: 'switch_seat',
+      startPos: headA.eyePos,
+      startTarget: headA.headLookTarget,
+      startFov: rigA.fov,
+      endPos: headB.eyePos,
+      endTarget: headB.headLookTarget,
+      endFov: rigB.fov,
+      reducedMotion: false,
+    });
+    expect(switchFly.arcLift).toBeLessThanOrEqual(4.5);
+    const swEnd = sampleCameraFlyTo(switchFly, switchFly.duration);
+    expect(swEnd.done).toBe(true);
+    expect(swEnd.target.clone().sub(swEnd.position).normalize().dot(headB.gazeDir)).toBeGreaterThan(0.9999);
+
+    // 5. Return fly-out goes cleanly back to saved orbit pose
+    const exitFly = createCameraFlyToState({
+      kind: 'exit_seat',
+      startPos: headB.eyePos,
+      startTarget: headB.headLookTarget,
+      startFov: rigB.fov,
+      endPos: startPos,
+      endTarget: startTarget,
+      endFov: overview.fov,
+      reducedMotion: false,
+    });
+    const exEnd = sampleCameraFlyTo(exitFly, exitFly.duration);
+    expect(exEnd.done).toBe(true);
+    expect(exEnd.position.distanceTo(startPos)).toBeLessThan(1e-6);
+
+    // 6. Reduced motion snaps immediately (0 ms)
+    const reducedFly = createCameraFlyToState({
+      kind: 'enter_seat',
+      startPos,
+      startTarget,
+      startFov: overview.fov,
+      endPos: headA.eyePos,
+      endTarget: headA.headLookTarget,
+      endFov: rigA.fov,
+      reducedMotion: true,
+    });
+    expect(reducedFly.duration).toBe(0);
+    const r0 = sampleCameraFlyTo(reducedFly, 0);
+    expect(r0.done).toBe(true);
+    expect(r0.position.distanceTo(headA.eyePos)).toBeLessThan(1e-6);
+
+    // 7. PriorityVenueScene wires cancellation on OrbitControls onStart & uses fly-to helper
+    const sceneSrc = readFileSync(
+      resolve(process.cwd(), 'src/features/stadium-digital-twin/stadiums/PriorityVenueScene.tsx'),
+      'utf8',
+    );
+    expect(sceneSrc).toContain('sampleCameraFlyTo');
+    expect(sceneSrc).toContain('resolveControlsBounds');
+    expect(sceneSrc).toContain('flyRef.current.active = false');
+  });
+
+  it('configures Wankhede Stadium to exact 33,108 seats across all iconic stands with non-bookable safeguard', () => {
+    const configuredTotal = WANKHEDE_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(33108);
+
+    const catalog = buildSeatCatalogForStadium(WANKHEDE_SPEC);
+    expect(catalog).toHaveLength(33108);
+
+    const standNames = WANKHEDE_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('Garware Pavilion');
+    expect(standNames).toContain('Vijay Merchant Pavilion');
+    expect(standNames).toContain('Sunil Gavaskar Stand');
+    expect(standNames).toContain('Sachin Tendulkar Stand');
+    expect(standNames).toContain('North Stand');
+    expect(standNames).toContain('Dilip Vengsarkar / Divecha Pavilion');
+    expect(standNames).toContain("President's Box & MCA Clubhouse");
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(33108);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Realistic horizontal/block seat color banding (royal blue, sky blue, amber/orange)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(4);
   });
 });

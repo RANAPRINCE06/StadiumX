@@ -55,6 +55,14 @@ import type {
   NmsResolvedGateMarker,
   NmsResolvedSectionOverlay,
 } from '../utils/spatialMappingUtils';
+import {
+  createCameraFlyToState,
+  prefersReducedMotion,
+  sampleCameraFlyTo,
+  TRANSITION_MAX_DISTANCE_METERS,
+  type CameraFlyToState,
+  type CameraTransitionKind,
+} from '../../stadium-digital-twin/camera/flyToTransition';
 
 interface ErrorBoundaryProps {
   onReset?: () => void;
@@ -113,6 +121,15 @@ interface CameraTransitionState {
   position: THREE.Vector3;
   target: THREE.Vector3;
   fov: number;
+  kind: CameraTransitionKind;
+  needsStartCapture: boolean;
+}
+
+interface SavedOrbitPose {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  fov: number;
+  presetId: NmsCameraPresetId;
 }
 
 function computeQuadrantLodsAtPos(
@@ -133,20 +150,32 @@ function computeQuadrantLodsAtPos(
 
 function SmoothCameraController({
   transitionRef,
+  flyRef,
   cameraRef,
   controlsRef,
   interactionMode,
   spectatorRig,
+  presetMinDistance,
+  presetMaxDistance,
+  onSeatArrival,
+  onTransitionStateChange,
 }: {
   transitionRef: MutableRefObject<CameraTransitionState>;
+  flyRef: MutableRefObject<CameraFlyToState | null>;
   cameraRef: MutableRefObject<THREE.PerspectiveCamera | null>;
   controlsRef: MutableRefObject<ComponentRef<typeof OrbitControls> | null>;
   interactionMode: NmsInteractionMode;
   spectatorRig: NmsSpectatorCameraRig | null;
+  presetMinDistance: number;
+  presetMaxDistance: number;
+  onSeatArrival?: () => void;
+  onTransitionStateChange?: (transitioning: boolean) => void;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const offsetVecRef = useRef(new THREE.Vector3());
   const prevCamPosRef = useRef(new THREE.Vector3(Infinity, Infinity, Infinity));
+  const scratchPosRef = useRef(new THREE.Vector3());
+  const scratchTargetRef = useRef(new THREE.Vector3());
 
   useFrame((_, delta) => {
     const state = transitionRef.current;
@@ -154,28 +183,84 @@ function SmoothCameraController({
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
 
-    if (state.active) {
-      const alpha = Math.min(1, Math.max(0.06, delta * 5.2));
-      cam.position.lerp(state.position, alpha);
-      ctrl.target.lerp(state.target, alpha);
-      if (Math.abs(cam.fov - state.fov) > 0.05) {
-        cam.fov = THREE.MathUtils.lerp(cam.fov, state.fov, alpha);
-        cam.updateProjectionMatrix();
-      }
-      ctrl.update();
-      invalidate();
+    if (state.active && state.needsStartCapture) {
+      state.needsStartCapture = false;
+      const reduced = prefersReducedMotion();
+      flyRef.current = createCameraFlyToState({
+        kind: state.kind,
+        startPos: cam.position,
+        startTarget: ctrl.target,
+        startFov: cam.fov,
+        endPos: state.position,
+        endTarget: state.target,
+        endFov: state.fov,
+        reducedMotion: reduced,
+      });
 
-      if (
-        cam.position.distanceTo(state.position) < 0.04 &&
-        ctrl.target.distanceTo(state.target) < 0.04
-      ) {
-        cam.position.copy(state.position);
-        ctrl.target.copy(state.target);
-        cam.fov = state.fov;
+      // Keep bounds relaxed before calling update() so 0.08 clamp never fires on frame 1
+      ctrl.minDistance = 0.08;
+      ctrl.maxDistance = TRANSITION_MAX_DISTANCE_METERS;
+      ctrl.minPolarAngle = 0.05;
+      ctrl.maxPolarAngle = Math.PI * 0.72;
+      onTransitionStateChange?.(!reduced);
+    }
+
+    const fly = flyRef.current;
+    if (state.active && fly && fly.active) {
+      fly.elapsed += Math.min(delta, 0.05);
+      const sample = sampleCameraFlyTo(
+        fly,
+        fly.elapsed,
+        scratchPosRef.current,
+        scratchTargetRef.current,
+      );
+
+      cam.position.copy(sample.position);
+      ctrl.target.copy(sample.target);
+      if (Math.abs(cam.fov - sample.fov) > 0.02) {
+        cam.fov = sample.fov;
         cam.updateProjectionMatrix();
-        ctrl.update();
-        state.active = false;
       }
+
+      if (!sample.done) {
+        ctrl.minDistance = 0.08;
+        ctrl.maxDistance = TRANSITION_MAX_DISTANCE_METERS;
+        ctrl.minPolarAngle = 0.05;
+        ctrl.maxPolarAngle = Math.PI * 0.72;
+        ctrl.update();
+        invalidate();
+        return;
+      }
+
+      cam.position.copy(fly.endPos);
+      ctrl.target.copy(fly.endTarget);
+      cam.fov = fly.endFov;
+      cam.updateProjectionMatrix();
+
+      const arrivedAtSeat =
+        interactionMode === 'spectator_view' &&
+        (fly.kind === 'enter_seat' || fly.kind === 'switch_seat');
+
+      if (arrivedAtSeat) {
+        ctrl.minDistance = 0.08;
+        ctrl.maxDistance = 0.08;
+        ctrl.minPolarAngle = Math.PI * 0.28;
+        ctrl.maxPolarAngle = Math.PI * 0.72;
+        prevCamPosRef.current.copy(cam.position);
+      } else {
+        ctrl.minDistance = presetMinDistance;
+        ctrl.maxDistance = presetMaxDistance;
+        ctrl.minPolarAngle = 0.05;
+        ctrl.maxPolarAngle = Math.PI * 0.495;
+      }
+
+      ctrl.update();
+      state.active = false;
+      fly.active = false;
+      flyRef.current = null;
+      onTransitionStateChange?.(false);
+      if (arrivedAtSeat) onSeatArrival?.();
+      invalidate();
       return;
     }
 
@@ -431,12 +516,19 @@ function NmsArchitectSceneComponent({
 
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
+  const flyRef = useRef<CameraFlyToState | null>(null);
+  const savedOrbitPoseRef = useRef<SavedOrbitPose | null>(null);
+  const wasInSeatViewRef = useRef(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isSeatLocked, setIsSeatLocked] = useState(false);
 
   const transitionRef = useRef<CameraTransitionState>({
     active: false,
     position: new THREE.Vector3(...desiredCamera.position),
     target: new THREE.Vector3(...desiredCamera.target),
     fov: desiredCamera.fov,
+    kind: 'preset',
+    needsStartCapture: false,
   });
 
   const textures = useMemo(() => createNmsProceduralTextures(), []);
@@ -448,13 +540,66 @@ function NmsArchitectSceneComponent({
   }, [textures]);
 
   useEffect(() => {
+    const inSeat = interactionMode === 'spectator_view' && Boolean(spectatorRig);
+    const wasInSeat = wasInSeatViewRef.current;
+
+    if (inSeat) {
+      if (!wasInSeat && cameraRef.current && controlsRef.current) {
+        savedOrbitPoseRef.current = {
+          position: cameraRef.current.position.clone(),
+          target: controlsRef.current.target.clone(),
+          fov: cameraRef.current.fov,
+          presetId: cameraPresetId,
+        };
+      }
+      wasInSeatViewRef.current = true;
+      setIsSeatLocked(false);
+      setIsTransitioning(true);
+      transitionRef.current = {
+        active: true,
+        position: new THREE.Vector3(...desiredCamera.position),
+        target: new THREE.Vector3(...desiredCamera.target),
+        fov: desiredCamera.fov,
+        kind: wasInSeat ? 'switch_seat' : 'enter_seat',
+        needsStartCapture: true,
+      };
+      return;
+    }
+
+    const exitingSeat = wasInSeat;
+    wasInSeatViewRef.current = false;
+    setIsSeatLocked(false);
+
+    const saved = savedOrbitPoseRef.current;
+    const returnToSaved =
+      exitingSeat && saved && !customCameraFocus && saved.presetId === cameraPresetId;
+    if (exitingSeat && !returnToSaved) {
+      savedOrbitPoseRef.current = null;
+    }
+
+    setIsTransitioning(true);
     transitionRef.current = {
       active: true,
-      position: new THREE.Vector3(...desiredCamera.position),
-      target: new THREE.Vector3(...desiredCamera.target),
-      fov: desiredCamera.fov,
+      position: returnToSaved
+        ? saved.position.clone()
+        : new THREE.Vector3(...desiredCamera.position),
+      target: returnToSaved
+        ? saved.target.clone()
+        : new THREE.Vector3(...desiredCamera.target),
+      fov: returnToSaved ? saved.fov : desiredCamera.fov,
+      kind: exitingSeat ? 'exit_seat' : 'preset',
+      needsStartCapture: true,
     };
-  }, [desiredCamera.position, desiredCamera.target, desiredCamera.fov, cameraToken]);
+  }, [
+    interactionMode,
+    spectatorRig,
+    cameraPresetId,
+    customCameraFocus,
+    desiredCamera.position,
+    desiredCamera.target,
+    desiredCamera.fov,
+    cameraToken,
+  ]);
 
   const handleRetryCanvas = useCallback(() => {
     setContextLostMessage(null);
@@ -710,42 +855,66 @@ function NmsArchitectSceneComponent({
           />
 
           <DemandSceneInvalidator
-            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${showCrowdOverlay}:${crowdZones.length}:${selectedCrowdZoneCode ?? ''}:${evacuationRoutePoints.length}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${highlightedSeatWorldPos?.join(',') ?? ''}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
+            trigger={`${cameraPresetId}:${cameraToken}:${interactionMode}:${isTransitioning}:${isSeatLocked}:${lightingMode}:${effectiveLod}:${effectiveQuadrantLods.E}${effectiveQuadrantLods.S}${effectiveQuadrantLods.W}${effectiveQuadrantLods.N}:${selectedZoneId}:${selectedSectorId}:${selectedSeat?.seatId}:${hoveredSeat?.seatId}:${showGateAndSectionOverlay}:${showCrowdOverlay}:${crowdZones.length}:${selectedCrowdZoneCode ?? ''}:${evacuationRoutePoints.length}:${gateMarkers.length}:${selectedGateCode}:${selectedSectionOverlay?.sectionCode}:${highlightedSeatWorldPos?.join(',') ?? ''}:${layers.playingField}${layers.lowerBowlAndSuites}${layers.upperBowlAndFascia}${layers.yColumnsAndFacade}${layers.ptfeRoofAndLedRing}${layers.concourseAndAmenities}${layers.podiumAndCampus}`}
           />
 
           <SmoothCameraController
             transitionRef={transitionRef}
+            flyRef={flyRef}
             cameraRef={cameraRef}
             controlsRef={controlsRef}
             interactionMode={interactionMode}
             spectatorRig={spectatorRig}
+            presetMinDistance={activePreset.minDistance}
+            presetMaxDistance={activePreset.maxDistance}
+            onSeatArrival={() => setIsSeatLocked(true)}
+            onTransitionStateChange={setIsTransitioning}
           />
 
-          <OrbitControls
-            ref={controlsRef}
-            makeDefault
-            enableDamping
-            dampingFactor={0.07}
-            enablePan={interactionMode !== 'spectator_view'}
-            enableZoom={interactionMode !== 'spectator_view'}
-            minDistance={
-              interactionMode === 'spectator_view' ? 0.08 : activePreset.minDistance
-            }
-            maxDistance={
-              interactionMode === 'spectator_view' ? 0.08 : activePreset.maxDistance
-            }
-            minPolarAngle={interactionMode === 'spectator_view' ? Math.PI * 0.28 : 0.05}
-            maxPolarAngle={
-              interactionMode === 'spectator_view' ? Math.PI * 0.72 : Math.PI * 0.495
-            }
-            onStart={() => {
-              transitionRef.current.active = false;
-              setIsOrbitDragging(true);
-            }}
-            onEnd={() => {
-              setIsOrbitDragging(false);
-            }}
-          />
+          {(() => {
+            const seatClampActive =
+              interactionMode === 'spectator_view' && isSeatLocked && !isTransitioning;
+            const relaxBounds = isTransitioning || interactionMode === 'spectator_view';
+            return (
+              <OrbitControls
+                ref={controlsRef}
+                makeDefault
+                enableDamping
+                dampingFactor={0.07}
+                enablePan={!seatClampActive && !isTransitioning}
+                enableZoom={!seatClampActive && !isTransitioning}
+                minDistance={seatClampActive ? 0.08 : relaxBounds ? 0.08 : activePreset.minDistance}
+                maxDistance={
+                  seatClampActive
+                    ? 0.08
+                    : relaxBounds
+                      ? TRANSITION_MAX_DISTANCE_METERS
+                      : activePreset.maxDistance
+                }
+                minPolarAngle={seatClampActive ? Math.PI * 0.28 : 0.05}
+                maxPolarAngle={
+                  seatClampActive
+                    ? Math.PI * 0.72
+                    : relaxBounds
+                      ? Math.PI * 0.72
+                      : Math.PI * 0.495
+                }
+                onStart={() => {
+                  transitionRef.current.active = false;
+                  transitionRef.current.needsStartCapture = false;
+                  if (flyRef.current) {
+                    flyRef.current.active = false;
+                    flyRef.current = null;
+                  }
+                  setIsTransitioning(false);
+                  setIsOrbitDragging(true);
+                }}
+                onEnd={() => {
+                  setIsOrbitDragging(false);
+                }}
+              />
+            );
+          })()}
         </Canvas>
       </div>
     </SceneErrorBoundary>

@@ -46,6 +46,42 @@ export function buildSeatCatalogForStadium(
   return catalog;
 }
 
+const WANKHEDE_BAND_PALETTE = [
+  '#1D4ED8', // royal blue
+  '#2563EB', // cobalt blue
+  '#0284C7', // Mumbai sky blue
+  '#0EA5E9', // bright sky blue
+  '#F59E0B', // warm amber accent
+  '#F97316', // warm orange accent
+] as const;
+
+function resolveSeatColorHex(
+  spec: StadiumArchitecturalSpec,
+  stand: StadiumStandSpec,
+  rowIndex: number,
+  seatIndex: number,
+  seatsPerRow: number,
+): string {
+  if (spec.venueId !== 'wankhede') {
+    return stand.seatColorHex;
+  }
+
+  // Deterministic horizontal & block band palette matching real Wankhede bowl vibrancy
+  const blockIndex = Math.floor((seatIndex / Math.max(1, seatsPerRow)) * 4);
+  if (stand.isPavilion) {
+    // Club/corporate pavilions lean royal/sky blue with subtle amber hospitality row stripe
+    return rowIndex % 5 === 0 ? '#F59E0B' : rowIndex % 2 === 0 ? '#0284C7' : '#1D4ED8';
+  }
+  if (rowIndex % 7 === 3) {
+    return blockIndex % 2 === 0 ? '#F97316' : '#F59E0B';
+  }
+  if (blockIndex % 2 === 0) {
+    return rowIndex % 3 === 0 ? '#0EA5E9' : '#1D4ED8';
+  }
+  const hash = (rowIndex * 31 + seatIndex * 17) % WANKHEDE_BAND_PALETTE.length;
+  return hash === 4 || hash === 5 ? '#0284C7' : WANKHEDE_BAND_PALETTE[hash];
+}
+
 function generateSeatsForStand(
   spec: StadiumArchitecturalSpec,
   stand: StadiumStandSpec,
@@ -94,7 +130,7 @@ function generateSeatsForStand(
         worldPosition: [x, y, z],
         forwardDirection: [fx, 0, fz],
         rotY,
-        colorHex: stand.seatColorHex,
+        colorHex: resolveSeatColorHex(spec, stand, r, s, seatsPerRow),
         hasRoofOverhang: stand.hasRoofOverhang,
         obstructionNote: stand.obstructionNote ?? null,
         provenance: 'ESTIMATED_GEOMETRY',
