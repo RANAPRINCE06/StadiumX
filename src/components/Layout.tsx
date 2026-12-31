@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   Box,
@@ -46,8 +46,8 @@ export const NAV_GROUP_LABELS: Readonly<Record<NavGroupId, string>> = {
 };
 
 /**
- * Primary 5-item Fan Navigation shared identically across desktop top bar
- * and mobile bottom navigation bar.
+ * Primary 5-item Fan Navigation shared identically across desktop floating capsule nav
+ * and mobile bottom dock.
  */
 export const FAN_NAV_ITEMS: readonly NavItemConfig[] = [
   {
@@ -253,6 +253,43 @@ export default function Layout({ children, onLogout }: LayoutProps) {
 
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // Sliding active pill measurement for desktop floating capsule nav
+  const navTrackRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  const activeFanItem = useMemo(
+    () => FAN_NAV_ITEMS.find((item) => item.activeScreens.includes(currentScreen)) ?? null,
+    [currentScreen],
+  );
+
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      if (!activeFanItem) {
+        setPillStyle((prev) => ({ ...prev, ready: false }));
+        return;
+      }
+      const btn = tabRefs.current[activeFanItem.id];
+      const track = navTrackRef.current;
+      if (!btn || !track) return;
+      const trackRect = track.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      setPillStyle({
+        left: btnRect.left - trackRect.left,
+        width: btnRect.width,
+        ready: true,
+      });
+    };
+
+    updatePill();
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [activeFanItem]);
+
   const staffItems = useMemo(
     () => getVisibleStaffItems(activeRole, backendRole, backendSyncStatus),
     [activeRole, backendRole, backendSyncStatus],
@@ -302,7 +339,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
         id: item.id,
         label: item.label,
         description: item.description,
-        icon: <Icon className="w-4 h-4 text-text-secondary" aria-hidden="true" />,
+        icon: <Icon className="w-4 h-4 text-[#94A3B8]" aria-hidden="true" />,
         onSelect: () => navigateToScreen(item.id),
       };
     }),
@@ -312,7 +349,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
             id: 'drill',
             label: 'Local Drill Preview',
             description: 'Simulated local alert overlay',
-            icon: <AlertOctagon className="w-4 h-4 text-[#F43F5E]" aria-hidden="true" />,
+            icon: <AlertOctagon className="w-4 h-4 text-[#EF4444]" aria-hidden="true" />,
             onSelect: () => triggerSimulatedAlert(),
           },
         ]
@@ -322,7 +359,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
           {
             id: 'logout',
             label: 'Sign Out',
-            icon: <LogOut className="w-4 h-4 text-[#FDA4AF]" aria-hidden="true" />,
+            icon: <LogOut className="w-4 h-4 text-[#FCA5A5]" aria-hidden="true" />,
             danger: true,
             onSelect: onLogout,
           },
@@ -336,131 +373,154 @@ export default function Layout({ children, onLogout }: LayoutProps) {
     : `LOCAL: ${activeRole.toUpperCase()}`;
 
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-text-primary flex flex-col overflow-x-clip">
+    <div className="min-h-screen bg-[#06080D] text-[#F8FAFC] flex flex-col overflow-x-clip sx-floodlight-bg">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#10B981] focus:text-[#03140D] focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#10B981] focus:text-[#04130D] focus:font-semibold"
       >
         Skip to content
       </a>
 
       <GlobalAlert />
 
-      {/* Clean Solid Desktop & Mobile Header (#0B0F17, thin border, no heavy glassmorphism) */}
-      <header className="sticky top-0 z-40 h-16 bg-[#0B0F17] border-b border-white/10 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-        {/* Left: Compact brand mark + wordmark */}
-        <button
-          type="button"
-          onClick={() => navigateToScreen('home')}
-          className="inline-flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] rounded-lg px-1 shrink-0 cursor-pointer"
-          aria-label="StadiumX Home"
-        >
-          <StadiumXLogo variant="compact" size="xs" decorative />
-        </button>
+      {/* Broadcast Editorial Header with Floating Centered Capsule Nav */}
+      <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 pt-3 pb-2 pointer-events-none">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
+          {/* Left: Compact Brand Capsule */}
+          <button
+            type="button"
+            onClick={() => navigateToScreen('home')}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/[0.10] bg-[#101622]/85 backdrop-blur-md px-3.5 py-2 shadow-lg hover:border-[#10B981]/40 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] shrink-0 cursor-pointer"
+            aria-label="StadiumX Home"
+          >
+            <StadiumXLogo variant="compact" size="xs" decorative />
+          </button>
 
-        {/* Center: 5 Fan Navigation items (desktop) */}
-        <nav
-          aria-label="Primary navigation"
-          className="hidden lg:flex items-center gap-1"
-        >
-          {FAN_NAV_ITEMS.map((item) => {
-            const isActive = item.activeScreens.includes(currentScreen);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => navigateToScreen(item.id)}
-                className={cn(
-                  'px-3.5 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer',
-                  isActive
-                    ? 'bg-[#10B981]/15 text-[#6EE7B7]'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.06]',
-                )}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+          {/* Center: Floating Centered Capsule Nav with Sliding Emerald Pill */}
+          <nav
+            aria-label="Primary navigation"
+            className="pointer-events-auto hidden lg:flex items-center rounded-full border border-white/[0.12] bg-[#101622]/88 backdrop-blur-xl p-1.5 shadow-[0_14px_40px_-18px_rgba(0,0,0,0.9)]"
+          >
+            <div ref={navTrackRef} className="relative flex items-center gap-0.5">
+              {/* Sliding active pill indicator */}
+              {pillStyle.ready && (
+                <span
+                  aria-hidden="true"
+                  className="sx-pill-glide pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-[#10B981] shadow-[0_6px_20px_-6px_rgba(16,185,129,0.7)]"
+                  style={{
+                    width: `${pillStyle.width}px`,
+                    transform: `translate3d(${pillStyle.left}px, 0, 0)`,
+                  }}
+                />
+              )}
 
-        {/* Right: Role-gated Staff dropdown + Account menu (desktop) / Compact Menu icon (mobile) */}
-        <div className="flex items-center gap-2 shrink-0">
-          {staffItems.length > 0 && (
+              {FAN_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = item.activeScreens.includes(currentScreen);
+                return (
+                  <button
+                    key={item.id}
+                    ref={(el) => {
+                      tabRefs.current[item.id] = el;
+                    }}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => navigateToScreen(item.id)}
+                    className={cn(
+                      'relative z-10 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold tracking-tight transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer whitespace-nowrap',
+                      isActive
+                        ? pillStyle.ready
+                          ? 'text-[#04130D]'
+                          : 'bg-[#10B981] text-[#04130D]'
+                        : 'text-[#94A3B8] hover:text-[#F8FAFC]',
+                    )}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          {/* Right: Role-Gated Staff Capsule + Compact Account Popover */}
+          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
+            {staffItems.length > 0 && (
+              <DropdownMenu
+                triggerLabel="Staff"
+                align="right"
+                className="hidden lg:inline-block"
+                triggerContent={
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FCD34D]">
+                    <Shield className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+                    <span>Staff</span>
+                  </span>
+                }
+                items={staffItems.map((item) => {
+                  const Icon = item.icon;
+                  return {
+                    id: item.id,
+                    label: item.label,
+                    description: item.description,
+                    icon: <Icon className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />,
+                    onSelect: () => navigateToScreen(item.id),
+                  };
+                })}
+              />
+            )}
+
             <DropdownMenu
-              triggerLabel="Staff"
+              triggerLabel="Account menu"
               align="right"
               className="hidden lg:inline-block"
               triggerContent={
-                <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#FCD34D]">
-                  <Shield className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />
-                  <span>Staff</span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="w-6 h-6 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#6EE7B7] flex items-center justify-center text-[11px] font-bold">
+                    {userInitial}
+                  </span>
+                  <span className="text-xs font-medium text-[#F8FAFC] max-w-24 truncate">
+                    {user?.displayName || 'Account'}
+                  </span>
                 </span>
               }
-              items={staffItems.map((item) => {
-                const Icon = item.icon;
-                return {
-                  id: item.id,
-                  label: item.label,
-                  description: item.description,
-                  icon: <Icon className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />,
-                  onSelect: () => navigateToScreen(item.id),
-                };
-              })}
+              items={accountDropdownItems}
             />
-          )}
 
-          <DropdownMenu
-            triggerLabel="Account menu"
-            align="right"
-            className="hidden lg:inline-block"
-            triggerContent={
-              <span className="inline-flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-[#10B981]/20 text-[#6EE7B7] flex items-center justify-center text-xs font-bold">
-                  {userInitial}
-                </span>
-                <span className="text-sm font-medium text-text-primary max-w-28 truncate">
-                  {user?.displayName || 'Account'}
-                </span>
-              </span>
-            }
-            items={accountDropdownItems}
-          />
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Open menu"
-            aria-expanded={menuOpen}
-            className="lg:hidden w-9 h-9 rounded-lg border border-white/10 bg-[#111827] hover:bg-[#1A2333] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
-          >
-            <Menu className="w-4 h-4" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              className="lg:hidden w-10 h-10 rounded-full border border-white/[0.12] bg-[#101622]/90 backdrop-blur-md hover:bg-[#151D2E] flex items-center justify-center text-[#CBD5E1] hover:text-[#F8FAFC] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+            >
+              <Menu className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Compact Mobile Slide-Over Menu (Staff + Account only — no 17-item sidebar) */}
+      {/* Compact Mobile Slide-Over Menu (Staff + Account only) */}
       {menuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex justify-end">
           <div
-            className="absolute inset-0 bg-black/70"
+            className="absolute inset-0 bg-[#030508]/75 backdrop-blur-xs"
             onClick={() => setMenuOpen(false)}
             aria-hidden="true"
           />
 
           <aside
             aria-label="Staff and account menu"
-            className="relative z-10 w-72 max-w-[85vw] h-full bg-[#0B0F17] border-l border-white/10 flex flex-col"
+            className="anim-drawer-in relative z-10 w-72 max-w-[85vw] h-full bg-[#101622] border-l border-white/[0.10] flex flex-col shadow-2xl"
           >
-            <div className="h-16 px-4 border-b border-white/10 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-text-primary truncate">
+            <div className="h-16 px-4 border-b border-white/[0.08] flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-[#F8FAFC] truncate">
                 {screenMeta.title}
               </span>
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close menu"
-                className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
+                className="p-2 rounded-full text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -469,7 +529,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
             <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
               {staffItems.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="px-3 text-xs font-semibold uppercase tracking-wider text-[#FCD34D]">
+                  <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#F59E0B]">
                     {NAV_GROUP_LABELS.operations}
                   </p>
                   {staffCoreItems.map((item) => {
@@ -482,10 +542,10 @@ export default function Layout({ children, onLogout }: LayoutProps) {
                         aria-current={isActive ? 'page' : undefined}
                         onClick={() => navigateToScreen(item.id)}
                         className={cn(
-                          'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer',
+                          'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer',
                           isActive
-                            ? 'bg-[#F59E0B]/15 text-[#FDE68A] font-medium'
-                            : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.06]',
+                            ? 'bg-[#F59E0B]/15 text-[#FCD34D] font-medium'
+                            : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
                         )}
                       >
                         <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -496,7 +556,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
 
                   {staffDataItems.length > 0 && (
                     <div className="pt-2 space-y-1">
-                      <p className="px-3 text-[11px] font-medium uppercase tracking-wider text-text-secondary">
+                      <p className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#64748B]">
                         Advanced Data Tools
                       </p>
                       {staffDataItems.map((item) => {
@@ -509,10 +569,10 @@ export default function Layout({ children, onLogout }: LayoutProps) {
                             aria-current={isActive ? 'page' : undefined}
                             onClick={() => navigateToScreen(item.id)}
                             className={cn(
-                              'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors cursor-pointer',
+                              'w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer',
                               isActive
-                                ? 'bg-[#F59E0B]/15 text-[#FDE68A] font-medium'
-                                : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.06]',
+                                ? 'bg-[#F59E0B]/15 text-[#FCD34D] font-medium'
+                                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
                             )}
                           >
                             <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -526,7 +586,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
               )}
 
               <div className="space-y-1.5">
-                <p className="px-3 text-xs font-semibold uppercase tracking-wider text-text-secondary">
+                <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   {NAV_GROUP_LABELS.account}
                 </p>
                 {ACCOUNT_NAV_ITEMS.map((item) => {
@@ -539,10 +599,10 @@ export default function Layout({ children, onLogout }: LayoutProps) {
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => navigateToScreen(item.id)}
                       className={cn(
-                        'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors cursor-pointer',
+                        'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer',
                         isActive
                           ? 'bg-[#10B981]/15 text-[#6EE7B7] font-medium'
-                          : 'text-text-secondary hover:text-text-primary hover:bg-white/[0.06]',
+                          : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
                       )}
                     >
                       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -553,16 +613,16 @@ export default function Layout({ children, onLogout }: LayoutProps) {
               </div>
             </div>
 
-            <div className="p-3 border-t border-white/10 space-y-2">
+            <div className="p-3 border-t border-white/[0.08] space-y-2">
               <div className="flex items-center gap-3 px-2 py-1.5">
-                <span className="w-8 h-8 rounded-full bg-[#10B981]/20 text-[#6EE7B7] flex items-center justify-center text-xs font-bold shrink-0">
+                <span className="w-8 h-8 rounded-full bg-[#10B981]/20 border border-[#10B981]/40 text-[#6EE7B7] flex items-center justify-center text-xs font-bold shrink-0">
                   {userInitial}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-text-primary truncate">
+                  <p className="text-xs font-semibold text-[#F8FAFC] truncate">
                     {user?.displayName || 'Supporter'}
                   </p>
-                  <p className="text-[11px] font-mono text-text-secondary truncate">
+                  <p className="text-[11px] font-mono text-[#64748B] truncate">
                     {roleLabel}
                   </p>
                 </div>
@@ -572,7 +632,7 @@ export default function Layout({ children, onLogout }: LayoutProps) {
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium text-[#FDA4AF] bg-[#F43F5E]/10 hover:bg-[#F43F5E]/20 border border-[#F43F5E]/25 transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-full text-xs font-medium text-[#FCA5A5] bg-[#EF4444]/10 hover:bg-[#EF4444]/20 border border-[#EF4444]/25 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Sign Out</span>
@@ -584,29 +644,31 @@ export default function Layout({ children, onLogout }: LayoutProps) {
       )}
 
       {/* Main Content Canvas */}
-      <main id="main-content" className="flex-1 w-full pb-20 lg:pb-10">
-        <div className="w-full max-w-[1440px] mx-auto">
-          {children}
-        </div>
+      <main id="main-content" className="flex-1 w-full pb-24 lg:pb-8">
+        <div className="w-full max-w-[1440px] mx-auto">{children}</div>
       </main>
 
-      {/* Clean Footer preserving non-bookable estimated disclaimer */}
-      <footer className="hidden lg:block border-t border-white/10 bg-[#0B0F17] px-8 py-4">
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4 text-xs text-text-secondary">
-          <div className="flex items-center gap-2">
+      {/* Slim Non-Bookable Footer Strip */}
+      <footer className="hidden lg:block border-t border-white/[0.07] bg-[#06080D]/90 px-8 py-3">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4 text-[11px] text-[#64748B]">
+          <div className="flex items-center gap-2 text-[#94A3B8]">
             <StadiumXLogo variant="icon" size="xs" decorative />
-            <span>StadiumX</span>
+            <span className="font-medium tracking-tight">StadiumX</span>
+            <span className="text-white/15">•</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
+              Cricket Digital Twin Platform
+            </span>
           </div>
-          <span>
+          <span className="text-[#FCD34D]/90">
             3D geometry and seat views are estimated previews — NOT official bookable inventory.
           </span>
         </div>
       </footer>
 
-      {/* Clean 5-Tab Mobile Bottom Bar matching Fan Navigation */}
+      {/* Floating 5-Tab Mobile Bottom Dock */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[#0B0F17] border-t border-white/10 px-1 flex items-center justify-around"
+        className="lg:hidden fixed bottom-3 inset-x-3 z-40 rounded-2xl border border-white/[0.12] bg-[#101622]/94 backdrop-blur-xl px-1.5 py-1.5 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.95)] flex items-center justify-around"
       >
         {FAN_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -618,14 +680,22 @@ export default function Layout({ children, onLogout }: LayoutProps) {
               aria-current={isActive ? 'page' : undefined}
               onClick={() => navigateToScreen(item.id)}
               className={cn(
-                'flex flex-col items-center justify-center gap-1 min-w-0 flex-1 py-1.5 rounded-lg transition-colors cursor-pointer',
-                isActive ? 'text-[#34D399]' : 'text-text-secondary hover:text-text-primary',
+                'relative flex flex-col items-center justify-center gap-0.5 min-w-0 flex-1 py-1.5 rounded-xl transition-all duration-200 cursor-pointer',
+                isActive
+                  ? 'bg-[#10B981]/18 text-[#6EE7B7]'
+                  : 'text-[#64748B] hover:text-[#F8FAFC]',
               )}
             >
               <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="text-[11px] font-medium truncate max-w-full">
+              <span className="text-[10px] font-semibold truncate max-w-full">
                 {item.shortLabel ?? item.label}
               </span>
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="w-1 h-1 rounded-full bg-[#10B981] mt-0.5"
+                />
+              )}
             </button>
           );
         })}

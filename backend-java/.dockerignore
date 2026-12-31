@@ -1,0 +1,12 @@
+target/
+var/
+.env
+.env.*
+!.env.example
+*.bak
+backend-*.txt
+*.log
+.git/
+.mvn/
+mvnw.cmd
+docker-compose.yml

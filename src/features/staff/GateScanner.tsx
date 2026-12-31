@@ -383,7 +383,7 @@ export default function GateScanner({
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="scan" selectedStadium={effectiveStadium} />
 
-      <SurfaceCard tone="elevated" padding="lg" className="bg-[#131926] border-white/10">
+      <SurfaceCard tone="elevated" padding="lg" className="bg-[#101622] border-white/[0.10] sx-reveal">
         <PageHeader
           eyebrow="Staff Operations"
           title="Staff Gate Validation Terminal"
@@ -391,18 +391,18 @@ export default function GateScanner({
           badge={
             <div className="flex flex-wrap items-center gap-2">
               <StadiumXLogo variant="icon" size="xs" decorative />
-              <StatusBadge tone="info" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
+              <StatusBadge tone="success" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
                 Gate Scanner
               </StatusBadge>
             </div>
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <div className="rounded-lg border border-white/10 bg-[#0B0F17] px-3.5 py-2 text-left lg:text-right shrink-0">
-                <span className="text-[10px] font-mono text-text-secondary block uppercase tracking-wider">
+              <div className="rounded-2xl border border-white/[0.10] bg-[#06080D]/80 px-3.5 py-2 text-left lg:text-right shrink-0">
+                <span className="text-[10px] font-mono text-[#64748B] block uppercase tracking-wider">
                   Gate Context
                 </span>
-                <span className="text-[#34D399] font-mono font-semibold text-xs">
+                <span className="text-[#34D399] font-mono font-semibold text-xs tabular-nums">
                   {effectiveStadium?.code ?? 'NO VENUE'} · {selectedGateCode || 'UNASSIGNED'}
                 </span>
               </div>
@@ -501,14 +501,24 @@ export default function GateScanner({
 
             {cameraStatus === 'active' ? (
               <div className="space-y-3">
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  aria-label="Live QR camera feed"
-                  className="w-full h-48 rounded-2xl bg-surface-primary border border-[#10B981]/40 object-cover"
-                />
+                <div className="relative rounded-2xl overflow-hidden border border-[#10B981]/50 bg-[#06080D]">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    aria-label="Live QR camera feed"
+                    className="w-full h-52 object-cover"
+                  />
+                  {/* Corner Reticle Brackets + Animated Laser Sweep */}
+                  <div className="pointer-events-none absolute inset-6" aria-hidden="true">
+                    <span className="absolute top-0 left-0 h-5 w-5 border-t-2 border-l-2 border-[#10B981] rounded-tl-md" />
+                    <span className="absolute top-0 right-0 h-5 w-5 border-t-2 border-r-2 border-[#10B981] rounded-tr-md" />
+                    <span className="absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-[#10B981] rounded-bl-md" />
+                    <span className="absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-[#10B981] rounded-br-md" />
+                    <span className="sx-scan-sweep" />
+                  </div>
+                </div>
                 <Button
                   variant="danger"
                   size="sm"
@@ -519,18 +529,18 @@ export default function GateScanner({
                 </Button>
               </div>
             ) : (
-              <SurfaceCard
-                tone="subtle"
-                padding="sm"
-                className="border-dashed flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
+              <div className="relative overflow-hidden rounded-2xl border border-dashed border-[#10B981]/35 bg-[#06080D]/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                {/* Animated reticle preview even on standby */}
                 <div className="flex items-start gap-3">
-                  {cameraStatus === 'denied' || cameraStatus === 'unavailable' ? (
-                    <CameraOff className="w-5 h-5 text-[#FFB547] shrink-0 mt-0.5" aria-hidden="true" />
-                  ) : (
-                    <Camera className="w-5 h-5 text-text-secondary shrink-0 mt-0.5" aria-hidden="true" />
-                  )}
-                  <p className="text-xs text-text-secondary leading-relaxed">
+                  <div className="relative h-12 w-12 shrink-0 rounded-xl border border-[#10B981]/40 bg-[#101622] flex items-center justify-center overflow-hidden">
+                    {cameraStatus === 'denied' || cameraStatus === 'unavailable' ? (
+                      <CameraOff className="w-5 h-5 text-[#F59E0B]" aria-hidden="true" />
+                    ) : (
+                      <Camera className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
+                    )}
+                    <span className="sx-scan-sweep" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs text-[#94A3B8] leading-relaxed">
                     {cameraNote ||
                       'Camera preview is on standby. Activate optical reader or paste scanned QR JSON / credential below.'}
                   </p>
@@ -546,7 +556,7 @@ export default function GateScanner({
                 >
                   {cameraStatus === 'requesting' ? 'Requesting...' : 'Enable Camera'}
                 </Button>
-              </SurfaceCard>
+              </div>
             )}
 
             {cameraStatus === 'active' && cameraNote && (
@@ -668,27 +678,27 @@ export default function GateScanner({
             />
 
             {scanResult ? (
-              <div className="space-y-4">
+              <div className="space-y-4 sx-sheet-up">
                 <div
                   role="status"
-                  className={`rounded-xl border-2 px-5 py-4 flex items-center justify-between gap-4 ${
+                  className={`rounded-2xl border-2 px-5 py-5 flex items-center justify-between gap-4 shadow-xl ${
                     scanResult.outcomeKind === 'valid'
-                      ? 'bg-[#10B981]/15 border-[#10B981] text-[#6EE7B7]'
-                      : 'bg-rose-500/15 border-rose-500 text-rose-200'
+                      ? 'bg-[#10B981]/18 border-[#10B981] text-[#A7F3D0] shadow-[0_14px_34px_-16px_rgba(16,185,129,0.55)]'
+                      : 'bg-[#EF4444]/18 border-[#EF4444] text-[#FECACA] shadow-[0_14px_34px_-16px_rgba(239,68,68,0.55)]'
                   }`}
                 >
                   <div>
-                    <p className="text-xl font-bold tracking-wide uppercase">
+                    <p className="text-2xl font-extrabold tracking-wide uppercase">
                       {scanResult.outcomeKind === 'valid' ? 'Entry Allowed' : 'Entry Rejected'}
                     </p>
-                    <p className="text-xs opacity-90 mt-0.5">
+                    <p className="text-xs opacity-90 mt-1 font-mono">
                       {scanResult.headline} — {scanResult.rawResult.ticketCode ?? 'REJECTED'}
                     </p>
                   </div>
                   {scanResult.outcomeKind === 'valid' ? (
-                    <CheckCircle2 className="w-8 h-8 shrink-0" aria-hidden="true" />
+                    <CheckCircle2 className="w-10 h-10 shrink-0 text-[#34D399]" aria-hidden="true" />
                   ) : (
-                    <AlertOctagon className="w-8 h-8 shrink-0" aria-hidden="true" />
+                    <AlertOctagon className="w-10 h-10 shrink-0 text-[#F87171]" aria-hidden="true" />
                   )}
                 </div>
 

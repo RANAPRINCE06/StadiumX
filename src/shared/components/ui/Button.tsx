@@ -7,15 +7,15 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   primary:
-    'bg-[#10B981] text-[#03140D] font-semibold hover:bg-[#34D399] active:bg-[#059669] shadow-[0_8px_24px_-8px_rgba(16,185,129,0.5)] border border-[#34D399]/50',
+    'bg-[#10B981] text-[#04130D] font-semibold hover:bg-[#34D399] active:scale-[0.98] border border-[#34D399]/30 shadow-[0_8px_22px_-12px_rgba(16,185,129,0.65)]',
   secondary:
-    'bg-[#141923] text-[#F4F7FB] border border-white/[0.12] hover:border-[#10B981]/50 hover:bg-[#1B2230]',
+    'bg-[#151D2E] text-[#F8FAFC] border border-white/[0.10] hover:border-[#10B981]/45 hover:bg-[#1D2840] active:scale-[0.98]',
   ghost:
-    'bg-transparent text-text-secondary border border-transparent hover:text-text-primary hover:bg-white/[0.06] hover:border-white/[0.1]',
+    'bg-transparent text-[#94A3B8] border border-transparent hover:text-[#F8FAFC] hover:bg-white/[0.06] hover:border-white/[0.08] active:scale-[0.98]',
   danger:
-    'bg-[#F43F5E]/15 text-[#FDA4AF] border border-[#F43F5E]/40 hover:bg-[#F43F5E]/25 hover:text-white',
+    'bg-[#EF4444]/15 text-[#FCA5A5] border border-[#EF4444]/35 hover:bg-[#EF4444]/25 hover:text-white active:scale-[0.98]',
   violet:
-    'bg-[#F59E0B]/15 text-[#FDE68A] border border-[#F59E0B]/40 hover:bg-[#F59E0B]/25 hover:text-white',
+    'bg-[#F59E0B]/15 text-[#FCD34D] border border-[#F59E0B]/35 hover:bg-[#F59E0B]/25 hover:text-white active:scale-[0.98]',
 };
 
 const SIZE_CLASSES: Readonly<Record<ButtonSize, string>> = {
@@ -63,7 +63,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center font-headline tracking-tight transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-midnight disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
+        'inline-flex items-center justify-center font-headline tracking-tight transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06080D] disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         fullWidth && 'w-full',
@@ -107,7 +107,7 @@ export function IconButton({
       disabled={Boolean(disabled || loading)}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-midnight disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
+        'inline-flex items-center justify-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06080D] disabled:opacity-45 disabled:pointer-events-none select-none cursor-pointer',
         VARIANT_CLASSES[variant],
         ICON_SIZE_CLASSES[size],
         className,

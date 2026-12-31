@@ -14,11 +14,17 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(
+        name = "stadiumx.assets.storage.provider",
+        havingValue = "LOCAL_FS",
+        matchIfMissing = true
+)
 public class LocalFilesystemVenue3DAssetStorage implements Venue3DAssetStorageProvider {
 
     public static final String PROVIDER_ID = "LOCAL_FS";

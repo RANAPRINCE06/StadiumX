@@ -3,13 +3,15 @@ import {
   AlertTriangle,
   Box,
   Building2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   FlaskConical,
   Info,
   List,
   ShieldCheck,
-  X,
 } from 'lucide-react';
+import { Badge, Button as UiButton, Card, Drawer } from '@/components/ui';
 import { INDIA_STADIUM_REGISTRY } from '@/features/stadium-digital-twin/registry/indiaStadiumRegistry';
 import { useNavigationGraphNodes } from '@/features/navigation/hooks/useNavigationData';
 import { DigitalTwinLoadingState } from '@/features/digital-twin/components/DigitalTwinLoadingState';
@@ -109,6 +111,7 @@ export default function VenueExplorer() {
   const [selectedAtlasVenueId, setSelectedAtlasVenueId] = useState<string | null>(null);
   const [isModelInfoOpen, setIsModelInfoOpen] = useState(false);
   const [isVenueDrawerOpen, setIsVenueDrawerOpen] = useState(false);
+  const [isTopBarCollapsed, setIsTopBarCollapsed] = useState(false);
   const [venueSearch, setVenueSearch] = useState('');
   const [defaultShowCrowdOverlay, setDefaultShowCrowdOverlay] = useState(false);
   const [defaultShowFanOverlay, setDefaultShowFanOverlay] = useState(false);
@@ -171,6 +174,7 @@ export default function VenueExplorer() {
         venueExplorerContext.preferArchitectTwin &&
         venueExplorerContext.initialViewMode === '3d'
       ) {
+        setIsIndiaAtlasOpen(false);
         setIsStandaloneReferenceOpen(false);
         setIsArchitectTwinOpen(true);
         setDefaultShowCrowdOverlay(Boolean(venueExplorerContext.initialShowCrowdOverlay));
@@ -180,12 +184,29 @@ export default function VenueExplorer() {
       venueExplorerContext.stadiumCode === 'NMS-AHM' &&
       venueExplorerContext.initialViewMode === '3d'
     ) {
+      setIsIndiaAtlasOpen(false);
       if (venueExplorerContext.preferArchitectTwin) {
         setIsStandaloneReferenceOpen(false);
         setIsArchitectTwinOpen(true);
       } else {
         setIsArchitectTwinOpen(false);
         setIsStandaloneReferenceOpen(true);
+      }
+    } else if (
+      venueExplorerContext.stadiumCode &&
+      venueExplorerContext.initialViewMode === '3d'
+    ) {
+      const registryMatch = INDIA_STADIUM_REGISTRY.find(
+        (v) =>
+          v.code.toUpperCase() === venueExplorerContext.stadiumCode!.toUpperCase() &&
+          v.modelStatus === '3D_READY',
+      );
+      if (registryMatch) {
+        setIsStandaloneReferenceOpen(false);
+        setIsArchitectTwinOpen(false);
+        setIsV3TwinOpen(false);
+        setSelectedAtlasVenueId(registryMatch.id);
+        setIsIndiaAtlasOpen(true);
       }
     }
     if (venueExplorerContext.initialViewMode) {
@@ -334,69 +355,138 @@ export default function VenueExplorer() {
     isIndiaAtlasOpen;
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 pt-5 pb-12 space-y-4">
-      <PageHeader
-        title="Explore 3D"
-        description="Inspect cricket stadiums in interactive 3D and preview estimated seat sightlines."
-        badge={
-          <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
-            Estimated 3D model / seat preview — NOT official bookable inventory
-          </StatusBadge>
-        }
-        actions={
-          <>
-            <Button
+    <div className="relative w-full min-h-[calc(100dvh-5rem)] px-2 sm:px-4 pt-1 pb-6 space-y-2.5 bg-[#06080D]">
+      {/* Collapsible Floating Top Stadium Bar */}
+      {isTopBarCollapsed ? (
+        <div className="sx-reveal sticky top-[4.5rem] z-30 flex items-center justify-between gap-2 px-1">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#101622]/90 backdrop-blur-xl px-3 py-1.5 shadow-xl">
+            <span className="h-2 w-2 rounded-full bg-[#10B981]" aria-hidden="true" />
+            <span className="text-xs font-semibold text-[#F8FAFC]">Explore 3D</span>
+            <Badge tone="amber">ESTIMATED — NON-BOOKABLE</Badge>
+            <button
+              type="button"
+              onClick={() => setIsTopBarCollapsed(false)}
+              aria-expanded={false}
+              className="inline-flex items-center gap-1 rounded-full bg-[#151D2E] hover:bg-[#1D2840] border border-white/[0.10] px-2.5 py-0.5 text-[11px] font-medium text-[#6EE7B7] cursor-pointer transition-colors"
+            >
+              <span>Show Bar</span>
+              <ChevronDown className="w-3 h-3" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : (
+      <div className="sx-reveal sticky top-[4.5rem] z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.10] bg-[#101622]/90 backdrop-blur-xl px-3 py-2 shadow-xl">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="text-sm font-bold text-[#F8FAFC] whitespace-nowrap px-1">
+            Explore 3D
+          </h1>
+          <div className="hidden xl:flex items-center gap-1 overflow-x-auto no-scrollbar">
+            {ready3DVenues.map((venue) => {
+              const isNms = venue.code === 'NMS-AHM';
+              const isSelected = isNms
+                ? isArchitectTwinOpen || isV3TwinOpen || isStandaloneReferenceOpen
+                : isIndiaAtlasOpen && selectedAtlasVenueId === venue.id;
+              return (
+                <button
+                  key={venue.id}
+                  type="button"
+                  onClick={() => {
+                    setContextWarning(null);
+                    if (isNms) {
+                      setIsIndiaAtlasOpen(false);
+                      setIsStandaloneReferenceOpen(false);
+                      setIsV3TwinOpen(false);
+                      setIsArchitectTwinOpen(true);
+                    } else {
+                      setIsStandaloneReferenceOpen(false);
+                      setIsArchitectTwinOpen(false);
+                      setIsV3TwinOpen(false);
+                      setSelectedAtlasVenueId(venue.id);
+                      setIsIndiaAtlasOpen(true);
+                    }
+                  }}
+                  className={cn(
+                    'shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-all duration-150 cursor-pointer whitespace-nowrap',
+                    isSelected
+                      ? 'bg-[#10B981] text-[#04130D] font-semibold shadow-[0_6px_16px_-6px_rgba(16,185,129,0.65)]'
+                      : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
+                  )}
+                >
+                  {venue.officialName}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone="amber" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
+            <span className="hidden sm:inline">Estimated 3D model / seat preview — NOT official bookable inventory</span>
+            <span className="sm:hidden">Estimated — Non-Bookable</span>
+          </Badge>
+
+          <UiButton
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsVenueDrawerOpen(true)}
+            leftIcon={<List className="w-3.5 h-3.5" aria-hidden="true" />}
+          >
+            All Venues ({INDIA_STADIUM_REGISTRY.length})
+          </UiButton>
+
+          <UiButton
+            variant={isModelInfoOpen ? 'primary' : 'secondary'}
+            size="sm"
+            aria-expanded={isModelInfoOpen}
+            onClick={() => setIsModelInfoOpen((open) => !open)}
+            leftIcon={<Info className="w-3.5 h-3.5" aria-hidden="true" />}
+          >
+            Model Info
+          </UiButton>
+
+          {navEligibility.canOpenPublicNavigation && (
+            <UiButton
               variant="secondary"
               size="sm"
-              onClick={() => setIsVenueDrawerOpen(true)}
-              leftIcon={<List className="w-3.5 h-3.5" aria-hidden="true" />}
+              onClick={() => handleOpenNavigation(false)}
+              leftIcon={<Compass className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
             >
-              All Venues ({INDIA_STADIUM_REGISTRY.length})
-            </Button>
+              {navEligibility.primaryActionLabel}
+            </UiButton>
+          )}
 
-            <Button
-              variant={isModelInfoOpen ? 'primary' : 'secondary'}
+          {navEligibility.canOpenOperatorSimulation && (
+            <UiButton
+              variant="ghost"
               size="sm"
-              aria-expanded={isModelInfoOpen}
-              onClick={() => setIsModelInfoOpen((open) => !open)}
-              leftIcon={<Info className="w-3.5 h-3.5" aria-hidden="true" />}
+              onClick={() => handleOpenNavigation(true)}
+              leftIcon={<FlaskConical className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />}
             >
-              Model Info
-            </Button>
+              Simulate
+            </UiButton>
+          )}
 
-            {navEligibility.canOpenPublicNavigation && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => handleOpenNavigation(false)}
-                leftIcon={<Compass className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
-              >
-                {navEligibility.primaryActionLabel}
-              </Button>
-            )}
+          <button
+            type="button"
+            onClick={() => setIsTopBarCollapsed(true)}
+            aria-label="Collapse stadium bar"
+            aria-expanded={true}
+            className="inline-flex items-center justify-center h-8 w-8 rounded-full border border-white/[0.10] bg-[#151D2E] text-[#94A3B8] hover:text-[#F8FAFC] hover:border-[#10B981]/40 transition-colors cursor-pointer"
+          >
+            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      )}
 
-            {navEligibility.canOpenOperatorSimulation && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleOpenNavigation(true)}
-                leftIcon={<FlaskConical className="w-3.5 h-3.5 text-[#FFB547]" aria-hidden="true" />}
-                className="border border-[#FFB547]/40 text-[#FFD796] hover:bg-[#FFB547]/15"
-              >
-                Operator Simulation
-              </Button>
-            )}
-          </>
-        }
-      />
-
-      {/* Simple 5-venue 3D quick switcher */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      {/* Responsive Mobile/Tablet Stadium Switcher Strip */}
+      {!isTopBarCollapsed && (
+      <div className="flex xl:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
         {ready3DVenues.map((venue) => {
           const isNms = venue.code === 'NMS-AHM';
           const isSelected = isNms
             ? isArchitectTwinOpen || isV3TwinOpen || isStandaloneReferenceOpen
-            : isIndiaAtlasOpen;
+            : isIndiaAtlasOpen && selectedAtlasVenueId === venue.id;
           return (
             <button
               key={venue.id}
@@ -417,10 +507,10 @@ export default function VenueExplorer() {
                 }
               }}
               className={cn(
-                'shrink-0 px-3.5 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
+                'shrink-0 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap',
                 isSelected
-                  ? 'bg-[#10B981]/15 border-[#10B981]/50 text-[#6EE7B7]'
-                  : 'bg-[#131926] border-white/10 text-slate-300 hover:border-white/25 hover:text-white',
+                  ? 'bg-[#10B981] border-[#34D399]/60 text-[#04130D] font-semibold'
+                  : 'bg-[#101622] border-white/[0.08] text-[#94A3B8] hover:text-[#F8FAFC]',
               )}
             >
               {venue.officialName} · {venue.city}
@@ -428,84 +518,67 @@ export default function VenueExplorer() {
           );
         })}
       </div>
-
-      {/* Collapsible Side Drawer for All 43 Venues */}
-      {isVenueDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="absolute inset-0 bg-black/70"
-            onClick={() => setIsVenueDrawerOpen(false)}
-            aria-hidden="true"
-          />
-          <aside
-            aria-label="Searchable stadium list"
-            className="relative z-10 w-80 max-w-[90vw] h-full bg-[#0B0F17] border-l border-white/10 flex flex-col"
-          >
-            <div className="h-14 px-4 border-b border-white/10 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">
-                Venues ({filteredDrawerVenues.length})
-              </h2>
-              <button
-                type="button"
-                aria-label="Close venue list"
-                onClick={() => setIsVenueDrawerOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="p-3 border-b border-white/10">
-              <input
-                type="search"
-                value={venueSearch}
-                onChange={(e) => setVenueSearch(e.target.value)}
-                placeholder="Search stadium or city..."
-                aria-label="Search stadiums"
-                className="w-full rounded-lg bg-[#131926] border border-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#10B981]/60"
-              />
-            </div>
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-              {filteredDrawerVenues.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => {
-                    setIsVenueDrawerOpen(false);
-                    if (v.code === 'NMS-AHM') {
-                      setIsIndiaAtlasOpen(false);
-                      setIsStandaloneReferenceOpen(false);
-                      setIsV3TwinOpen(false);
-                      setIsArchitectTwinOpen(true);
-                    } else if (v.modelStatus === '3D_READY') {
-                      setIsStandaloneReferenceOpen(false);
-                      setIsArchitectTwinOpen(false);
-                      setIsV3TwinOpen(false);
-                      setSelectedAtlasVenueId(v.id);
-                      setIsIndiaAtlasOpen(true);
-                    } else {
-                      const match = stadiums.find((s) => s.code === v.code);
-                      if (match) handleSelectStadium(match.id);
-                    }
-                  }}
-                  className="w-full text-left px-3 py-2 rounded-lg border border-white/10 bg-[#131926] hover:border-[#10B981]/40 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-white truncate">{v.officialName}</span>
-                    {v.modelStatus === '3D_READY' && (
-                      <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[#34D399]">
-                        3D
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {v.city}, {v.stateOrUT}
-                  </p>
-                </button>
-              ))}
-            </div>
-          </aside>
-        </div>
       )}
+
+      {/* Searchable 43-Venue Drawer (Desktop right drawer / Mobile bottom sheet) */}
+      <Drawer
+        open={isVenueDrawerOpen}
+        onClose={() => setIsVenueDrawerOpen(false)}
+        title={`Venues (${filteredDrawerVenues.length})`}
+        subtitle="5 interactive 3D stadiums · 43 researched venues"
+        ariaLabel="Searchable stadium list"
+      >
+        <div className="space-y-3">
+          <input
+            type="search"
+            value={venueSearch}
+            onChange={(e) => setVenueSearch(e.target.value)}
+            placeholder="Search stadium, city, or state..."
+            aria-label="Search stadiums"
+            className="w-full rounded-xl bg-[#06080D] border border-white/[0.10] px-3.5 py-2 text-xs text-[#F8FAFC] placeholder:text-[#64748B] focus:outline-none focus:border-[#10B981]/60"
+          />
+          <div className="space-y-1.5">
+            {filteredDrawerVenues.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => {
+                  setIsVenueDrawerOpen(false);
+                  if (v.code === 'NMS-AHM') {
+                    setIsIndiaAtlasOpen(false);
+                    setIsStandaloneReferenceOpen(false);
+                    setIsV3TwinOpen(false);
+                    setIsArchitectTwinOpen(true);
+                  } else if (v.modelStatus === '3D_READY') {
+                    setIsStandaloneReferenceOpen(false);
+                    setIsArchitectTwinOpen(false);
+                    setIsV3TwinOpen(false);
+                    setSelectedAtlasVenueId(v.id);
+                    setIsIndiaAtlasOpen(true);
+                  } else {
+                    const match = stadiums.find((s) => s.code === v.code);
+                    if (match) handleSelectStadium(match.id);
+                  }
+                }}
+                className="anim-card-hover w-full text-left px-3 py-2.5 rounded-xl border border-white/[0.08] bg-[#151D2E]/80 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#F8FAFC] truncate">
+                    {v.officialName}
+                  </span>
+                  {v.modelStatus === '3D_READY' && <Badge tone="emerald">3D</Badge>}
+                </div>
+                <p className="text-[11px] text-[#94A3B8] mt-0.5 flex items-center justify-between gap-2">
+                  <span className="truncate">{v.city}, {v.stateOrUT}</span>
+                  <span className="font-mono tabular-nums text-[#64748B]">
+                    {v.capacity.value ? v.capacity.value.toLocaleString('en-US') : '—'}
+                  </span>
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      </Drawer>
 
       {contextWarning && (
         <NavigationStatusBanner
@@ -633,8 +706,8 @@ export default function VenueExplorer() {
 
             <div className="pt-2 border-t border-white/[0.08]">
               {isV3TwinOpen ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#38BDF8]/35 bg-[#38BDF8]/12 px-3 py-2">
-                  <span className="font-mono text-xs text-[#BAE6FD]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#10B981]/35 bg-[#10B981]/12 px-3 py-2">
+                  <span className="font-mono text-xs text-[#6EE7B7]">
                     Reference-Based 3D Twin v3 Open
                   </span>
                   <Button
@@ -656,7 +729,7 @@ export default function VenueExplorer() {
                     setIsV3TwinOpen(true);
                     setContextWarning(null);
                   }}
-                  leftIcon={<ShieldCheck className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />}
+                  leftIcon={<ShieldCheck className="w-4 h-4 text-[#10B981]" aria-hidden="true" />}
                 >
                   Open Reference-Based 3D Twin (v3 Accurate)
                 </Button>
@@ -704,7 +777,7 @@ export default function VenueExplorer() {
 
         <div
           className={cn(
-            'space-y-4 min-h-[72vh]',
+            'space-y-4 min-h-[82vh]',
             isModelInfoOpen && !isIndiaAtlasOpen && !is3DStageDominant
               ? 'lg:col-span-8'
               : 'lg:col-span-12 order-1',

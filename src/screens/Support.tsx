@@ -67,7 +67,7 @@ export default function Support() {
               variant="secondary"
               size="sm"
               onClick={() => setCurrentScreen('nav')}
-              leftIcon={<Compass className="w-4 h-4 text-[#16C784]" aria-hidden="true" />}
+              leftIcon={<Compass className="w-4 h-4 text-[#22C55E]" aria-hidden="true" />}
             >
               Indoor Navigation
             </Button>
@@ -84,10 +84,10 @@ export default function Support() {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <SurfaceCard tone="default" padding="lg" className="lg:col-span-7">
+        <SurfaceCard tone="default" padding="lg" className="lg:col-span-7 sx-reveal">
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="flex items-center gap-2.5 pb-2 border-b border-[rgba(130,144,168,0.16)]">
-              <LifeBuoy className="w-5 h-5 text-[#34D399]" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 pb-2 border-b border-white/[0.08]">
+              <LifeBuoy className="w-5 h-5 text-[#10B981]" aria-hidden="true" />
               <h2 className="font-headline font-bold text-lg text-text-primary">
                 Submit Venue or App Feedback
               </h2>
@@ -98,7 +98,7 @@ export default function Support() {
                 id="support-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.12] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-[#10B981]"
+                className="w-full min-h-10 rounded-xl bg-surface-primary border border-white/[0.10] px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:border-[#10B981]"
               >
                 <option value="Ticketing & QR">Ticketing &amp; QR Entry</option>
                 <option value="Indoor Wayfinding">Indoor Wayfinding &amp; Gates</option>

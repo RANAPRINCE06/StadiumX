@@ -88,7 +88,7 @@ describe('Layout navigation shell (5 Fan + role-gated Staff)', () => {
     expect(html).toContain('aria-label="Mobile navigation"');
     expect(html).toContain('aria-label="Open menu"');
     expect(html).toContain('aria-current="page"');
-    expect(html).toContain('bg-[#0B0F17]');
+    expect(html).toContain('bg-[#06080D]');
     expect(html).toContain('estimated previews — NOT official bookable inventory');
     expect(html).toContain('Navigation Body');
   });

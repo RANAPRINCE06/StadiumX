@@ -68,6 +68,14 @@ stadiumx:
     storage:
       provider: ${STADIUMX_ASSET_STORAGE_PROVIDER:OBJECT_STORAGE}
       max-upload-bytes: ${STADIUMX_ASSET_MAX_UPLOAD_BYTES:52428800}
+      object-storage:
+        endpoint: ${STADIUMX_OBJECT_STORAGE_ENDPOINT}
+        bucket: ${STADIUMX_OBJECT_STORAGE_BUCKET}
+        region: ${STADIUMX_OBJECT_STORAGE_REGION:auto}
+        access-key-id: ${STADIUMX_OBJECT_STORAGE_ACCESS_KEY_ID}
+        secret-access-key: ${STADIUMX_OBJECT_STORAGE_SECRET_ACCESS_KEY}
+        key-prefix: ${STADIUMX_OBJECT_STORAGE_KEY_PREFIX:stadiumx-3d-assets}
+        path-style-access: ${STADIUMX_OBJECT_STORAGE_PATH_STYLE:true}
   payments:
     tax-rate-bps: ${PAYMENT_TAX_RATE_BPS:1800}
     default-currency: ${PAYMENT_DEFAULT_CURRENCY:USD}

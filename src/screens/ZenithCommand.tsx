@@ -268,11 +268,15 @@ export default function ZenithCommand({
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="zenith" selectedStadium={effectiveStadium} />
 
-      <SurfaceCard tone="elevated" padding="lg">
+      <SurfaceCard tone="elevated" padding="lg" className="relative overflow-hidden bg-[#101622] border-white/[0.10] sx-reveal">
+        <div
+          aria-hidden="true"
+          className="sx-float-glow pointer-events-none -top-24 -right-24 absolute h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.16)_0%,transparent_70%)]"
+        />
         <PageHeader
-          eyebrow="Operations • Digital Twin Command"
+          eyebrow="Operations"
           title="Stadium Operations Command"
-          description="Inspect authoritative Spring Boot venue readiness, monitor crowd density, manage incident lifecycles, activate emergency drills, and dispatch staff tasks synced with the 3D Digital Twin."
+          description="Monitor crowd flow, incidents, gate status, and staff tasks synced with the 3D stadium."
           badge={
             <div className="flex flex-wrap items-center gap-2">
               <StadiumXLogo variant="icon" size="sm" decorative />
@@ -302,20 +306,24 @@ export default function ZenithCommand({
               </Button>
             </div>
           }
-          className="border-b-0 pb-0"
+          className="relative z-10 border-b-0 pb-0"
         />
       </SurfaceCard>
 
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Command workspace mode">
+      <div
+        className="inline-flex flex-wrap gap-1 rounded-full border border-white/[0.10] bg-[#101622] p-1"
+        role="tablist"
+        aria-label="Command workspace mode"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={commandWorkspaceTab === 'operations'}
           onClick={() => setCommandWorkspaceTab('operations')}
-          className={`rounded-full border px-4 py-1.5 font-mono text-xs font-semibold cursor-pointer ${
+          className={`rounded-full px-4 py-1.5 font-mono text-xs font-semibold cursor-pointer transition-all duration-200 ${
             commandWorkspaceTab === 'operations'
-              ? 'border-[#10B981] bg-[#10B981] text-[#050608]'
-              : 'border-white/[0.12] bg-[#0B0E14] text-text-secondary hover:text-text-primary'
+              ? 'bg-[#10B981] text-[#04130D] shadow-[0_6px_16px_-6px_rgba(16,185,129,0.65)]'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
           }`}
         >
           Matchday Operations Center
@@ -325,10 +333,10 @@ export default function ZenithCommand({
           role="tab"
           aria-selected={commandWorkspaceTab === 'intelligence'}
           onClick={() => setCommandWorkspaceTab('intelligence')}
-          className={`rounded-full border px-4 py-1.5 font-mono text-xs font-semibold cursor-pointer ${
+          className={`rounded-full px-4 py-1.5 font-mono text-xs font-semibold cursor-pointer transition-all duration-200 ${
             commandWorkspaceTab === 'intelligence'
-              ? 'border-[#10B981] bg-[#10B981] text-[#050608]'
-              : 'border-white/[0.12] bg-[#0B0E14] text-text-secondary hover:text-text-primary'
+              ? 'bg-[#10B981] text-[#04130D] shadow-[0_6px_16px_-6px_rgba(16,185,129,0.65)]'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC]'
           }`}
         >
           Stadium Intelligence &amp; Forecasts

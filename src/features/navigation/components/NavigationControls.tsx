@@ -140,7 +140,7 @@ export function NavigationControls({
           type="button"
           onClick={onCalculateLiveRoute}
           disabled={!validation.isValid || isAnyCalculating}
-          className="w-full py-3 px-4 rounded-xl bg-[#00D9FF] hover:bg-[#33E1FF] disabled:bg-surface-secondary disabled:text-text-secondary disabled:cursor-not-allowed text-[#080D18] font-headline font-semibold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full py-3 px-4 rounded-full bg-[#10B981] hover:bg-[#34D399] disabled:bg-surface-secondary disabled:text-text-secondary disabled:cursor-not-allowed text-[#04130D] font-headline font-semibold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer shadow-[0_8px_22px_-12px_rgba(16,185,129,0.65)]"
         >
           {isCalculatingLive ? (
             <>

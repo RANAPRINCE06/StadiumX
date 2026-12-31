@@ -153,77 +153,97 @@ export function TurnByTurnGuidance({
           message="The backend returned a valid route without turn-by-turn instruction steps (for example, identical origin and destination waypoint metadata)."
         />
       ) : (
-        <ol className="space-y-3" aria-label="Route instruction steps">
+        <ol className="relative space-y-0" aria-label="Route instruction steps">
+          {/* Continuous vertical connected wayfinding rail */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[19px] top-5 bottom-5 w-0.5 bg-gradient-to-b from-[#10B981]/75 via-white/[0.18] to-[#F59E0B]/75"
+          />
+
           {instructions.map((step, idx) => {
             const isCurrent = idx === boundedStep;
+            const isLast = idx === instructions.length - 1;
+            const isFirst = idx === 0;
             const Icon = getTurnIcon(step.turnType);
             const hasLevelTransition =
               Boolean(step.fromLevelName) || Boolean(step.toLevelName);
 
             return (
-              <li key={`${step.stepNumber}-${step.nodeCode}-${idx}`}>
+              <li
+                key={`${step.stepNumber}-${step.nodeCode}-${idx}`}
+                className="relative pl-12 pb-3 last:pb-0"
+              >
+                {/* Connected Rail Node Marker */}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute left-0 top-3.5 z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all duration-200',
+                    isCurrent
+                      ? 'bg-[#10B981] border-[#A7F3D0] text-[#04130D] scale-105 shadow-[0_0_20px_rgba(16,185,129,0.55)]'
+                      : isLast
+                        ? 'bg-[#151D2E] border-[#F59E0B]/75 text-[#FCD34D]'
+                        : isFirst
+                          ? 'bg-[#151D2E] border-[#10B981]/70 text-[#6EE7B7]'
+                          : 'bg-[#101622] border-white/[0.18] text-[#94A3B8]',
+                  )}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+
                 <button
                   type="button"
                   onClick={() => setActiveStep(idx)}
                   aria-current={isCurrent ? 'step' : undefined}
                   className={cn(
-                    'w-full text-left rounded-xl border p-4 transition-all flex items-start gap-4',
+                    'w-full text-left rounded-2xl border p-4 transition-all duration-200 space-y-2.5 cursor-pointer',
                     isCurrent
-                      ? 'bg-[#10B981]/15 border-[#10B981]/60 shadow-[0_0_25px_rgba(16,185,129,0.14)]'
-                      : 'bg-black/40 border-white/10 hover:border-white/25 hover:bg-white/5',
+                      ? 'bg-[#151D2E] border-[#10B981]/60 shadow-[0_14px_30px_-18px_rgba(16,185,129,0.45)]'
+                      : 'bg-[#101622] border-white/[0.08] hover:border-[#10B981]/35 hover:bg-[#151D2E]/80',
                   )}
                 >
-                  <div
-                    className={cn(
-                      'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border',
-                      isCurrent
-                        ? 'bg-[#10B981]/20 border-[#10B981] text-[#6EE7B7]'
-                        : 'bg-white/5 border-white/10 text-zinc-400',
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full bg-[#06080D]/70 border border-white/[0.10] text-[#6EE7B7]">
+                        Step {step.stepNumber}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
+                        {formatTurnTypeLabel(step.turnType)}
+                      </span>
+                      {isCurrent && (
+                        <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#A7F3D0] border border-[#10B981]/40">
+                          Focused Step
+                        </span>
+                      )}
+                    </div>
+                    {step.nodeCode && (
+                      <span className="font-mono text-[11px] text-[#64748B]">
+                        {step.nodeCode}
+                      </span>
                     )}
-                  >
-                    <Icon className="w-5 h-5" />
                   </div>
 
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-black/50 border border-white/10 text-[#6EE7B7]">
-                          Step {step.stepNumber}
-                        </span>
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-                          {formatTurnTypeLabel(step.turnType)}
-                        </span>
-                        {isCurrent && (
-                          <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-[#10B981]/20 text-[#A7F3D0] border border-[#10B981]/40">
-                            Focused Step
-                          </span>
-                        )}
-                      </div>
-                      {step.nodeCode && (
-                        <span className="font-mono text-[11px] text-zinc-400">
-                          {step.nodeCode}
-                        </span>
-                      )}
-                    </div>
+                  <p className="text-sm text-[#F8FAFC] font-medium leading-snug">
+                    {step.instructionText || 'Continue along designated walkway'}
+                  </p>
 
-                    <p className="text-sm text-white font-medium leading-snug">
-                      {step.instructionText || 'Continue along designated walkway'}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400">
-                      <span>Segment: {formatDistanceMeters(step.distanceMeters)}</span>
-                      <span>
-                        Cumulative: {formatDistanceMeters(step.cumulativeDistanceMeters)}
+                  {/* Compact distance & time badges */}
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <span className="rounded-full border border-white/[0.08] bg-[#06080D]/60 px-2.5 py-0.5 text-[#CBD5E1] tabular-nums">
+                      Segment: {formatDistanceMeters(step.distanceMeters)}
+                    </span>
+                    <span className="rounded-full border border-white/[0.08] bg-[#06080D]/60 px-2.5 py-0.5 text-[#94A3B8] tabular-nums">
+                      Cumulative: {formatDistanceMeters(step.cumulativeDistanceMeters)}
+                    </span>
+                    <span className="rounded-full border border-[#F59E0B]/25 bg-[#F59E0B]/10 px-2.5 py-0.5 text-[#FCD34D] tabular-nums">
+                      Est: {formatDurationSeconds(step.estimatedDurationSeconds)}
+                    </span>
+                    {hasLevelTransition && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#10B981]/30 bg-[#10B981]/12 px-2.5 py-0.5 text-[#6EE7B7]">
+                        <Layers className="w-3 h-3" />
+                        {step.fromLevelName ?? 'Unknown level'} →{' '}
+                        {step.toLevelName ?? 'Unknown level'}
                       </span>
-                      <span>Est: {formatDurationSeconds(step.estimatedDurationSeconds)}</span>
-                      {hasLevelTransition && (
-                        <span className="inline-flex items-center gap-1 text-[#6EE7B7]">
-                          <Layers className="w-3 h-3" />
-                          {step.fromLevelName ?? 'Unknown level'} →{' '}
-                          {step.toLevelName ?? 'Unknown level'}
-                        </span>
-                      )}
-                    </div>
+                    )}
                   </div>
                 </button>
               </li>

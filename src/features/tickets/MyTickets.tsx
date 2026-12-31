@@ -545,39 +545,97 @@ export default function MyTickets() {
           )}
         </section>
 
-        {/* Right: Active Pass Details + Safe QR Reference + 3D & Gate Integration */}
+        {/* Right: Perforated Digital Match-Pass Card */}
         <section className="lg:col-span-7">
           {selectedTicket ? (
-            <SurfaceCard tone="elevated" padding="none" className="overflow-hidden flex flex-col">
-              {/* Top Pass Header */}
-              <div className="bg-[#131926] p-6 border-b border-white/10 flex flex-wrap justify-between items-start gap-4">
-                <div>
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#34D399] flex items-center gap-1.5 mb-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    {selectedTicket.source === 'backend_wallet'
-                      ? 'Persisted Ticket Wallet Record'
-                      : 'Sample Preview Ticket — Not Official Admission'}
-                  </span>
-                  <h2 className="font-headline font-bold text-2xl text-text-primary tracking-tight">
-                    {selectedTicket.eventTitle}
-                  </h2>
-                  {selectedTicket.venueName && (
-                    <p className="text-xs sm:text-sm text-text-secondary mt-1 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                      {selectedTicket.venueName}
-                    </p>
-                  )}
+            <SurfaceCard
+              tone="elevated"
+              padding="none"
+              className="overflow-visible flex flex-col bg-[#101622] border-white/[0.12] rounded-3xl sx-reveal shadow-2xl"
+            >
+              {/* Top Boarding-Pass Accent Strip */}
+              <div
+                className={`h-1.5 w-full rounded-t-3xl ${
+                  selectedTicket.source === 'backend_wallet'
+                    ? 'bg-gradient-to-r from-[#10B981] via-[#34D399] to-[#F59E0B]'
+                    : 'bg-gradient-to-r from-[#F59E0B] via-[#FCD34D] to-[#F59E0B]'
+                }`}
+                aria-hidden="true"
+              />
+
+              {/* Top Stub: Match Title & Key Seat / Gate Blocks */}
+              <div className="p-6 space-y-5">
+                <div className="flex flex-wrap justify-between items-start gap-4">
+                  <div>
+                    <span
+                      className={`font-mono text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 mb-1.5 ${
+                        selectedTicket.source === 'backend_wallet' ? 'text-[#34D399]' : 'text-[#FCD34D]'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      {selectedTicket.source === 'backend_wallet'
+                        ? 'Persisted Ticket Wallet Record'
+                        : 'Sample Preview Ticket — Not Official Admission'}
+                    </span>
+                    <h2 className="font-headline font-bold text-2xl sm:text-3xl text-[#F8FAFC] tracking-tight">
+                      {selectedTicket.eventTitle}
+                    </h2>
+                    {selectedTicket.venueName && (
+                      <p className="text-xs sm:text-sm text-[#94A3B8] mt-1 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
+                        {selectedTicket.venueName}
+                      </p>
+                    )}
+                  </div>
+                  <StatusBadge
+                    tone={selectedTicket.status === 'valid' ? 'success' : 'warning'}
+                    dot={selectedTicket.status === 'valid'}
+                  >
+                    {selectedTicket.status.toUpperCase()}
+                  </StatusBadge>
                 </div>
 
-                <div className="rounded-xl border border-[rgba(130,144,168,0.24)] bg-surface-primary/90 px-3.5 py-2 font-mono text-xs text-text-primary text-right">
-                  <span className="text-[10px] text-text-secondary block uppercase">Seat &amp; Tier</span>
-                  <strong>
-                    {selectedTicket.seatNumber || 'Unassigned'} • {selectedTicket.tier}
-                  </strong>
+                {/* Boarding-Pass Seat / Tier / Gate / Pass Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#151D2E] px-3.5 py-2.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] block">
+                      Seat
+                    </span>
+                    <span className="font-mono text-sm font-bold text-[#F8FAFC] tabular-nums">
+                      {selectedTicket.seatNumber || 'Unassigned'}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#151D2E] px-3.5 py-2.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] block">
+                      Tier
+                    </span>
+                    <span className="font-mono text-sm font-bold text-[#34D399]">
+                      {selectedTicket.tier}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#151D2E] px-3.5 py-2.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] block">
+                      Gate
+                    </span>
+                    <span className="font-mono text-sm font-bold text-[#FCD34D]">
+                      {selectedTicket.recommendedGateCode || selectedTicket.gateCode || 'TBD'}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#151D2E] px-3.5 py-2.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#64748B] block">
+                      Pass Ref
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-[#F8FAFC] truncate block">
+                      {selectedTicket.ticketCode ?? selectedTicket.id}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* QR & Pass Metadata */}
+              {/* Perforated Dashed Tear-Off Divider with Side Notches */}
+              <div className="sx-ticket-notch mx-0 border-t-2 border-dashed border-white/[0.16]" aria-hidden="true" />
+
+              {/* Bottom QR Tear-Off & Wayfinding Section */}
               <div className="p-6 md:p-7 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                   <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
@@ -585,7 +643,7 @@ export default function MyTickets() {
                       type="button"
                       onClick={() => setIsQrModalOpen(true)}
                       aria-label="Expand QR code"
-                      className="bg-white p-4 rounded-2xl border-2 border-[#10B981]/45 relative cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+                      className="group bg-white p-4 rounded-2xl border-2 border-[#10B981]/55 relative overflow-hidden cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] shadow-[0_14px_34px_-18px_rgba(16,185,129,0.55)]"
                     >
                       {qrCredentialQuery.data?.qrPayload ? (
                         <TicketQrMatrix
@@ -596,9 +654,12 @@ export default function MyTickets() {
                       ) : (
                         <QrCode className="w-40 h-40 text-black" aria-label="Ticket pass reference graphic" />
                       )}
+                      {selectedTicket.status === 'valid' && (
+                        <span className="sx-scan-sweep" aria-hidden="true" />
+                      )}
                       {selectedTicket.status !== 'valid' && (
-                        <div className="absolute inset-0 bg-[#0B0F17]/85 flex items-center justify-center rounded-xl">
-                          <span className="font-mono text-base font-black text-[#FF5D73] border-2 border-[#FF5D73] px-3 py-1 -rotate-12 uppercase">
+                        <div className="absolute inset-0 bg-[#06080D]/85 flex items-center justify-center rounded-xl">
+                          <span className="font-mono text-base font-black text-[#EF4444] border-2 border-[#EF4444] px-3 py-1 -rotate-12 uppercase">
                             {selectedTicket.status}
                           </span>
                         </div>
@@ -868,20 +929,20 @@ export default function MyTickets() {
           onClick={() => setIsQrModalOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#131926] p-6 space-y-4 text-center"
+            className="w-full max-w-sm rounded-3xl border border-white/[0.14] bg-[#101622] p-6 space-y-4 text-center sx-sheet-up shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h3 className="text-base font-semibold text-white">
+              <h3 className="text-base font-semibold text-[#F8FAFC]">
                 {selectedTicket.eventTitle}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#94A3B8] mt-0.5">
                 {selectedTicket.source === 'backend_wallet'
                   ? `Seat ${selectedTicket.seatNumber || 'Unassigned'} · Gate ${selectedTicket.gateCode || 'TBD'}`
                   : 'Sample Preview QR — Not Official Admission'}
               </p>
             </div>
-            <div className="inline-flex bg-white p-4 rounded-2xl mx-auto">
+            <div className="relative inline-flex bg-white p-4 rounded-2xl mx-auto overflow-hidden border-2 border-[#10B981]/50">
               {qrCredentialQuery.data?.qrPayload ? (
                 <TicketQrMatrix
                   value={qrCredentialQuery.data.qrPayload}
@@ -890,6 +951,9 @@ export default function MyTickets() {
                 />
               ) : (
                 <QrCode className="w-52 h-52 text-black" aria-label="Sample ticket QR graphic" />
+              )}
+              {selectedTicket.status === 'valid' && (
+                <span className="sx-scan-sweep" aria-hidden="true" />
               )}
             </div>
             <div className="flex justify-center gap-2">

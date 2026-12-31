@@ -104,10 +104,15 @@ describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
     const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
 
     expect(html).toContain('Welcome back, Fan One');
-    expect(html).toContain('Explore Stadiums in 3D');
-    expect(html).toContain('Upcoming Matches');
+    expect(html).toContain('Explore 3D Stadium');
+    expect(html).toContain('Browse Matches');
     expect(html).toContain('My Tickets');
+    expect(html).toContain('Featured 3D Stadiums');
     expect(html).toContain('Narendra Modi Stadium');
+    expect(html).toContain('Eden Gardens');
+    expect(html).toContain('Wankhede Stadium');
+    expect(html).toContain('M. Chinnaswamy Stadium');
+    expect(html).toContain('HPCA Cricket Stadium');
     expect(html).toContain('Estimated 3D model / seat preview — NOT official bookable inventory');
     expect(html).not.toContain('Operations &amp; Spatial Governance');
     expect(html).not.toContain('142,890');
@@ -125,7 +130,7 @@ describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
     const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
 
     expect(html).toContain('Live venue catalog offline');
-    expect(html).toContain('Explore Stadiums in 3D');
+    expect(html).toContain('Explore 3D Stadium');
     expect(html).not.toContain('142,890');
   });
 
@@ -139,8 +144,8 @@ describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
     const adminHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
     expect(adminHtml).not.toContain('Operations &amp; Spatial Governance');
     expect(adminHtml).not.toContain('Data Onboarding');
-    expect(adminHtml).toContain('Explore Stadiums in 3D');
-    expect(adminHtml).toContain('Upcoming Matches');
+    expect(adminHtml).toContain('Explore 3D Stadium');
+    expect(adminHtml).toContain('Browse Matches');
     expect(adminHtml).toContain('My Tickets');
   });
 

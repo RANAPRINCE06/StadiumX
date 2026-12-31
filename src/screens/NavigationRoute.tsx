@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Compass, Layers, MapPin, ShieldCheck } from 'lucide-react';
+import { Accessibility, ArrowLeft, MapPin } from 'lucide-react';
 import {
   Button,
   PageHeader,
@@ -333,11 +333,11 @@ export default function NavigationRoute() {
   const selectedStadium = stadiums.find((s) => s.id === effectiveStadiumId) ?? null;
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
+    <div className="w-full px-4 sm:px-6 lg:px-8 pt-4 pb-16 space-y-5 sx-reveal">
       <PageHeader
         eyebrow="INDOOR WAYFINDING"
         title="Navigate"
-        description="Choose your starting point and destination for step-by-step walking directions inside the stadium."
+        description="Choose your starting point and destination for step-by-step walking directions along the connected stadium rail."
         badge={
           <div className="flex flex-wrap items-center gap-2">
             {(contextSource === 'map' || contextSource === 'tickets' || contextSource === 'venues') && (
@@ -345,7 +345,7 @@ export default function NavigationRoute() {
                 variant="secondary"
                 size="sm"
                 onClick={() => setCurrentScreen(contextSource)}
-                leftIcon={<ArrowLeft className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+                leftIcon={<ArrowLeft className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />}
               >
                 {contextSource === 'map'
                   ? 'Back to Venues'
@@ -355,11 +355,38 @@ export default function NavigationRoute() {
               </Button>
             )}
             {selectedStadium && (
-              <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#34D399]" aria-hidden="true" />}>
+              <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#10B981]" aria-hidden="true" />}>
                 {selectedStadium.name} ({selectedStadium.code})
               </StatusBadge>
             )}
           </div>
+        }
+        actions={
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(effectivePreferences.accessibleOnly)}
+            onClick={() =>
+              handleChangePreferences({
+                ...effectivePreferences,
+                accessibleOnly: !effectivePreferences.accessibleOnly,
+                avoidStairs: !effectivePreferences.accessibleOnly
+                  ? true
+                  : effectivePreferences.avoidStairs,
+                travelMode: !effectivePreferences.accessibleOnly
+                  ? 'WHEELCHAIR'
+                  : 'WALK',
+              })
+            }
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+              effectivePreferences.accessibleOnly
+                ? 'bg-[#10B981] text-[#04130D] border-[#34D399]/60 shadow-[0_6px_18px_-8px_rgba(16,185,129,0.7)]'
+                : 'bg-[#101622] text-[#CBD5E1] border-white/[0.12] hover:border-[#10B981]/45'
+            }`}
+          >
+            <Accessibility className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Step-Free / Accessible Route</span>
+          </button>
         }
       />
 

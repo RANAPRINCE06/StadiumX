@@ -223,13 +223,13 @@ function CinematicPriorityVenueShell({
   return (
     <div
       ref={containerRef}
-      className="relative w-full rounded-2xl overflow-hidden border border-white/10 bg-[#04070D]"
+      className="relative w-full min-h-[82vh] rounded-3xl overflow-hidden border border-white/[0.10] bg-[#04070D] shadow-2xl"
     >
       {/* Dominant Full-Bleed 3D Stage */}
       {webglReady ? (
         <Suspense
           fallback={
-            <div className="h-[82vh] min-h-[600px] w-full bg-[#04070D] flex items-center justify-center text-xs text-text-secondary">
+            <div className="h-[82vh] min-h-[640px] w-full bg-[#04070D] flex items-center justify-center text-xs text-text-secondary">
               Loading {spec.name} 3D Digital Twin...
             </div>
           }
@@ -413,20 +413,29 @@ function CinematicPriorityVenueShell({
         </div>
       )}
 
-      {/* Floating Selected Seat / 2-Seat Comparison Card */}
+      {/* Responsive Seat Details: Bottom Sheet on mobile / Right Drawer on desktop */}
       {(selectedSeatA || selectedSeatB) && (
-        <div className="absolute bottom-20 right-3 z-20 flex flex-col gap-2 max-w-[310px]">
+        <div className="absolute inset-x-3 bottom-16 sm:inset-x-auto sm:top-20 sm:bottom-auto sm:right-3 z-20 flex flex-col gap-2 sm:w-[300px]">
           {selectedSeatA && rigA && (
-            <div className="rounded-xl border border-[#38BDF8]/40 bg-black/75 p-2.5 backdrop-blur-md text-[11px] space-y-1">
+            <div className="sx-sheet-up rounded-2xl border border-[#10B981]/35 bg-[#101622]/95 backdrop-blur-xl p-3.5 text-xs space-y-2 shadow-2xl">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold text-[#BAE6FD]">A • {selectedSeatA.seatId}</span>
-                <span className="text-[9px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
+                <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
+                  Seat A · {selectedSeatA.seatId}
+                </span>
+                <span className="rounded-full border border-[#F59E0B]/35 bg-[#F59E0B]/15 px-2 py-0.5 text-[9px] font-semibold text-[#FCD34D]">
+                  ESTIMATED — NON-BOOKABLE
+                </span>
               </div>
-              <div className="text-white">{selectedSeatA.standName} • Tier {selectedSeatA.tier} • Row {selectedSeatA.rowNumber}</div>
-              <div className="text-white/70">
-                {rigA.sightline.distanceToPitchMeters}m • {rigA.sightline.elevationAngleDeg}° • {rigA.sightline.roofCoverageStatus}
+              <div className="text-[#CBD5E1]">
+                {selectedSeatA.standName} · Tier {selectedSeatA.tier} · Row {selectedSeatA.rowNumber}
               </div>
-              <div className="flex items-center gap-1.5 pt-1">
+              <div className="text-[#94A3B8] tabular-nums font-mono text-[11px]">
+                {rigA.sightline.distanceToPitchMeters}m · {rigA.sightline.elevationAngleDeg}° · {rigA.sightline.roofCoverageStatus}
+              </div>
+              <p className="text-[10px] text-[#FCD34D]">
+                Estimated — NOT official bookable inventory
+              </p>
+              <div className="flex items-center gap-1.5 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -434,7 +443,7 @@ function CinematicPriorityVenueShell({
                     setInSeatView(true);
                     setIntroActive(false);
                   }}
-                  className="rounded-md bg-[#38BDF8]/25 px-2 py-0.5 text-[10px] font-medium text-[#BAE6FD] hover:bg-[#38BDF8]/35 cursor-pointer"
+                  className="rounded-full bg-[#10B981] px-3 py-1 text-[11px] font-semibold text-[#04130D] hover:bg-[#34D399] active:scale-[0.97] transition-all cursor-pointer"
                 >
                   View From Seat A
                 </button>
@@ -444,7 +453,7 @@ function CinematicPriorityVenueShell({
                     setSelectedSeatA(null);
                     setInSeatView(false);
                   }}
-                  className="rounded-md border border-white/15 px-2 py-0.5 text-[10px] text-white/70 hover:text-white cursor-pointer"
+                  className="rounded-full border border-white/[0.12] px-3 py-1 text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
                 >
                   Clear
                 </button>
@@ -452,16 +461,22 @@ function CinematicPriorityVenueShell({
             </div>
           )}
           {selectedSeatB && rigB && (
-            <div className="rounded-xl border border-[#F59E0B]/40 bg-black/75 p-2.5 backdrop-blur-md text-[11px] space-y-1">
+            <div className="sx-sheet-up rounded-2xl border border-[#F59E0B]/35 bg-[#101622]/95 backdrop-blur-xl p-3.5 text-xs space-y-2 shadow-2xl">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold text-[#FDE68A]">B • {selectedSeatB.seatId}</span>
-                <span className="text-[9px] font-mono text-[#FDE68A]">NON-BOOKABLE</span>
+                <span className="font-mono font-semibold text-[#F8FAFC] tabular-nums">
+                  Seat B · {selectedSeatB.seatId}
+                </span>
+                <span className="rounded-full border border-[#F59E0B]/35 bg-[#F59E0B]/15 px-2 py-0.5 text-[9px] font-semibold text-[#FCD34D]">
+                  ESTIMATED — NON-BOOKABLE
+                </span>
               </div>
-              <div className="text-white">{selectedSeatB.standName} • Tier {selectedSeatB.tier} • Row {selectedSeatB.rowNumber}</div>
-              <div className="text-white/70">
-                {rigB.sightline.distanceToPitchMeters}m • {rigB.sightline.elevationAngleDeg}° • {rigB.sightline.roofCoverageStatus}
+              <div className="text-[#CBD5E1]">
+                {selectedSeatB.standName} · Tier {selectedSeatB.tier} · Row {selectedSeatB.rowNumber}
               </div>
-              <div className="flex items-center gap-1.5 pt-1">
+              <div className="text-[#94A3B8] tabular-nums font-mono text-[11px]">
+                {rigB.sightline.distanceToPitchMeters}m · {rigB.sightline.elevationAngleDeg}° · {rigB.sightline.roofCoverageStatus}
+              </div>
+              <div className="flex items-center gap-1.5 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -469,7 +484,7 @@ function CinematicPriorityVenueShell({
                     setInSeatView(true);
                     setIntroActive(false);
                   }}
-                  className="rounded-md bg-[#F59E0B]/25 px-2 py-0.5 text-[10px] font-medium text-[#FDE68A] hover:bg-[#F59E0B]/35 cursor-pointer"
+                  className="rounded-full bg-[#F59E0B] px-3 py-1 text-[11px] font-semibold text-[#06080D] hover:bg-[#D97706] active:scale-[0.97] transition-all cursor-pointer"
                 >
                   View From Seat B
                 </button>
@@ -482,7 +497,7 @@ function CinematicPriorityVenueShell({
                       setActiveSeatSlot('A');
                     }
                   }}
-                  className="rounded-md border border-white/15 px-2 py-0.5 text-[10px] text-white/70 hover:text-white cursor-pointer"
+                  className="rounded-full border border-white/[0.12] px-3 py-1 text-[11px] text-[#94A3B8] hover:text-[#F8FAFC] transition-colors cursor-pointer"
                 >
                   Clear
                 </button>
@@ -544,8 +559,8 @@ function CinematicPriorityVenueShell({
         </div>
       )}
 
-      {/* Sleek Bottom Floating Control Dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1 max-w-[95%] rounded-2xl border border-white/15 bg-black/60 px-2 py-1.5 backdrop-blur-xl text-[11px]">
+      {/* Animated Broadcast Bottom Action Dock */}
+      <div className="sx-reveal absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-1 max-w-[95%] rounded-full border border-white/[0.12] bg-[#101622]/92 backdrop-blur-xl px-2 py-1.5 text-xs shadow-2xl">
         <button
           type="button"
           onClick={() => {
@@ -554,10 +569,10 @@ function CinematicPriorityVenueShell({
             setIntroActive(false);
           }}
           className={cn(
-            'rounded-xl px-2.5 py-1 font-medium cursor-pointer transition',
+            'rounded-full px-3 py-1 font-medium cursor-pointer transition-all duration-200 active:scale-[0.96]',
             !pickingEnabled && !inSeatView
-              ? 'bg-white/20 text-white'
-              : 'text-white/70 hover:text-white',
+              ? 'bg-[#10B981] text-[#04130D] font-semibold shadow-[0_4px_14px_-4px_rgba(16,185,129,0.65)]'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
           )}
         >
           Explore
@@ -571,10 +586,10 @@ function CinematicPriorityVenueShell({
             setPickingEnabled((p) => !p);
           }}
           className={cn(
-            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-medium cursor-pointer transition',
+            'inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition-all duration-200 active:scale-[0.96]',
             pickingEnabled
-              ? 'bg-[#10B981]/30 text-[#A7F3D0]'
-              : 'text-white/70 hover:text-white',
+              ? 'bg-[#10B981]/25 text-[#6EE7B7] border border-[#10B981]/40'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
           )}
         >
           <Crosshair className="w-3 h-3" aria-hidden="true" />
@@ -589,10 +604,10 @@ function CinematicPriorityVenueShell({
             setIntroActive(false);
           }}
           className={cn(
-            'inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-medium cursor-pointer transition',
+            'inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium cursor-pointer transition-all duration-200 active:scale-[0.96]',
             compareMode
-              ? 'bg-[#F59E0B]/30 text-[#FDE68A]'
-              : 'text-white/70 hover:text-white',
+              ? 'bg-[#F59E0B]/25 text-[#FCD34D] border border-[#F59E0B]/40'
+              : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06]',
           )}
         >
           <GitCompare className="w-3 h-3" aria-hidden="true" />
@@ -607,7 +622,7 @@ function CinematicPriorityVenueShell({
               setActiveSeatSlot('A');
               setInSeatView((v) => (activeSeatSlot === 'A' ? !v : true));
             }}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#38BDF8]/25 px-2.5 py-1 font-medium text-[#BAE6FD] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/22 border border-[#10B981]/40 px-3 py-1 font-medium text-[#6EE7B7] hover:bg-[#10B981]/32 transition-all duration-200 active:scale-[0.96] cursor-pointer"
           >
             <Eye className="w-3 h-3" aria-hidden="true" />
             {inSeatView && activeSeatSlot === 'A' ? 'Exit Seat' : 'View From Seat'}

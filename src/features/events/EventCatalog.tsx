@@ -16,6 +16,7 @@ import {
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
+import { Badge as UiBadge, Card as UiCard, EmptyState as UiEmptyState } from '@/components/ui';
 import {
   extractEventLocations,
   filterCatalogEvents,
@@ -257,122 +258,153 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
         </div>
       </SurfaceCard>
 
-      {/* Persistent Spring Boot Match Center */}
+      {/* Persistent Spring Boot Match Center — Broadcast Fixture Rows */}
       <SurfaceCard
         tone="elevated"
         padding="md"
         data-testid="backend-match-center"
-        className="space-y-4 border-white/10 bg-[#131926]"
+        className="space-y-4 border-white/[0.08] bg-[#101622] sx-reveal"
       >
         <SectionHeader
           eyebrow="Schedule"
           title="Upcoming, Live & Completed"
           subtitle="Live scores appear only when an official feed is connected."
           actions={
-            <StatusBadge tone={matchesQuery.isError ? 'warning' : 'neutral'}>
+            <UiBadge tone={matchesQuery.isError ? 'amber' : 'emerald'}>
               {matchesQuery.isLoading
                 ? 'Loading...'
                 : matchesQuery.isError
                   ? 'Offline'
                   : `${backendMatches.length} Match${backendMatches.length === 1 ? '' : 'es'}`}
-            </StatusBadge>
+            </UiBadge>
           }
         />
 
         {matchesQuery.isLoading ? (
           <SkeletonBlock rows={2} />
         ) : matchesQuery.isError ? (
-          <StatusBanner
-            tone="warning"
+          <UiEmptyState
             title="Live schedule unavailable"
-            message="Could not load matches right now. Sample fixtures remain available below to explore stadiums in 3D."
+            description="Could not load matches right now. Sample fixtures remain available below to explore stadiums in 3D."
+            icon={<Calendar className="w-5 h-5 text-[#F59E0B]" aria-hidden="true" />}
+            className="bg-[#0B0F18] border-[#F59E0B]/25"
           />
         ) : backendMatches.length === 0 ? (
-          <EmptyState
+          <UiEmptyState
             title="No matches found"
             description="Try a different search, city, stadium, or status filter."
+            icon={<Calendar className="w-5 h-5" aria-hidden="true" />}
           />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {backendMatches.map((match) => {
+            {/* Broadcast fixture list rows */}
+            <div className="xl:col-span-7 space-y-3">
+              {backendMatches.map((match, idx) => {
                 const isSelected = match.id === resolvedActiveMatchId;
+                const staggerClass =
+                  idx % 4 === 0
+                    ? 'anim-stagger-1'
+                    : idx % 4 === 1
+                      ? 'anim-stagger-2'
+                      : idx % 4 === 2
+                        ? 'anim-stagger-3'
+                        : 'anim-stagger-4';
+                const startDate = new Date(match.scheduledStartAt);
                 return (
-                  <SurfaceCard
+                  <UiCard
                     key={match.id}
                     tone={isSelected ? 'elevated' : 'default'}
-                    padding="md"
-                    className={`space-y-3 border transition-colors ${
-                      isSelected ? 'border-[#10B981]/55 bg-[#10B981]/[0.06]' : 'border-white/[0.08]'
+                    interactive
+                    padding="none"
+                    className={`overflow-hidden anim-fade-up ${staggerClass} ${
+                      isSelected
+                        ? 'border-[#10B981]/55 bg-[#151D2E] shadow-[0_14px_30px_-20px_rgba(16,185,129,0.45)]'
+                        : 'border-white/[0.08] hover:border-[#10B981]/45'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <StatusBadge
-                        tone={
+                    <div className="flex flex-col sm:flex-row">
+                      {/* Left broadcast status & kickoff rail */}
+                      <div
+                        className={`sm:w-36 shrink-0 px-4 py-3.5 flex sm:flex-col items-center sm:items-start justify-between gap-2 border-b sm:border-b-0 sm:border-r border-white/[0.08] ${
                           match.matchStatus === 'LIVE'
-                            ? 'error'
-                            : match.matchStatus === 'COMPLETED'
-                              ? 'neutral'
-                              : 'info'
-                        }
-                        dot={match.matchStatus === 'LIVE'}
+                            ? 'bg-[#10B981]/[0.09]'
+                            : 'bg-[#0B0F18]/80'
+                        }`}
                       >
-                        {match.matchStatus}
-                      </StatusBadge>
-                      <VenueProvenanceBadge status={match.provenanceStatus} compact />
-                    </div>
+                        <UiBadge
+                          tone={
+                            match.matchStatus === 'LIVE'
+                              ? 'emerald'
+                              : match.matchStatus === 'COMPLETED'
+                                ? 'neutral'
+                                : 'amber'
+                          }
+                        >
+                          {match.matchStatus === 'LIVE' && (
+                            <span className="anim-live-pulse mr-1" aria-hidden="true" />
+                          )}
+                          {match.matchStatus}
+                        </UiBadge>
+                        <div className="text-right sm:text-left">
+                          <div className="font-mono text-xs font-semibold text-[#F8FAFC] tabular-nums">
+                            {startDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                          </div>
+                          <div className="font-mono text-[10px] text-[#94A3B8] tabular-nums">
+                            {startDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      </div>
 
-                    <div>
-                      <div className="font-mono text-[10px] uppercase tracking-wider text-text-secondary">
-                        {match.matchCode} {match.competition ? `• ${match.competition}` : ''}
-                      </div>
-                      <h3 className="font-headline font-bold text-base text-text-primary mt-0.5">
-                        {match.homeTeam} vs {match.awayTeam}
-                      </h3>
-                      <p className="text-xs text-text-secondary mt-1 line-clamp-2">
-                        {match.title}
-                      </p>
-                    </div>
+                      {/* Right fixture details */}
+                      <div className="flex-1 p-4 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] text-[#CBD5E1]">
+                            <MapPin className="w-3 h-3 text-[#10B981]" aria-hidden="true" />
+                            {match.venueName} ({match.stadiumCode})
+                          </span>
+                          <VenueProvenanceBadge status={match.provenanceStatus} compact />
+                        </div>
 
-                    <div className="space-y-1 text-[11px] text-text-secondary">
-                      <div className="flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                        <span>
-                          {match.venueName} ({match.stadiumCode})
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 font-mono">
-                        <Calendar className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
-                        <span>{new Date(match.scheduledStartAt).toLocaleString()}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                        <Radio className="w-3 h-3 text-[#7DD3FC]" aria-hidden="true" />
-                        <span>
-                          {match.liveDataAvailable && match.scoreSummary
-                            ? match.scoreSummary
-                            : 'Live scoreboard feed unavailable'}
-                        </span>
-                      </div>
-                    </div>
+                        <div>
+                          <div className="font-mono text-[10px] uppercase tracking-wider text-[#64748B]">
+                            {match.matchCode} {match.competition ? `• ${match.competition}` : ''}
+                          </div>
+                          <h3 className="font-bold text-base sm:text-lg text-[#F8FAFC] mt-0.5">
+                            {match.homeTeam} <span className="text-[#64748B] font-normal">vs</span> {match.awayTeam}
+                          </h3>
+                          <p className="text-xs text-[#94A3B8] mt-0.5 line-clamp-1">
+                            {match.title}
+                          </p>
+                        </div>
 
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleOpenVenueExplorer(match.stadiumId, match.stadiumCode, '3d')}
-                        leftIcon={<Box className="w-3.5 h-3.5" aria-hidden="true" />}
-                      >
-                        Explore Stadium in 3D
-                      </Button>
-                      <Button
-                        variant={isSelected ? 'secondary' : 'ghost'}
-                        size="sm"
-                        onClick={() => setActiveMatchId(match.id)}
-                      >
-                        {isSelected ? 'Details Open' : 'Details'}
-                      </Button>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#FCD34D]">
+                            <Radio className="w-3 h-3" aria-hidden="true" />
+                            {match.liveDataAvailable && match.scoreSummary
+                              ? match.scoreSummary
+                              : 'Live scoreboard feed unavailable'}
+                          </span>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleOpenVenueExplorer(match.stadiumId, match.stadiumCode, '3d')}
+                              leftIcon={<Box className="w-3.5 h-3.5" aria-hidden="true" />}
+                            >
+                              Explore Stadium in 3D
+                            </Button>
+                            <Button
+                              variant={isSelected ? 'secondary' : 'ghost'}
+                              size="sm"
+                              onClick={() => setActiveMatchId(match.id)}
+                            >
+                              {isSelected ? 'Details Open' : 'Details'}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </SurfaceCard>
+                  </UiCard>
                 );
               })}
             </div>
@@ -444,7 +476,7 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
 
                   <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
-                      <Bell className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
+                      <Bell className="w-3.5 h-3.5 text-[#10B981]" aria-hidden="true" />
                       Stadium Announcements ({matchDetailQuery.data.announcements.length})
                     </div>
                     {matchDetailQuery.data.announcements.length === 0 ? (
@@ -523,18 +555,26 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredEvents.map((event) => {
+          {filteredEvents.map((event, idx) => {
             const matchedStadium = findMatchingBackendStadium(event, stadiums);
             const sampleAttendancePct = Math.round(
               (event.capacityCurrent / Math.max(1, event.capacityMax)) * 100,
             );
+            const staggerClass =
+              idx % 4 === 0
+                ? 'anim-stagger-1'
+                : idx % 4 === 1
+                  ? 'anim-stagger-2'
+                  : idx % 4 === 2
+                    ? 'anim-stagger-3'
+                    : 'anim-stagger-4';
 
             return (
               <SurfaceCard
                 key={event.id}
                 tone="interactive"
                 padding="none"
-                className="overflow-hidden flex flex-col justify-between"
+                className={`overflow-hidden flex flex-col justify-between anim-fade-up anim-card-hover ${staggerClass}`}
               >
                 <div>
                   <div className="relative h-48 overflow-hidden bg-surface-primary">
