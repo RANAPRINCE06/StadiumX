@@ -172,46 +172,23 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
-        eyebrow="Match Center • Fixtures, Venue Schedules & Announcements"
-        title="Match & Event Discovery"
-        description="Discover persisted stadium matches, inspect stadium spatial readiness and matchday announcements, link your ticket, or jump straight into each stadium's 3D Digital Twin."
+        eyebrow="Fixtures"
+        title="Matches"
+        description="Browse upcoming, live, and completed cricket matches and open any stadium directly in 3D."
         badge={
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="info" icon={<Calendar className="w-3 h-3" aria-hidden="true" />}>
-              Persistent Match Center
-            </StatusBadge>
-            <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
-              Sample Fixture Catalog (Static Fixtures)
-            </StatusBadge>
-          </div>
+          <StatusBadge tone="warning" icon={<Info className="w-3 h-3" aria-hidden="true" />}>
+            Sample Fixtures Shown When Offline
+          </StatusBadge>
         }
         actions={
-          <>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setCurrentScreen('matchday')}
-              leftIcon={<Sparkles className="w-4 h-4" aria-hidden="true" />}
-            >
-              Matchday Dashboard
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setCurrentScreen('tickets')}
-              leftIcon={<Ticket className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
-            >
-              My Tickets
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setCurrentScreen('canteen')}
-              leftIcon={<UtensilsCrossed className="w-4 h-4 text-[#FBBF24]" aria-hidden="true" />}
-            >
-              Digital Canteen
-            </Button>
-          </>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setCurrentScreen('tickets')}
+            leftIcon={<Ticket className="w-4 h-4 text-[#34D399]" aria-hidden="true" />}
+          >
+            My Tickets
+          </Button>
         }
       />
 
@@ -285,19 +262,19 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
         tone="elevated"
         padding="md"
         data-testid="backend-match-center"
-        className="space-y-4 border-white/[0.1]"
+        className="space-y-4 border-white/10 bg-[#131926]"
       >
         <SectionHeader
-          eyebrow="Registered Stadium Fixtures"
-          title="Live Match Center"
-          subtitle="Matches backed by Spring Boot persistence. Live scoreboard telemetry appears only when an official feed is connected."
+          eyebrow="Schedule"
+          title="Upcoming, Live & Completed"
+          subtitle="Live scores appear only when an official feed is connected."
           actions={
-            <StatusBadge tone={matchesQuery.isError ? 'warning' : 'info'}>
+            <StatusBadge tone={matchesQuery.isError ? 'warning' : 'neutral'}>
               {matchesQuery.isLoading
-                ? 'Loading Fixtures...'
+                ? 'Loading...'
                 : matchesQuery.isError
-                  ? 'Backend Unavailable'
-                  : `${backendMatches.length} Match(es)`}
+                  ? 'Offline'
+                  : `${backendMatches.length} Match${backendMatches.length === 1 ? '' : 'es'}`}
             </StatusBadge>
           }
         />
@@ -307,13 +284,13 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
         ) : matchesQuery.isError ? (
           <StatusBanner
             tone="warning"
-            title="Match Center API Offline"
-            message="Unable to load registered fixtures from Spring Boot (/api/v1/matches). Static sample fixtures remain available below for seat matrix exploration."
+            title="Live schedule unavailable"
+            message="Could not load matches right now. Sample fixtures remain available below to explore stadiums in 3D."
           />
         ) : backendMatches.length === 0 ? (
           <EmptyState
-            title="No Matches Found for Selected Filters"
-            description="Adjust your search query, stadium, or match status filter."
+            title="No matches found"
+            description="Try a different search, city, stadium, or status filter."
           />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -380,19 +357,19 @@ export default function EventCatalog({ onSelectEvent }: EventCatalogProps) {
 
                     <div className="flex flex-wrap gap-2 pt-1">
                       <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleOpenVenueExplorer(match.stadiumId, match.stadiumCode, '3d')}
+                        leftIcon={<Box className="w-3.5 h-3.5" aria-hidden="true" />}
+                      >
+                        Explore Stadium in 3D
+                      </Button>
+                      <Button
                         variant={isSelected ? 'secondary' : 'ghost'}
                         size="sm"
                         onClick={() => setActiveMatchId(match.id)}
                       >
-                        {isSelected ? 'Inspecting Details' : 'Match Details'}
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => handleOpenMatchdayForMatch(match)}
-                        leftIcon={<Sparkles className="w-3.5 h-3.5" aria-hidden="true" />}
-                      >
-                        Matchday Hub
+                        {isSelected ? 'Details Open' : 'Details'}
                       </Button>
                     </div>
                   </SurfaceCard>

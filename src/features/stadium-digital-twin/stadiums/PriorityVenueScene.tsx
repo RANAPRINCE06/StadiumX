@@ -97,19 +97,40 @@ function SmoothVenueCamera({
   goalRef,
   cameraRef,
   controlsRef,
+  initialTarget,
   onIntroFinished,
 }: {
   goalRef: MutableRefObject<CameraGoal>;
   cameraRef: MutableRefObject<THREE.PerspectiveCamera | null>;
   controlsRef: MutableRefObject<ComponentRef<typeof OrbitControls> | null>;
+  initialTarget: readonly [number, number, number];
   onIntroFinished?: () => void;
 }) {
   const invalidate = useThree((s) => s.invalidate);
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    const ctrl = controlsRef.current;
+    if (!initializedRef.current && ctrl) {
+      ctrl.target.set(initialTarget[0], initialTarget[1], initialTarget[2]);
+      ctrl.update();
+      initializedRef.current = true;
+    }
+  }, [controlsRef, initialTarget]);
+
   useFrame((_, delta) => {
     const goal = goalRef.current;
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
-    if (!goal.active || !cam || !ctrl) return;
+    if (!ctrl) return;
+
+    if (!initializedRef.current) {
+      ctrl.target.set(initialTarget[0], initialTarget[1], initialTarget[2]);
+      ctrl.update();
+      initializedRef.current = true;
+    }
+
+    if (!goal.active || !cam) return;
 
     const speed = goal.isIntro ? 1.9 : 5.6;
     const alpha = Math.min(1, Math.max(0.03, delta * speed));
@@ -413,6 +434,7 @@ function PriorityVenueSceneComponent({
     [activePreset.position],
   );
 
+  // Track last intro flag separately so skipping/cancelling intro never snaps camera back
   const goalRef = useRef<CameraGoal>({
     active: introActive,
     isIntro: introActive,
@@ -421,25 +443,56 @@ function PriorityVenueSceneComponent({
     fov: activePreset.fov,
   });
 
+  const lastCameraIntentRef = useRef<string>(
+    inSeatView && spectatorRig
+      ? `seat:${spectatorRig.cameraPosition.join(',')}`
+      : `preset:${activePreset.id}`,
+  );
+
+  useEffect(() => {
+    if (!introActive && goalRef.current.isIntro) {
+      goalRef.current.active = false;
+      goalRef.current.isIntro = false;
+    }
+  }, [introActive]);
+
   useEffect(() => {
     if (inSeatView && spectatorRig) {
+      const seatKey = `seat:${spectatorRig.cameraPosition.join(',')}`;
+      lastCameraIntentRef.current = seatKey;
+      // Place OrbitControls target 0.18 m IN FRONT of eye along gaze toward pitch so
+      // maxDistance (0.35 m) keeps the camera anchored at the seat instead of clamping
+      // it onto the pitch center (73–107 m away).
+      const eyePos = new THREE.Vector3(...spectatorRig.cameraPosition);
+      const gazeDir = new THREE.Vector3(...spectatorRig.lookTarget)
+        .sub(eyePos)
+        .normalize();
+      const headLookTarget = eyePos.clone().addScaledVector(gazeDir, 0.18);
+
       goalRef.current = {
         active: true,
         isIntro: false,
-        position: new THREE.Vector3(...spectatorRig.cameraPosition),
-        target: new THREE.Vector3(...spectatorRig.lookTarget),
+        position: eyePos,
+        target: headLookTarget,
         fov: spectatorRig.fov,
       };
       return;
     }
+
+    const presetKey = `preset:${activePreset.id}`;
+    // Skip re-arming preset lerp if only introActive changed while already on this preset
+    if (lastCameraIntentRef.current === presetKey && !goalRef.current.isIntro) {
+      return;
+    }
+    lastCameraIntentRef.current = presetKey;
     goalRef.current = {
       active: true,
-      isIntro: introActive,
+      isIntro: false,
       position: new THREE.Vector3(...activePreset.position),
       target: new THREE.Vector3(...activePreset.target),
       fov: activePreset.fov,
     };
-  }, [activePreset, inSeatView, introActive, spectatorRig]);
+  }, [activePreset, inSeatView, spectatorRig]);
 
   const maxOuter = useMemo(
     () => Math.max(...spec.stands.map((s) => s.outerRadiusX)),
@@ -786,6 +839,7 @@ function PriorityVenueSceneComponent({
             goalRef={goalRef}
             cameraRef={cameraRef}
             controlsRef={controlsRef}
+            initialTarget={activePreset.target}
             onIntroFinished={onIntroFinished}
           />
 
@@ -797,7 +851,6 @@ function PriorityVenueSceneComponent({
             minDistance={inSeatView ? 0.04 : 8}
             maxDistance={inSeatView ? 0.35 : 540}
             maxPolarAngle={inSeatView ? Math.PI * 0.85 : Math.PI * 0.488}
-            target={[...activePreset.target]}
             onStart={() => {
               goalRef.current.active = false;
               goalRef.current.isIntro = false;

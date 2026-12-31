@@ -51,9 +51,11 @@ describe('StadiumX Phase 2 — 3D Digital Twin & Spatial Experience Redesign', (
       </QueryClientProvider>,
     );
 
-    expect(html).toContain('Interactive Venue Explorer');
-    expect(html).toContain('3D Digital Twin');
-    expect(html).toContain('Launch Reference 3D Model (ESTIMATED)');
+    expect(html).toContain('Explore 3D');
+    expect(html).toContain('All Venues (43)');
+    expect(html).toContain('Model Info');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('Estimated 3D model / seat preview — NOT official bookable inventory');
     expect(html).toContain('Stadium View &amp; Structure');
   });
 
@@ -143,8 +145,8 @@ describe('StadiumX Phase 2 — 3D Digital Twin & Spatial Experience Redesign', (
       </QueryClientProvider>,
     );
 
-    expect(html).toContain('INDOOR NAVIGATION');
-    expect(html).toContain('Indoor Wayfinding Engine');
+    expect(html).toContain('Navigate');
+    expect(html).toContain('INDOOR WAYFINDING');
     expect(html).toContain('Standard Walk');
     expect(html).toContain('Step-Free / Wheelchair');
     expect(html).toContain('Requires STAFF, INCIDENT_RESPONDER, or COMMAND_ADMIN backend role');

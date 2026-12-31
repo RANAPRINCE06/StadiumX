@@ -96,31 +96,24 @@ beforeEach(() => {
 });
 
 describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
-  it('renders Home centered on 3D Digital Twin experience with real NMS-AHM data and explicit ESTIMATED disclosure', () => {
+  it('renders clean Home hero, 3 direct action cards, status line, and non-bookable disclaimer', () => {
     const client = new QueryClient();
     client.setQueryData(venueKeys.stadiums(), [NMS_STADIUM]);
     client.setQueryData(venueKeys.published3DModel(NMS_STADIUM.id, null), null);
 
     const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
 
-    expect(html).toContain('Beyond the Stadium. Into the Experience.');
-    expect(html).toContain('Welcome back,');
-    expect(html).toContain('Fan One');
-    expect(html).toContain('Enter 3D Stadium Experience');
-    expect(html).toContain('Interactive 3D Stadium &amp; Seat View');
+    expect(html).toContain('Welcome back, Fan One');
+    expect(html).toContain('Explore Stadiums in 3D');
+    expect(html).toContain('Upcoming Matches');
+    expect(html).toContain('My Tickets');
     expect(html).toContain('Narendra Modi Stadium');
-    expect(html).toContain('NMS-AHM');
-    expect(html).toContain('132,000');
-    expect(html).toContain('Not Yet Published');
-    expect(html).toContain('Approximate Visual Reference (ESTIMATED)');
-    expect(html).toContain('Indoor Wayfinding');
-    expect(html).toContain('Ticket Pass &amp; Seat Stand Link');
-    expect(html).not.toContain('142,890');
-    expect(html).not.toContain('lh3.googleusercontent.com');
+    expect(html).toContain('Estimated 3D model / seat preview — NOT official bookable inventory');
     expect(html).not.toContain('Operations &amp; Spatial Governance');
+    expect(html).not.toContain('142,890');
   });
 
-  it('shows honest backend unavailability when stadium catalog query errors while keeping NMS-AHM ESTIMATED preview accessible', () => {
+  it('shows honest offline status line when stadium catalog query errors while keeping 3D preview entry', () => {
     vi.spyOn(venueHooks, 'useVenueStadiums').mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -131,62 +124,46 @@ describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
     const client = new QueryClient();
     const html = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, client);
 
-    expect(html).toContain('Stadium Catalog Service Offline');
-    expect(html).toContain('Launch Reference 3D Model (ESTIMATED)');
+    expect(html).toContain('Live venue catalog offline');
+    expect(html).toContain('Explore Stadiums in 3D');
     expect(html).not.toContain('142,890');
   });
 
-  it('shows Operations & Spatial Governance strictly according to authoritative backendRole', () => {
-    // Stale UI activeRole must NOT bypass backend FAN restriction
-    mockAppState.activeRole = 'admin';
-    mockAppState.backendRole = 'FAN';
-    mockAppState.backendSyncStatus = 'authenticated';
-
+  it('keeps enterprise/operations cards off the fan Home canvas across all roles', () => {
     const fanClient = new QueryClient();
     fanClient.setQueryData(venueKeys.stadiums(), [NMS_STADIUM]);
     fanClient.setQueryData(venueKeys.published3DModel(NMS_STADIUM.id, null), null);
 
-    const fanHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
-    expect(fanHtml).not.toContain('Operations &amp; Spatial Governance');
-
-    // INCIDENT_RESPONDER sees Staff Command Center only (no governance/onboarding)
-    mockAppState.backendRole = 'INCIDENT_RESPONDER';
-    const responderHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
-    expect(responderHtml).toContain('Operations &amp; Spatial Governance');
-    expect(responderHtml).toContain('Staff Command Center');
-    expect(responderHtml).not.toContain('3D Model Governance');
-    expect(responderHtml).not.toContain('Data Onboarding');
-
-    // COMMAND_ADMIN sees full Operations & Spatial Governance
     mockAppState.activeRole = 'admin';
     mockAppState.backendRole = 'COMMAND_ADMIN';
     const adminHtml = renderWithQuery(<Home setCurrentScreen={vi.fn()} />, fanClient);
-    expect(adminHtml).toContain('COMMAND_ADMIN');
-    expect(adminHtml).toContain('Operations &amp; Spatial Governance');
-    expect(adminHtml).toContain('3D Model Governance');
-    expect(adminHtml).toContain('Staff Command Center');
-    expect(adminHtml).toContain('Gate QR Scanner');
-    expect(adminHtml).toContain('Data Onboarding');
+    expect(adminHtml).not.toContain('Operations &amp; Spatial Governance');
+    expect(adminHtml).not.toContain('Data Onboarding');
+    expect(adminHtml).toContain('Explore Stadiums in 3D');
+    expect(adminHtml).toContain('Upcoming Matches');
+    expect(adminHtml).toContain('My Tickets');
   });
 
-  it('wraps Home inside the unified Layout shell with grouped navigation and role boundaries', () => {
+  it('wraps Home inside the simplified Layout shell with 5 fan links and role boundaries', () => {
     const html = renderToStaticMarkup(
       <Layout>
         <div>Home Workspace</div>
       </Layout>,
     );
 
-    expect(html).toContain(NAV_GROUP_LABELS.discover.replace('&', '&amp;'));
-    expect(html).toContain(NAV_GROUP_LABELS.matchday);
-    expect(html).not.toContain(NAV_GROUP_LABELS.operations.replace('&', '&amp;'));
-    expect(html).toContain('Smart Home');
-    expect(html).toContain('Help &amp; Support');
-    expect(html).toContain('BACKEND: FAN');
+    expect(html).toContain('aria-label="Primary navigation"');
+    expect(html).toContain('aria-label="Mobile navigation"');
+    expect(html).not.toContain('aria-label="Staff"');
+    expect(html).toContain('Home');
+    expect(html).toContain('Explore 3D');
+    expect(html).toContain('Matches');
+    expect(html).toContain('Tickets');
+    expect(html).toContain('Navigate');
     expect(html).toContain('Home Workspace');
 
     const fanItems = getVisibleSidebarItems('user', 'FAN', 'authenticated').map((i) => i.id);
     expect(fanItems).toEqual(
-      expect.arrayContaining(['home', 'map', 'venues', 'nav', 'events', 'tickets', 'canteen', 'live', 'support']),
+      expect.arrayContaining(['home', 'venues', 'events', 'tickets', 'nav', 'profile', 'support']),
     );
     expect(fanItems).not.toContain('zenith');
     expect(fanItems).not.toContain('model-governance');
@@ -195,5 +172,6 @@ describe('StadiumX Phase 1 — 3D-First Fan Home & Role-Aware Shell', () => {
     expect(responderItems).toContain('zenith');
     expect(responderItems).not.toContain('model-governance');
     expect(responderItems).not.toContain('onboarding');
+    expect(NAV_GROUP_LABELS.operations).toBe('Staff');
   });
 });

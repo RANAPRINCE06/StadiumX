@@ -33,11 +33,13 @@ vi.mock('@/shared/store/useAppStore', () => ({
 }));
 
 import Layout, {
-  SIDEBAR_NAV_ITEMS,
+  FAN_NAV_ITEMS,
+  STAFF_NAV_ITEMS,
   getVisibleSidebarItems,
+  getVisibleStaffItems,
 } from './Layout';
 
-describe('Layout navigation integration', () => {
+describe('Layout navigation shell (5 Fan + role-gated Staff)', () => {
   beforeEach(() => {
     mockStoreState.currentScreen = 'events';
     mockStoreState.activeRole = 'user';
@@ -50,77 +52,60 @@ describe('Layout navigation integration', () => {
     mockStoreState.setCurrentScreen.mockClear();
   });
 
-  it('includes a single Navigation item without duplicating existing screen ids', () => {
-    const ids = SIDEBAR_NAV_ITEMS.map((item) => item.id);
-    expect(ids.filter((id) => id === 'nav')).toHaveLength(1);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(
-      expect.arrayContaining([
-        'zenith',
-        'events',
-        'scan',
-        'tickets',
-        'map',
-        'venues',
-        'nav',
-        'canteen',
-        'live',
-      ]),
-    );
+  it('defines exactly 5 Fan Navigation items with unique ids', () => {
+    expect(FAN_NAV_ITEMS.map((item) => item.id)).toEqual([
+      'home',
+      'venues',
+      'events',
+      'tickets',
+      'nav',
+    ]);
+    expect(FAN_NAV_ITEMS.map((item) => item.label)).toEqual([
+      'Home',
+      'Explore 3D',
+      'Matches',
+      'Tickets',
+      'Navigate',
+    ]);
+    expect(STAFF_NAV_ITEMS.map((item) => item.id)).toEqual([
+      'scan',
+      'zenith',
+      'model-governance',
+      'onboarding',
+      'spatial-review',
+    ]);
   });
 
-  it('preserves existing role visibility rules across user, staff, and admin', () => {
-    const userIds = getVisibleSidebarItems('user').map((item) => item.id);
-    expect(userIds).toContain('nav');
-    expect(userIds).toContain('venues');
-    expect(userIds).not.toContain('zenith');
-    expect(userIds).not.toContain('scan');
-    expect(userIds).not.toContain('model-governance');
-
-    const staffIds = getVisibleSidebarItems('staff').map((item) => item.id);
-    expect(staffIds).toContain('nav');
-    expect(staffIds).toContain('zenith');
-    expect(staffIds).toContain('scan');
-    expect(staffIds).toContain('model-governance');
-
-    const adminIds = getVisibleSidebarItems('admin').map((item) => item.id);
-    expect(adminIds).toContain('nav');
-    expect(adminIds).toContain('zenith');
-    expect(adminIds).toContain('scan');
-    expect(adminIds).toContain('model-governance');
-  });
-
-  it('highlights Navigation in desktop header and sidebar when currentScreen is nav', () => {
+  it('renders clean desktop top bar, 5-tab mobile bar, and non-bookable disclaimer', () => {
     mockStoreState.currentScreen = 'nav';
-
     const html = renderToStaticMarkup(
       <Layout>
         <div>Navigation Body</div>
       </Layout>,
     );
 
-    expect(html).toContain('aria-label="Sidebar navigation"');
-    expect(html).toContain('aria-label="Open navigation menu"');
+    expect(html).toContain('aria-label="Primary navigation"');
+    expect(html).toContain('aria-label="Mobile navigation"');
+    expect(html).toContain('aria-label="Open menu"');
     expect(html).toContain('aria-current="page"');
-    expect(html).toContain('#10B981');
+    expect(html).toContain('bg-[#0B0F17]');
+    expect(html).toContain('estimated previews — NOT official bookable inventory');
     expect(html).toContain('Navigation Body');
   });
 
-  it('preserves role-restricted sidebar rendering across user and staff roles', () => {
+  it('hides Staff dropdown for fans and shows it for staff and admin roles', () => {
     mockStoreState.activeRole = 'user';
-    mockStoreState.currentScreen = 'events';
-
     const userHtml = renderToStaticMarkup(
       <Layout>
-        <div>Events Body</div>
+        <div>Fan Body</div>
       </Layout>,
     );
-
-    expect(userHtml).toContain('Navigation');
-    expect(userHtml).toContain('Venue Explorer');
-    expect(userHtml).toContain('Events &amp; Seats');
-    expect(userHtml).not.toContain('Command Center');
-    expect(userHtml).not.toContain('Gate Scanner');
+    expect(userHtml).toContain('Home');
+    expect(userHtml).toContain('Explore 3D');
+    expect(userHtml).toContain('Matches');
+    expect(userHtml).toContain('Tickets');
+    expect(userHtml).toContain('Navigate');
+    expect(userHtml).not.toContain('aria-label="Staff"');
 
     mockStoreState.activeRole = 'staff';
     const staffHtml = renderToStaticMarkup(
@@ -128,27 +113,39 @@ describe('Layout navigation integration', () => {
         <div>Staff Body</div>
       </Layout>,
     );
-
-    expect(staffHtml).toContain('Command Center');
-    expect(staffHtml).toContain('Gate Scanner');
-    expect(staffHtml).toContain('Navigation');
+    expect(staffHtml).toContain('aria-label="Staff"');
   });
 
-  it('enforces backendRole precedence over local activeRole for FAN and INCIDENT_RESPONDER', () => {
-    const fanForcedIds = getVisibleSidebarItems('admin', 'FAN', 'authenticated').map(
-      (item) => item.id,
-    );
-    expect(fanForcedIds).not.toContain('zenith');
-    expect(fanForcedIds).not.toContain('scan');
-    expect(fanForcedIds).not.toContain('model-governance');
+  it('enforces backendRole precedence over local activeRole for Staff visibility', () => {
+    expect(getVisibleStaffItems('admin', 'FAN', 'authenticated')).toEqual([]);
 
-    const responderIds = getVisibleSidebarItems(
+    const responderIds = getVisibleStaffItems(
       'user',
       'INCIDENT_RESPONDER',
       'authenticated',
     ).map((item) => item.id);
-    expect(responderIds).toContain('zenith');
-    expect(responderIds).not.toContain('model-governance');
-    expect(responderIds).not.toContain('onboarding');
+    expect(responderIds).toEqual(['zenith']);
+
+    const adminIds = getVisibleSidebarItems(
+      'user',
+      'COMMAND_ADMIN',
+      'authenticated',
+    ).map((item) => item.id);
+    expect(adminIds).toEqual(
+      expect.arrayContaining([
+        'home',
+        'venues',
+        'events',
+        'tickets',
+        'nav',
+        'profile',
+        'support',
+        'scan',
+        'zenith',
+        'model-governance',
+        'onboarding',
+        'spatial-review',
+      ]),
+    );
   });
 });

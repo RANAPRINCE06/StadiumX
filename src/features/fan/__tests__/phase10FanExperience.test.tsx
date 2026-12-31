@@ -81,9 +81,10 @@ describe('Phase 10 — Intelligent Fan Experience', () => {
     expect(renderToStaticMarkup(<FanProvenanceBadge origin="UNAVAILABLE_DATA" />)).toContain('UNAVAILABLE');
   });
 
-  it('registers Fan Hub in Layout sidebar for FAN users', () => {
-    expect(SIDEBAR_NAV_ITEMS.some((i) => i.id === 'fan-hub')).toBe(true);
-    expect(getVisibleSidebarItems('user', 'FAN', 'authenticated').map((i) => i.id)).toContain('fan-hub');
+  it('keeps Fan Hub route accessible via Tickets slot without cluttering primary nav', () => {
+    const ticketsNav = SIDEBAR_NAV_ITEMS.find((i) => i.id === 'tickets');
+    expect(ticketsNav?.activeScreens).toContain('fan-hub');
+    expect(getVisibleSidebarItems('user', 'FAN', 'authenticated').map((i) => i.id)).not.toContain('fan-hub');
   });
 
   it('renders FanDashboardPanel with honest empty states and personalization notice', () => {

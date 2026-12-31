@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Box,
   ChevronRight,
@@ -38,6 +38,7 @@ const CLASSIFICATION_LABEL: Readonly<Record<StadiumClassification, string>> = {
 
 export interface IndiaStadiumExplorerProps {
   onClose?: () => void;
+  initialStadiumId?: string | null;
 }
 
 /**
@@ -50,16 +51,29 @@ export interface IndiaStadiumExplorerProps {
  * - RESEARCHED_ONLY venues never render fake generic geometry; they show a
  *   clear "3D MODEL UNDER DEVELOPMENT" stage with sourced research metadata.
  */
-function IndiaStadiumExplorerComponent({ onClose }: IndiaStadiumExplorerProps) {
+function IndiaStadiumExplorerComponent({
+  onClose,
+  initialStadiumId,
+}: IndiaStadiumExplorerProps) {
   const readyVenues = useMemo(() => get3DReadyStadiums(), []);
   const states = useMemo(() => getUniqueStatesAndUTs(), []);
 
   const [selectedVenueId, setSelectedVenueId] = useState<string>(
-    readyVenues[0]?.id ?? 'ind-nms-ahm',
+    initialStadiumId || readyVenues[0]?.id || 'ind-nms-ahm',
   );
   const [last3DVenueId, setLast3DVenueId] = useState<string>(
-    readyVenues[0]?.id ?? 'ind-nms-ahm',
+    initialStadiumId || readyVenues[0]?.id || 'ind-nms-ahm',
   );
+
+  useEffect(() => {
+    if (!initialStadiumId) return;
+    const match = INDIA_STADIUM_REGISTRY.find((s) => s.id === initialStadiumId);
+    if (!match) return;
+    setSelectedVenueId(match.id);
+    if (match.modelStatus === '3D_READY') {
+      setLast3DVenueId(match.id);
+    }
+  }, [initialStadiumId]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [filter, setFilter] = useState<IndiaStadiumFilterState>(DEFAULT_INDIA_STADIUM_FILTER);
 

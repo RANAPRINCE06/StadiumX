@@ -535,8 +535,8 @@ describe('Step 3 Navigation Controls & Turn-by-Turn UI', () => {
           <NavigationRoute />
         </QueryClientProvider>,
       );
-      expect(pageHtml).toContain('INDOOR');
-      expect(pageHtml).toContain('NAVIGATION');
+      expect(pageHtml).toContain('INDOOR WAYFINDING');
+      expect(pageHtml).toContain('Navigate');
       expect(pageHtml).toContain('1. Stadium Venue');
       expect(pageHtml).toContain('2. Origin &amp; Destination');
       expect(pageHtml).toContain('3. Travel Mode');

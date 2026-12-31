@@ -99,6 +99,7 @@ export default function GateScanner({
   const [selectedGateCode, setSelectedGateCode] = useState<string>('');
   const [ticketInput, setTicketInput] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [scanResult, setScanResult] = useState<{
     outcomeKind: GateValidationOutcomeKind;
     headline: string;
@@ -382,31 +383,38 @@ export default function GateScanner({
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-14 space-y-6">
       <OperationsSubNav activeScreen="scan" selectedStadium={effectiveStadium} />
 
-      <SurfaceCard tone="elevated" padding="lg">
+      <SurfaceCard tone="elevated" padding="lg" className="bg-[#131926] border-white/10">
         <PageHeader
-          eyebrow="Staff Operations • Turnstile Entry"
+          eyebrow="Staff Operations"
           title="Staff Gate Validation Terminal"
-          description="Verify StadiumX cryptographic QR payloads and credentials directly against Spring Boot /api/v1/ticketing/gate/validate with atomic double-entry protection."
+          description="Scan or enter a ticket QR code to verify entry and prevent duplicate scans."
           badge={
             <div className="flex flex-wrap items-center gap-2">
               <StadiumXLogo variant="icon" size="xs" decorative />
               <StatusBadge tone="info" icon={<ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />}>
-                Staff Operations • Gate Scanner
-              </StatusBadge>
-              <StatusBadge tone="success" icon={<Info className="w-3.5 h-3.5" aria-hidden="true" />}>
-                Spring Boot Atomic Gate Engine (/api/v1/ticketing/gate/validate)
+                Gate Scanner
               </StatusBadge>
             </div>
           }
           actions={
-            <div className="rounded-xl border border-[rgba(130,144,168,0.22)] bg-surface-primary/90 px-4 py-2.5 text-left lg:text-right shrink-0">
-              <span className="text-[10px] font-mono text-text-secondary block uppercase tracking-wider">
-                Selected Gate Context
-              </span>
-              <span className="text-[#34D399] font-mono font-semibold text-sm">
-                {effectiveStadium?.code ?? 'NO VENUE'} //{' '}
-                {selectedGateCode || 'NO VERIFIED GATE ASSIGNED'}
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="rounded-lg border border-white/10 bg-[#0B0F17] px-3.5 py-2 text-left lg:text-right shrink-0">
+                <span className="text-[10px] font-mono text-text-secondary block uppercase tracking-wider">
+                  Gate Context
+                </span>
+                <span className="text-[#34D399] font-mono font-semibold text-xs">
+                  {effectiveStadium?.code ?? 'NO VENUE'} · {selectedGateCode || 'UNASSIGNED'}
+                </span>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-expanded={showDiagnostics}
+                onClick={() => setShowDiagnostics((open) => !open)}
+                leftIcon={<Info className="w-3.5 h-3.5" aria-hidden="true" />}
+              >
+                Diagnostics
+              </Button>
             </div>
           }
           className="border-b-0 pb-0"
@@ -615,27 +623,32 @@ export default function GateScanner({
               </Button>
             </form>
 
-            <div className="border-t border-[rgba(130,144,168,0.16)] pt-4 space-y-2">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-text-secondary block">
-                Load Untrusted Test String (Rejected by Server)
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {SAMPLE_FORMAT_PAYLOADS.map((sample) => (
-                  <Button
-                    key={sample.label}
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setTicketInput(sample.payload);
-                      setValidationError(null);
-                    }}
-                    className="font-mono text-xs"
-                  >
-                    {sample.label}
-                  </Button>
-                ))}
+            {showDiagnostics && (
+              <div className="border-t border-white/10 pt-4 space-y-3">
+                <p className="font-mono text-[11px] text-text-secondary">
+                  Endpoint: <span className="text-text-primary">/api/v1/ticketing/gate/validate</span>
+                </p>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-text-secondary block">
+                  Load Untrusted Test String (Rejected by Server)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {SAMPLE_FORMAT_PAYLOADS.map((sample) => (
+                    <Button
+                      key={sample.label}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setTicketInput(sample.payload);
+                        setValidationError(null);
+                      }}
+                      className="font-mono text-xs"
+                    >
+                      {sample.label}
+                    </Button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </SurfaceCard>
         </div>
 
@@ -656,6 +669,29 @@ export default function GateScanner({
 
             {scanResult ? (
               <div className="space-y-4">
+                <div
+                  role="status"
+                  className={`rounded-xl border-2 px-5 py-4 flex items-center justify-between gap-4 ${
+                    scanResult.outcomeKind === 'valid'
+                      ? 'bg-[#10B981]/15 border-[#10B981] text-[#6EE7B7]'
+                      : 'bg-rose-500/15 border-rose-500 text-rose-200'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xl font-bold tracking-wide uppercase">
+                      {scanResult.outcomeKind === 'valid' ? 'Entry Allowed' : 'Entry Rejected'}
+                    </p>
+                    <p className="text-xs opacity-90 mt-0.5">
+                      {scanResult.headline} — {scanResult.rawResult.ticketCode ?? 'REJECTED'}
+                    </p>
+                  </div>
+                  {scanResult.outcomeKind === 'valid' ? (
+                    <CheckCircle2 className="w-8 h-8 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertOctagon className="w-8 h-8 shrink-0" aria-hidden="true" />
+                  )}
+                </div>
+
                 <StatusBanner
                   tone={
                     scanResult.outcomeKind === 'valid'
@@ -664,17 +700,8 @@ export default function GateScanner({
                         ? 'warning'
                         : 'error'
                   }
-                  title={`${scanResult.headline} — ${scanResult.rawResult.ticketCode ?? 'REJECTED'}`}
+                  title={scanResult.headline}
                   message={scanResult.detail}
-                  action={
-                    scanResult.outcomeKind === 'valid' ? (
-                      <CheckCircle2 className="w-6 h-6 text-[#7AE8BE]" aria-hidden="true" />
-                    ) : scanResult.outcomeKind === 'used' || scanResult.outcomeKind === 'expired' ? (
-                      <Clock className="w-6 h-6 text-[#FFD796]" aria-hidden="true" />
-                    ) : (
-                      <AlertOctagon className="w-6 h-6 text-[#FFA8B4]" aria-hidden="true" />
-                    )
-                  }
                 />
 
                 <DataList

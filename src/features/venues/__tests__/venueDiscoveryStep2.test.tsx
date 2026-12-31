@@ -274,7 +274,7 @@ describe('Milestone 2.7 Step 2 — Stadium Discovery, Global Venue Map & Venue E
         <VenueExplorer />
       </QueryClientProvider>,
     );
-    expect(explorerHtml).toContain('Interactive Venue Explorer');
+    expect(explorerHtml).toContain('Explore 3D');
     expect(explorerHtml).toContain('Narendra Modi Stadium');
   });
 });

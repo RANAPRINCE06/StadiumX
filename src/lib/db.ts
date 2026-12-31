@@ -1,5 +1,5 @@
 import { db } from './firebase';
-import { collection, doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, where, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, query, where, onSnapshot, serverTimestamp } from 'firebase/firestore';
 
 export interface Order {
   id?: string;
@@ -46,14 +46,6 @@ export const createOrder = async (order: Order) => {
     updatedAt: serverTimestamp()
   });
   return newOrderRef.id;
-};
-
-export const updateOrderStatus = async (orderId: string, status: Order['status']) => {
-  const orderRef = doc(db, 'orders', orderId);
-  await updateDoc(orderRef, {
-    status,
-    updatedAt: serverTimestamp()
-  });
 };
 
 export const subscribeToOrders = (userId: string, callback: (orders: Order[]) => void) => {

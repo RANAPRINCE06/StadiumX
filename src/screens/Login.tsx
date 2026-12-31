@@ -33,13 +33,13 @@ export default function Login({ onLogin }: LoginProps) {
   const [successMessage, setSuccessMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const [email, setEmail] = useState('admin@stadiumx.com');
-  const [password, setPassword] = useState('stadiumx123');
+  const isDev = import.meta.env.DEV;
+
+  const [email, setEmail] = useState(isDev ? 'admin@stadiumx.com' : '');
+  const [password, setPassword] = useState(isDev ? 'stadiumx123' : '');
   const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<'admin' | 'vip' | 'user'>('admin');
-
-  const isDev = import.meta.env.DEV;
 
   const handleGoogleLogin = async () => {
     try {
@@ -87,6 +87,7 @@ export default function Login({ onLogin }: LoginProps) {
   };
 
   const setDemoCredentials = (role: 'admin' | 'vip' | 'user') => {
+    if (!isDev) return;
     setActiveTab(role);
     if (role === 'admin') {
       setEmail('admin@stadiumx.com');
@@ -389,6 +390,8 @@ export default function Login({ onLogin }: LoginProps) {
                   type="button"
                   onClick={() => {
                     setAuthMode('register');
+                    setEmail('');
+                    setPassword('');
                     setError('');
                     setSuccessMessage('');
                   }}

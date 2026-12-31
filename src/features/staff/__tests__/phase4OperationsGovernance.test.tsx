@@ -82,7 +82,6 @@ vi.mock('@/lib/db', () => ({
 
 import ZenithCommand from '@/screens/ZenithCommand';
 import GateScanner from '@/features/staff/GateScanner';
-import EventScheduler from '@/features/admin/EventScheduler';
 import ModelGovernance from '@/screens/ModelGovernance';
 import DataOnboarding from '@/screens/DataOnboarding';
 import SpatialReviewWorkspace from '@/screens/SpatialReviewWorkspace';
@@ -210,7 +209,7 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
     expect(html).toContain('3D Model Governance');
   });
 
-  it('enforces RBAC on ZenithCommand, GateScanner, and EventScheduler while preserving Phase 4 design system headings', () => {
+  it('enforces RBAC on ZenithCommand and GateScanner while preserving Phase 4 design system headings', () => {
     const fanZenith = renderWithQuery(
       <ZenithCommand authOverride={{ backendRole: 'FAN', backendSyncStatus: 'authenticated' }} />,
     );
@@ -222,11 +221,6 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
     );
     expect(responderZenith).toContain('Stadium Operations Command');
 
-    const fanScheduler = renderWithQuery(
-      <EventScheduler authOverride={{ backendRole: 'FAN', backendSyncStatus: 'authenticated' }} />,
-    );
-    expect(fanScheduler).toContain('Event Scheduler — Access Restricted');
-
     const adminZenith = renderWithQuery(
       <ZenithCommand authOverride={{ backendRole: 'COMMAND_ADMIN', backendSyncStatus: 'authenticated' }} />,
     );
@@ -237,13 +231,8 @@ describe('Phase 4 — Stadium Operations & Spatial Governance UI Transformation'
       <GateScanner authOverride={{ backendRole: 'STAFF', backendSyncStatus: 'authenticated' }} />,
     );
     expect(staffScanner).toContain('Staff Gate Validation Terminal');
-    expect(staffScanner).toContain('/api/v1/ticketing/gate/validate');
-
-    const staffScheduler = renderWithQuery(
-      <EventScheduler authOverride={{ backendRole: 'STAFF', backendSyncStatus: 'authenticated' }} />,
-    );
-    expect(staffScheduler).toContain('Event &amp; Match Scheduling');
-    expect(staffScheduler).toContain('Local Session Preview (No Scheduling Backend Endpoint)');
+    expect(staffScanner).toContain('Diagnostics');
+    expect(staffScanner).not.toContain('/api/v1/ticketing/gate/validate');
   });
 
   it('renders ModelGovernance and DataOnboarding with strict safety and provenance disclosures', () => {

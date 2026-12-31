@@ -135,6 +135,7 @@ export default function MyTickets() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all');
   const [passActionFeedback, setPassActionFeedback] = useState<string | null>(null);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
 
   const backendStatusFilter = toBackendTicketStatusFilter(statusFilter);
   const walletQuery = useMyTicketWallet(
@@ -549,13 +550,13 @@ export default function MyTickets() {
           {selectedTicket ? (
             <SurfaceCard tone="elevated" padding="none" className="overflow-hidden flex flex-col">
               {/* Top Pass Header */}
-              <div className="bg-gradient-to-br from-[#10B981]/12 via-surface-secondary to-surface-primary p-6 md:p-7 border-b border-white/[0.08] flex flex-wrap justify-between items-start gap-4">
+              <div className="bg-[#131926] p-6 border-b border-white/10 flex flex-wrap justify-between items-start gap-4">
                 <div>
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#34D399] flex items-center gap-1.5 mb-1.5">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#34D399] flex items-center gap-1.5 mb-1.5">
                     <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                     {selectedTicket.source === 'backend_wallet'
                       ? 'Persisted Ticket Wallet Record'
-                      : 'Sample QR Digital Pass Preview'}
+                      : 'Sample Preview Ticket — Not Official Admission'}
                   </span>
                   <h2 className="font-headline font-bold text-2xl text-text-primary tracking-tight">
                     {selectedTicket.eventTitle}
@@ -580,7 +581,12 @@ export default function MyTickets() {
               <div className="p-6 md:p-7 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
                   <div className="md:col-span-5 flex flex-col items-center space-y-2.5">
-                    <div className="bg-white p-4 rounded-3xl border-2 border-[#10B981]/45 relative shadow-[0_0_24px_rgba(16,185,129,0.18)]">
+                    <button
+                      type="button"
+                      onClick={() => setIsQrModalOpen(true)}
+                      aria-label="Expand QR code"
+                      className="bg-white p-4 rounded-2xl border-2 border-[#10B981]/45 relative cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+                    >
                       {qrCredentialQuery.data?.qrPayload ? (
                         <TicketQrMatrix
                           value={qrCredentialQuery.data.qrPayload}
@@ -591,13 +597,21 @@ export default function MyTickets() {
                         <QrCode className="w-40 h-40 text-black" aria-label="Ticket pass reference graphic" />
                       )}
                       {selectedTicket.status !== 'valid' && (
-                        <div className="absolute inset-0 bg-[#050608]/85 backdrop-blur-xs flex items-center justify-center rounded-2xl">
+                        <div className="absolute inset-0 bg-[#0B0F17]/85 flex items-center justify-center rounded-xl">
                           <span className="font-mono text-base font-black text-[#FF5D73] border-2 border-[#FF5D73] px-3 py-1 -rotate-12 uppercase">
                             {selectedTicket.status}
                           </span>
                         </div>
                       )}
-                    </div>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIsQrModalOpen(true)}
+                      leftIcon={<QrCode className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
+                    >
+                      Expand QR Code
+                    </Button>
                     {qrCredentialQuery.data?.qrPayload && (
                       <Button
                         variant="ghost"
@@ -748,7 +762,7 @@ export default function MyTickets() {
                     </p>
 
                     <div className="flex flex-wrap gap-2.5">
-                      {eligibility.kind !== 'unavailable' && eligibility.actionLabel && (
+                      {eligibility.kind !== 'unavailable' && eligibility.actionLabel ? (
                         <Button
                           variant="primary"
                           size="sm"
@@ -756,6 +770,15 @@ export default function MyTickets() {
                           leftIcon={<Compass className="w-3.5 h-3.5" aria-hidden="true" />}
                         >
                           {eligibility.actionLabel}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setCurrentScreen('nav')}
+                          leftIcon={<Compass className="w-3.5 h-3.5" aria-hidden="true" />}
+                        >
+                          Find My Gate
                         </Button>
                       )}
 
@@ -832,8 +855,65 @@ export default function MyTickets() {
         </section>
       </div>
 
-      {/* Intelligent Matchday Companion Briefing */}
+      {/* Compact Matchday Companion Briefing */}
       <MatchdayCompanionPanel ticket={selectedTicket} />
+
+      {/* Clean Expanded QR Modal */}
+      {isQrModalOpen && selectedTicket && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Expanded ticket QR code"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setIsQrModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#131926] p-6 space-y-4 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="text-base font-semibold text-white">
+                {selectedTicket.eventTitle}
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {selectedTicket.source === 'backend_wallet'
+                  ? `Seat ${selectedTicket.seatNumber || 'Unassigned'} · Gate ${selectedTicket.gateCode || 'TBD'}`
+                  : 'Sample Preview QR — Not Official Admission'}
+              </p>
+            </div>
+            <div className="inline-flex bg-white p-4 rounded-2xl mx-auto">
+              {qrCredentialQuery.data?.qrPayload ? (
+                <TicketQrMatrix
+                  value={qrCredentialQuery.data.qrPayload}
+                  sizePx={220}
+                  label={`Expanded QR code for ${selectedTicket.ticketCode ?? selectedTicket.id}`}
+                />
+              ) : (
+                <QrCode className="w-52 h-52 text-black" aria-label="Sample ticket QR graphic" />
+              )}
+            </div>
+            <div className="flex justify-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setIsQrModalOpen(false)}>
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setIsQrModalOpen(false);
+                  if (eligibility.kind !== 'unavailable') {
+                    handleOpenNavigation();
+                  } else {
+                    setCurrentScreen('nav');
+                  }
+                }}
+              >
+                Find My Gate
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

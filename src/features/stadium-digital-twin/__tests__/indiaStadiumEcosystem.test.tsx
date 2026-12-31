@@ -446,7 +446,54 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     );
     expect(source.match(/<LazyIndiaStadiumExplorer\b/g) ?? []).toHaveLength(1);
     expect(source.match(/<LazyNmsV3DigitalTwinViewer\b/g) ?? []).toHaveLength(1);
-    expect(source).toContain('{!isIndiaAtlasOpen && (');
+    expect(source).toContain('{isModelInfoOpen && !isIndiaAtlasOpen && (');
     expect(source).toContain('onClose={() => setIsIndiaAtlasOpen(false)}');
+  });
+
+  it('prevents stale stadium state, OrbitControls target resets, and View From Seat maxDistance clamping', () => {
+    const viewerSrc = readFileSync(
+      resolve(process.cwd(), 'src/features/stadium-digital-twin/viewers/MultiStadiumDigitalTwinViewer.tsx'),
+      'utf8',
+    );
+    const sceneSrc = readFileSync(
+      resolve(process.cwd(), 'src/features/stadium-digital-twin/stadiums/PriorityVenueScene.tsx'),
+      'utf8',
+    );
+    const explorerSrc = readFileSync(
+      resolve(process.cwd(), 'src/features/stadium-digital-twin/viewers/IndiaStadiumExplorer.tsx'),
+      'utf8',
+    );
+
+    // 1. Stadium switch resets seat A/B, camera preset, and inSeatView via key={stadium.id}
+    expect(viewerSrc).toContain('key={stadium.id}');
+    // 2. Seat picking is enabled immediately on load
+    expect(viewerSrc).toContain('useState(true)');
+    // 3. VenueExplorer forwards selected venue id to IndiaStadiumExplorer
+    expect(explorerSrc).toContain('initialStadiumId');
+    // 4. OrbitControls no longer resets target on every render via array literal prop
+    expect(sceneSrc).not.toContain('target={[...activePreset.target]}');
+    // 5. Head-look target stays 0.18 m in front of eye inside [0.04, 0.35] for all 4 venues
+    expect(sceneSrc).toContain('addScaledVector(gazeDir, 0.18)');
+
+    for (const spec of [
+      EDEN_GARDENS_SPEC,
+      WANKHEDE_SPEC,
+      CHINNASWAMY_SPEC,
+      HPCA_DHARAMSHALA_SPEC,
+    ]) {
+      const seat = buildSeatCatalogForStadium(spec)[0];
+      const rig = computeViewFromSeatRig(spec, seat);
+      const eyePos = new THREE.Vector3(...rig.cameraPosition);
+      const pitchTarget = new THREE.Vector3(...rig.lookTarget);
+      const gazeDir = pitchTarget.clone().sub(eyePos).normalize();
+      const headLookTarget = eyePos.clone().addScaledVector(gazeDir, 0.18);
+
+      const distToHeadTarget = eyePos.distanceTo(headLookTarget);
+      expect(distToHeadTarget).toBeGreaterThanOrEqual(0.04);
+      expect(distToHeadTarget).toBeLessThanOrEqual(0.35);
+
+      const actualLookDir = headLookTarget.clone().sub(eyePos).normalize();
+      expect(actualLookDir.dot(gazeDir)).toBeGreaterThan(0.9999);
+    }
   });
 });

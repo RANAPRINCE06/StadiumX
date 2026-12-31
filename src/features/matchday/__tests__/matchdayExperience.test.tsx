@@ -293,8 +293,8 @@ describe('Milestone 2.7 Step 3 — UI Screens & Security Rendering', () => {
     } as ReturnType<typeof venueHooks.useVenueStadiums>);
 
     const html = renderWithQuery(<EventCatalog onSelectEvent={vi.fn()} />);
-    expect(html).toContain('Match &amp; Event Discovery');
-    expect(html).toContain('Sample Fixture Catalog (Static Fixtures)');
+    expect(html).toContain('Matches');
+    expect(html).toContain('Sample Fixtures Shown When Offline');
     expect(html).toContain('Explore Verified Venue (NMS-AHM)');
   });
 
@@ -422,12 +422,14 @@ describe('Milestone 2.7 Step 3 — UI Screens & Security Rendering', () => {
     expect(errHtml).toContain('Connection refused');
   });
 
-  it('registers Profile & Session in Layout navigation across all roles', () => {
+  it('keeps Profile and core Matchday slots in Layout navigation for fans', () => {
     const fanIds = getVisibleSidebarItems('user').map((item) => item.id);
     expect(fanIds).toContain('profile');
+    expect(fanIds).toContain('support');
     expect(fanIds).toContain('events');
     expect(fanIds).toContain('tickets');
-    expect(fanIds).toContain('canteen');
-    expect(fanIds).toContain('live');
+    expect(fanIds).toContain('nav');
+    expect(fanIds).not.toContain('canteen');
+    expect(fanIds).not.toContain('live');
   });
 });

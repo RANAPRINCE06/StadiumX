@@ -58,7 +58,6 @@ vi.mock('@/shared/store/useAppStore', () => ({
 
 import GlobalAlert from '@/components/GlobalAlert';
 import Login from '@/screens/Login';
-import EventScheduler from '@/features/admin/EventScheduler';
 import NavigationRoute from '@/screens/NavigationRoute';
 import * as navHooks from '@/features/navigation/hooks/useNavigationData';
 
@@ -117,22 +116,6 @@ describe('Milestone 2.7 Step 5 — Accessibility, Reduced Motion & Consolidated 
     expect(activeHtml).toContain('LOCAL DRILL SIMULATION — NOT A LIVE INCIDENT');
     expect(activeHtml).toContain('Acknowledge Drill');
     expect(activeHtml).toContain('Dismiss Simulation');
-  });
-
-  it('restricts EventScheduler strictly using backendRole rather than UI activeRole', () => {
-    mockAppState.activeRole = 'admin';
-    mockAppState.backendRole = 'FAN';
-    const fanHtml = renderToStaticMarkup(<EventScheduler />);
-    expect(fanHtml).toContain('Event Scheduler — Access Restricted');
-    expect(fanHtml).not.toContain('Schedule New Event');
-
-    const staffHtml = renderToStaticMarkup(
-      <EventScheduler
-        authOverride={{ backendRole: 'STAFF', backendSyncStatus: 'authenticated' }}
-      />,
-    );
-    expect(staffHtml).toContain('Event &amp; Match Scheduling');
-    expect(staffHtml).toContain('Local Session Preview');
   });
 
   it('supports NavigationRoute return path to Venue Explorer and includes reduced-motion CSS', () => {

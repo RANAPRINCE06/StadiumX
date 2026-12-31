@@ -246,7 +246,7 @@ describe('Matchday Experience & Ticket-to-Seat Integration', () => {
         <EventCatalog onSelectEvent={vi.fn()} />
       </QueryClientProvider>,
     );
-    expect(html).toContain('Live Match Center');
+    expect(html).toContain('Upcoming, Live &amp; Completed');
     expect(html).toContain('Gujarat Titans vs Mumbai Indians');
     expect(html).toContain('Live scoreboard feed unavailable');
     expect(html).toContain('East Gate Security Advisory');

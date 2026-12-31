@@ -145,6 +145,7 @@ function MultiStadiumDigitalTwinViewerComponent({
 
   return (
     <CinematicPriorityVenueShell
+      key={stadium.id}
       stadium={stadium}
       spec={spec}
       onBackToExplorer={onBackToExplorer}
@@ -168,7 +169,7 @@ function CinematicPriorityVenueShell({
 
   const [activePresetId, setActivePresetId] = useState(presets[0].id);
   const [lightingMode, setLightingMode] = useState<'daylight' | 'night'>('daylight');
-  const [pickingEnabled, setPickingEnabled] = useState(false);
+  const [pickingEnabled, setPickingEnabled] = useState(true);
   const [compareMode, setCompareMode] = useState(false);
   const [selectedSeatA, setSelectedSeatA] = useState<SharedSeatRecord | null>(null);
   const [selectedSeatB, setSelectedSeatB] = useState<SharedSeatRecord | null>(null);
@@ -474,7 +475,13 @@ function CinematicPriorityVenueShell({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedSeatB(null)}
+                  onClick={() => {
+                    setSelectedSeatB(null);
+                    if (activeSeatSlot === 'B') {
+                      setInSeatView(false);
+                      setActiveSeatSlot('A');
+                    }
+                  }}
                   className="rounded-md border border-white/15 px-2 py-0.5 text-[10px] text-white/70 hover:text-white cursor-pointer"
                 >
                   Clear

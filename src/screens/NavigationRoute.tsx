@@ -335,9 +335,9 @@ export default function NavigationRoute() {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 pt-6 pb-16 space-y-6">
       <PageHeader
-        eyebrow="Concourse Wayfinding"
-        title="INDOOR NAVIGATION"
-        description="Find clear gate-to-seat and facility walking routes across stadium levels using verified corridor geometry."
+        eyebrow="INDOOR WAYFINDING"
+        title="Navigate"
+        description="Choose your starting point and destination for step-by-step walking directions inside the stadium."
         badge={
           <div className="flex flex-wrap items-center gap-2">
             {(contextSource === 'map' || contextSource === 'tickets' || contextSource === 'venues') && (
@@ -348,47 +348,17 @@ export default function NavigationRoute() {
                 leftIcon={<ArrowLeft className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />}
               >
                 {contextSource === 'map'
-                  ? 'Back to Global Map'
+                  ? 'Back to Venues'
                   : contextSource === 'venues'
-                    ? 'Back to Venue Explorer'
-                    : 'Back to My Tickets'}
+                    ? 'Back to Explore 3D'
+                    : 'Back to Tickets'}
               </Button>
             )}
-            <StatusBadge tone="success" icon={<Compass className="w-3 h-3" aria-hidden="true" />}>
-              Indoor Wayfinding Engine
-            </StatusBadge>
             {selectedStadium && (
               <StatusBadge tone="neutral" icon={<MapPin className="w-3 h-3 text-[#34D399]" aria-hidden="true" />}>
                 {selectedStadium.name} ({selectedStadium.code})
               </StatusBadge>
             )}
-          </div>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <SurfaceCard tone="secondary" padding="sm" className="px-4 py-2 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
-              <div className="text-xs">
-                <span className="text-text-secondary block text-[10px] font-mono uppercase">
-                  Levels
-                </span>
-                <span className="font-semibold text-text-primary">
-                  {structure.levels.length}
-                </span>
-              </div>
-            </SurfaceCard>
-
-            <SurfaceCard tone="secondary" padding="sm" className="px-4 py-2 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#34D399]" aria-hidden="true" />
-              <div className="text-xs">
-                <span className="text-text-secondary block text-[10px] font-mono uppercase">
-                  Graph Access
-                </span>
-                <span className="font-semibold text-text-primary">
-                  {effectiveIncludeUnverified ? 'Simulation / Unverified' : 'Verified Only'}
-                </span>
-              </div>
-            </SurfaceCard>
           </div>
         }
       />

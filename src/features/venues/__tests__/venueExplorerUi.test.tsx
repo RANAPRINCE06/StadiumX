@@ -523,8 +523,8 @@ describe('Milestone 2.5 Step 2 — Interactive Venue Explorer UI', () => {
         <VenueExplorer />
       </QueryClientProvider>,
     );
-    expect(explorerHtml).toContain('Interactive Venue Explorer');
-    expect(explorerHtml).toContain('Server-Enforced VERIFIED / PUBLISHED Filter');
+    expect(explorerHtml).toContain('Explore 3D');
+    expect(explorerHtml).toContain('Estimated 3D model / seat preview — NOT official bookable inventory');
     expect(explorerHtml).toContain('Narendra Modi Stadium');
   });
 });
