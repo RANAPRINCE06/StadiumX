@@ -525,7 +525,7 @@ export default function VenueExplorer() {
         open={isVenueDrawerOpen}
         onClose={() => setIsVenueDrawerOpen(false)}
         title={`Venues (${filteredDrawerVenues.length})`}
-        subtitle="5 interactive 3D stadiums · 43 researched venues"
+        subtitle="11 interactive 3D stadiums · 43 researched venues"
         ariaLabel="Searchable stadium list"
       >
         <div className="space-y-3">

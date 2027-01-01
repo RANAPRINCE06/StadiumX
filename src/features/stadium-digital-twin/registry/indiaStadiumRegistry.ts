@@ -6,7 +6,7 @@ import type { IndiaStadiumRegistryEntry } from './stadiumRegistryTypes';
  * grounds across Indian states & union territories (43 total venues).
  *
  * STRICT PROVENANCE POLICY:
- * - Only stadiums with an implemented, tested 3D model carry `modelStatus: '3D_READY'` (5 venues).
+ * - Only stadiums with an implemented, tested 3D model carry `modelStatus: '3D_READY'` (11 venues).
  * - All other venues are honestly marked `RESEARCHED_ONLY` or `UNVERIFIED`.
  * - Missing dimensions are stored as `null` (`UNAVAILABLE`), never invented.
  */
@@ -237,7 +237,8 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     coordinates: { value: { lat: 18.6744, lng: 73.7067 }, source: 'Public geographic records', confidence: 'VERIFIED' },
     capacity: { value: 42700, source: 'Wikipedia / MCA references', confidence: 'REFERENCE_DERIVED' },
     classification: 'ACTIVE_INTERNATIONAL',
-    modelStatus: 'RESEARCHED_ONLY',
+    modelStatus: '3D_READY',
+    modelPrioritySlug: 'mca-pune',
     operatorOrAssociation: 'Maharashtra Cricket Association (MCA)',
     architectureType: 'Open low-rise sculpted bowl (Hopkins Architects) nestled against hills',
     tiersCount: 2,
@@ -332,7 +333,8 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     coordinates: { value: { lat: 13.0628, lng: 80.2794 }, source: 'Public geographic records', confidence: 'VERIFIED' },
     capacity: { value: 38200, source: 'TNCA / Wikipedia', confidence: 'VERIFIED' },
     classification: 'ACTIVE_INTERNATIONAL',
-    modelStatus: 'RESEARCHED_ONLY',
+    modelStatus: '3D_READY',
+    modelPrioritySlug: 'ma-chidambaram-chennai',
     operatorOrAssociation: 'Tamil Nadu Cricket Association (TNCA)',
     architectureType: 'Modernized tubular steel canopy bowl with iconic angled roof petals',
     tiersCount: 2,
@@ -398,7 +400,8 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     coordinates: { value: { lat: 28.6378, lng: 77.2431 }, source: 'Public geographic records', confidence: 'VERIFIED' },
     capacity: { value: 41800, source: 'DDCA / Wikipedia (~41,000–41,800)', confidence: 'REFERENCE_DERIVED' },
     classification: 'ACTIVE_INTERNATIONAL',
-    modelStatus: 'RESEARCHED_ONLY',
+    modelStatus: '3D_READY',
+    modelPrioritySlug: 'arun-jaitley-delhi',
     operatorOrAssociation: 'Delhi & District Cricket Association (DDCA)',
     architectureType: 'Compact steeply raked vertical concrete stands inside historic Kotla precinct',
     tiersCount: 3,
@@ -515,7 +518,8 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     coordinates: { value: { lat: 26.8111, lng: 81.0169 }, source: 'Wikipedia', confidence: 'VERIFIED' },
     capacity: { value: 50000, source: 'Wikipedia / UPCA', confidence: 'VERIFIED' },
     classification: 'ACTIVE_INTERNATIONAL',
-    modelStatus: 'RESEARCHED_ONLY',
+    modelStatus: '3D_READY',
+    modelPrioritySlug: 'ekana-lucknow',
     operatorOrAssociation: 'Ekana Sportz City / UPCA',
     architectureType: 'Expansive modern elliptical two-tier stadium with 9 central pitches',
     tiersCount: 2,
@@ -595,7 +599,8 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     coordinates: { value: { lat: 26.8897, lng: 75.8019 }, source: 'Public geographic records', confidence: 'VERIFIED' },
     capacity: { value: 30000, source: 'RCA / Wikipedia', confidence: 'REFERENCE_DERIVED' },
     classification: 'ACTIVE_INTERNATIONAL',
-    modelStatus: 'RESEARCHED_ONLY',
+    modelStatus: '3D_READY',
+    modelPrioritySlug: 'sawai-mansingh-jaipur',
     operatorOrAssociation: 'Rajasthan Cricket Association (RCA)',
     architectureType: 'Open sandstone-accented stadium with large grassy outfield',
     tiersCount: 2,
@@ -677,7 +682,8 @@ export const INDIA_STADIUM_REGISTRY: readonly IndiaStadiumRegistryEntry[] = [
     coordinates: { value: { lat: 17.4064, lng: 78.5503 }, source: 'Wikipedia', confidence: 'VERIFIED' },
     capacity: { value: 55000, source: 'Wikipedia (55,000 design; ~39,200 operational match capacity)', confidence: 'REFERENCE_DERIVED' },
     classification: 'ACTIVE_INTERNATIONAL',
-    modelStatus: 'RESEARCHED_ONLY',
+    modelStatus: '3D_READY',
+    modelPrioritySlug: 'rajiv-gandhi-hyderabad',
     operatorOrAssociation: 'Hyderabad Cricket Association (HCA)',
     architectureType: 'Two-tier bowl with large modern canopy ring',
     tiersCount: 2,

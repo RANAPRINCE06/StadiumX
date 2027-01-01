@@ -40,13 +40,23 @@ export const EDEN_GARDENS_SPEC: StadiumArchitecturalSpec = {
   skyDayHorizon: '#1D334C',
   fogDayColor: '#1C2D42',
   stands: [
-    { id: 'clubhouse', name: 'Dr. B.C. Roy Club House', shortLabel: 'Club House', tier: 2, startAngleRad: Math.PI * 1.32, endAngleRad: Math.PI * 1.68, innerRadiusX: 78, outerRadiusX: 98, baseElevationY: 2.2, topElevationY: 16.5, rows: 16, seatsPerRow: 56, seatColorHex: '#D97706', hasRoofOverhang: true, isPavilion: true },
-    { id: 'blk-bc-l', name: 'Blocks B–D Lower', shortLabel: 'Blocks B–D (L)', tier: 1, startAngleRad: Math.PI * 1.72, endAngleRad: Math.PI * 2.24, innerRadiusX: 79, outerRadiusX: 102, baseElevationY: 1.6, topElevationY: 12.2, rows: 18, seatsPerRow: 74, seatColorHex: '#2563EB', hasRoofOverhang: false },
-    { id: 'blk-bc-u', name: 'Blocks B–D Upper', shortLabel: 'Blocks B–D (U)', tier: 3, startAngleRad: Math.PI * 1.72, endAngleRad: Math.PI * 2.24, innerRadiusX: 101, outerRadiusX: 125, baseElevationY: 15.8, topElevationY: 31.0, rows: 18, seatsPerRow: 82, seatColorHex: '#4C1D95', hasRoofOverhang: true },
-    { id: 'high-court-l', name: 'High Court End Lower (E–H)', shortLabel: 'High Court (L)', tier: 1, startAngleRad: Math.PI * 0.28, endAngleRad: Math.PI * 0.72, innerRadiusX: 79, outerRadiusX: 103, baseElevationY: 1.6, topElevationY: 12.4, rows: 18, seatsPerRow: 68, seatColorHex: '#16A34A', hasRoofOverhang: false },
-    { id: 'high-court-u', name: 'High Court End Upper (E–H)', shortLabel: 'High Court (U)', tier: 3, startAngleRad: Math.PI * 0.28, endAngleRad: Math.PI * 0.72, innerRadiusX: 102, outerRadiusX: 127, baseElevationY: 16.0, topElevationY: 31.4, rows: 18, seatsPerRow: 76, seatColorHex: '#0EA5E9', hasRoofOverhang: true },
-    { id: 'blk-jk-l', name: 'Blocks J–L Lower', shortLabel: 'Blocks J–L (L)', tier: 1, startAngleRad: Math.PI * 0.76, endAngleRad: Math.PI * 1.28, innerRadiusX: 79, outerRadiusX: 102, baseElevationY: 1.6, topElevationY: 12.2, rows: 18, seatsPerRow: 74, seatColorHex: '#EA580C', hasRoofOverhang: false },
-    { id: 'blk-jk-u', name: 'Blocks J–L Upper', shortLabel: 'Blocks J–L (U)', tier: 3, startAngleRad: Math.PI * 0.76, endAngleRad: Math.PI * 1.28, innerRadiusX: 101, outerRadiusX: 125, baseElevationY: 15.8, topElevationY: 31.0, rows: 18, seatsPerRow: 82, seatColorHex: '#1E40AF', hasRoofOverhang: true },
+    // Tier 1 — Lower Bowl (non-overlapping sweeps around 360° oval; subtotal = 20,360)
+    { id: 'bc-roy-l', name: 'Dr. B.C. Roy Club House & Members (Lower)', shortLabel: 'BC Roy (L)', tier: 1, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 78.0, outerRadiusX: 98.0, baseElevationY: 1.6, topElevationY: 11.2, rows: 20, seatsPerRow: 154, seatColorHex: '#D97706', hasRoofOverhang: false, isPavilion: true },
+    { id: 'blocks-bcd-l', name: 'Blocks B–D / Sourav Ganguly (Lower)', shortLabel: 'Blocks B–D (L)', tier: 1, startAngleRad: Math.PI * 1.70, endAngleRad: Math.PI * 2.22, innerRadiusX: 78.0, outerRadiusX: 98.0, baseElevationY: 1.6, topElevationY: 11.4, rows: 24, seatsPerRow: 240, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'high-court-l', name: 'High Court End Blocks E–H (Lower)', shortLabel: 'High Court (L)', tier: 1, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 78.0, outerRadiusX: 98.0, baseElevationY: 1.6, topElevationY: 11.4, rows: 24, seatsPerRow: 240, seatColorHex: '#0D9488', hasRoofOverhang: false },
+    { id: 'blocks-jkl-l', name: 'Blocks J–L / Jagmohan Dalmiya (Lower)', shortLabel: 'Blocks J–L (L)', tier: 1, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.30, innerRadiusX: 78.0, outerRadiusX: 98.0, baseElevationY: 1.6, topElevationY: 11.4, rows: 24, seatsPerRow: 240, seatColorHex: '#2563EB', hasRoofOverhang: false },
+
+    // Tier 2 — Middle / Club Ring (subtotal = 17,520)
+    { id: 'bc-roy-members', name: 'Dr. B.C. Roy Club House & Members (Middle)', shortLabel: 'BC Roy Club', tier: 2, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 96.0, outerRadiusX: 114.0, baseElevationY: 13.8, topElevationY: 21.8, rows: 18, seatsPerRow: 140, seatColorHex: '#D97706', hasRoofOverhang: true, isPavilion: true },
+    { id: 'blocks-bcd-m', name: 'Blocks B–D / Pankaj Roy (Middle)', shortLabel: 'Blocks B–D (M)', tier: 2, startAngleRad: Math.PI * 1.70, endAngleRad: Math.PI * 2.22, innerRadiusX: 96.0, outerRadiusX: 114.0, baseElevationY: 13.8, topElevationY: 21.8, rows: 20, seatsPerRow: 250, seatColorHex: '#0D9488', hasRoofOverhang: false },
+    { id: 'high-court-m', name: 'High Court End Blocks G–H (Middle)', shortLabel: 'High Court (M)', tier: 2, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 96.0, outerRadiusX: 114.0, baseElevationY: 13.8, topElevationY: 21.8, rows: 20, seatsPerRow: 250, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'blocks-jkl-m', name: 'Blocks J–L / PAN & Dalmiya (Middle)', shortLabel: 'PAN / J–L (M)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.30, innerRadiusX: 96.0, outerRadiusX: 114.0, baseElevationY: 13.8, topElevationY: 21.8, rows: 20, seatsPerRow: 250, seatColorHex: '#0D9488', hasRoofOverhang: false },
+
+    // Tier 3 — Upper Ring (subtotal = 30,120; GRAND TOTAL = 68,000 EXACT)
+    { id: 'club-house-u', name: 'Club House Upper Terrace & Press Box', shortLabel: 'Club House (U)', tier: 3, startAngleRad: Math.PI * 1.36, endAngleRad: Math.PI * 1.64, innerRadiusX: 112.0, outerRadiusX: 131.0, baseElevationY: 23.6, topElevationY: 33.0, rows: 16, seatsPerRow: 125, seatColorHex: '#F59E0B', hasRoofOverhang: true, isPavilion: true },
+    { id: 'blocks-bcd-u', name: 'Blocks B–D Upper (Sourav Ganguly Stand)', shortLabel: 'Ganguly (U)', tier: 3, startAngleRad: Math.PI * 1.70, endAngleRad: Math.PI * 2.22, innerRadiusX: 112.0, outerRadiusX: 133.0, baseElevationY: 23.6, topElevationY: 34.4, rows: 28, seatsPerRow: 336, seatColorHex: '#2563EB', hasRoofOverhang: true },
+    { id: 'high-court-u', name: 'High Court End Blocks E–H (Upper)', shortLabel: 'High Court (U)', tier: 3, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 112.0, outerRadiusX: 133.0, baseElevationY: 23.6, topElevationY: 34.4, rows: 28, seatsPerRow: 334, seatColorHex: '#1E3A8A', hasRoofOverhang: true },
+    { id: 'blocks-jkl-u', name: 'Blocks K–L Upper (Jagmohan Dalmiya Stand)', shortLabel: 'Dalmiya / K–L (U)', tier: 3, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.30, innerRadiusX: 112.0, outerRadiusX: 133.0, baseElevationY: 23.6, topElevationY: 34.4, rows: 26, seatsPerRow: 360, seatColorHex: '#0D9488', hasRoofOverhang: true },
   ],
   verifiedFacts: [
     'Official current seating capacity: ~68,000 (CAB / post-2011 renovation).',
@@ -155,11 +165,23 @@ export const CHINNASWAMY_SPEC: StadiumArchitecturalSpec = {
   skyDayHorizon: '#1E3A4C',
   fogDayColor: '#192F40',
   stands: [
-    { id: 'pavilion', name: 'KSCA Pavilion Stand (P1–P4)', shortLabel: 'Pavilion', tier: 2, startAngleRad: Math.PI * 1.28, endAngleRad: Math.PI * 1.72, innerRadiusX: 72, outerRadiusX: 94, baseElevationY: 1.8, topElevationY: 18.2, rows: 15, seatsPerRow: 54, seatColorHex: '#DC2626', hasRoofOverhang: true, isPavilion: true },
-    { id: 'east-solar-l', name: 'East / G Stand Lower (Solar Roof)', shortLabel: 'East Solar (L)', tier: 1, startAngleRad: Math.PI * 1.76, endAngleRad: Math.PI * 2.24, innerRadiusX: 72, outerRadiusX: 91, baseElevationY: 1.4, topElevationY: 10.6, rows: 15, seatsPerRow: 62, seatColorHex: '#B91C1C', hasRoofOverhang: false },
-    { id: 'east-solar-u', name: 'East / G Stand Upper (400 kW Solar Array)', shortLabel: 'East Solar (U)', tier: 2, startAngleRad: Math.PI * 1.76, endAngleRad: Math.PI * 2.24, innerRadiusX: 90, outerRadiusX: 112, baseElevationY: 13.4, topElevationY: 26.8, rows: 16, seatsPerRow: 66, seatColorHex: '#1F2937', hasRoofOverhang: true, hasSolarArray: true },
-    { id: 'dravid-end', name: 'Rahul Dravid End Stands', shortLabel: 'Dravid End', tier: 2, startAngleRad: Math.PI * 0.28, endAngleRad: Math.PI * 0.72, innerRadiusX: 72, outerRadiusX: 106, baseElevationY: 1.5, topElevationY: 23.0, rows: 18, seatsPerRow: 62, seatColorHex: '#DC2626', hasRoofOverhang: true },
-    { id: 'west-block', name: 'West Block & North Stands', shortLabel: 'West Block', tier: 2, startAngleRad: Math.PI * 0.76, endAngleRad: Math.PI * 1.24, innerRadiusX: 72, outerRadiusX: 106, baseElevationY: 1.5, topElevationY: 23.0, rows: 18, seatsPerRow: 62, seatColorHex: '#334155', hasRoofOverhang: true },
+    // Tier 1 — Intimate Lower Bowl (subtotal = 15,640)
+    { id: 'pavilion-end-l', name: 'Pavilion End / P1–P4 (Lower)', shortLabel: 'Pavilion (L)', tier: 1, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 72.0, outerRadiusX: 91.5, baseElevationY: 1.4, topElevationY: 11.2, rows: 18, seatsPerRow: 180, seatColorHex: '#DC2626', hasRoofOverhang: false, isPavilion: true },
+    { id: 'east-solar-l', name: 'East / Boat Club / B Stand (Lower)', shortLabel: 'Boat Club (L)', tier: 1, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.24, innerRadiusX: 72.0, outerRadiusX: 91.5, baseElevationY: 1.4, topElevationY: 11.2, rows: 20, seatsPerRow: 210, seatColorHex: '#991B1B', hasRoofOverhang: false },
+    { id: 'dravid-end-l', name: 'Rahul Dravid End / HT & C Stand (Lower)', shortLabel: 'HT / C Stand (L)', tier: 1, startAngleRad: Math.PI * 0.28, endAngleRad: Math.PI * 0.72, innerRadiusX: 72.0, outerRadiusX: 91.5, baseElevationY: 1.4, topElevationY: 11.2, rows: 20, seatsPerRow: 200, seatColorHex: '#F59E0B', hasRoofOverhang: false },
+    { id: 'west-block-l', name: 'West Block / Anil Kumble End (Lower)', shortLabel: 'West Block (L)', tier: 1, startAngleRad: Math.PI * 0.76, endAngleRad: Math.PI * 1.26, innerRadiusX: 72.0, outerRadiusX: 91.5, baseElevationY: 1.4, topElevationY: 11.2, rows: 20, seatsPerRow: 210, seatColorHex: '#334155', hasRoofOverhang: false },
+
+    // Tier 2 — Corporate / Club Hospitality Ring (subtotal = 10,200)
+    { id: 'ksca-corporate', name: 'KSCA Corporate & Club Tier (Pavilion)', shortLabel: 'KSCA Club', tier: 2, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 90.0, outerRadiusX: 105.0, baseElevationY: 13.0, topElevationY: 19.6, rows: 16, seatsPerRow: 165, seatColorHex: '#D97706', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-solar-club', name: 'Boat Club / Corporate Boxes (Mid)', shortLabel: 'Boat Club (M)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.24, innerRadiusX: 90.0, outerRadiusX: 105.0, baseElevationY: 13.0, topElevationY: 19.6, rows: 14, seatsPerRow: 180, seatColorHex: '#991B1B', hasRoofOverhang: false },
+    { id: 'ht-c-club', name: 'HT / C Stand Corporate Terrace (Mid)', shortLabel: 'HT / C Club', tier: 2, startAngleRad: Math.PI * 0.28, endAngleRad: Math.PI * 0.72, innerRadiusX: 90.0, outerRadiusX: 105.0, baseElevationY: 13.0, topElevationY: 19.6, rows: 14, seatsPerRow: 180, seatColorHex: '#F59E0B', hasRoofOverhang: false },
+    { id: 'west-club', name: 'West Block Club & Members Tier (Mid)', shortLabel: 'West Club', tier: 2, startAngleRad: Math.PI * 0.76, endAngleRad: Math.PI * 1.26, innerRadiusX: 90.0, outerRadiusX: 105.0, baseElevationY: 13.0, topElevationY: 19.6, rows: 14, seatsPerRow: 180, seatColorHex: '#1F2937', hasRoofOverhang: false },
+
+    // Tier 3 — Upper Bowl (subtotal = 14,160; GRAND TOTAL = 40,000 EXACT)
+    { id: 'pavilion-u', name: 'KSCA Pavilion Upper & Media Box', shortLabel: 'Pavilion (U)', tier: 3, startAngleRad: Math.PI * 1.32, endAngleRad: Math.PI * 1.68, innerRadiusX: 103.5, outerRadiusX: 120.5, baseElevationY: 21.4, topElevationY: 30.8, rows: 16, seatsPerRow: 160, seatColorHex: '#DC2626', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-solar-u', name: 'Boat Club / B Stand Upper (400 kW Solar Array)', shortLabel: 'Boat Club (U)', tier: 3, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.24, innerRadiusX: 103.5, outerRadiusX: 121.0, baseElevationY: 21.4, topElevationY: 31.2, rows: 20, seatsPerRow: 195, seatColorHex: '#1F2937', hasRoofOverhang: true, hasSolarArray: true },
+    { id: 'dravid-end-u', name: 'HT / C Stand Upper (Rahul Dravid End)', shortLabel: 'HT / C Stand (U)', tier: 3, startAngleRad: Math.PI * 0.28, endAngleRad: Math.PI * 0.72, innerRadiusX: 103.5, outerRadiusX: 121.0, baseElevationY: 21.4, topElevationY: 31.2, rows: 20, seatsPerRow: 190, seatColorHex: '#D97706', hasRoofOverhang: true },
+    { id: 'west-block-u', name: 'West Block Upper Bowl (Anil Kumble End)', shortLabel: 'West Block (U)', tier: 3, startAngleRad: Math.PI * 0.76, endAngleRad: Math.PI * 1.26, innerRadiusX: 103.5, outerRadiusX: 121.0, baseElevationY: 21.4, topElevationY: 31.2, rows: 20, seatsPerRow: 195, seatColorHex: '#334155', hasRoofOverhang: true },
   ],
   verifiedFacts: [
     'Official capacity: ~40,000 spectators (KSCA / ICC).',
@@ -206,11 +228,17 @@ export const HPCA_DHARAMSHALA_SPEC: StadiumArchitecturalSpec = {
   skyDayHorizon: '#3B6E9C',
   fogDayColor: '#2E5377',
   stands: [
-    { id: 'tibetan-pav', name: 'Main Tibetan-Style Pavilion', shortLabel: 'Main Pavilion', tier: 2, startAngleRad: Math.PI * 1.26, endAngleRad: Math.PI * 1.74, innerRadiusX: 78, outerRadiusX: 100, baseElevationY: 1.8, topElevationY: 13.8, rows: 14, seatsPerRow: 52, seatColorHex: '#DC2626', hasRoofOverhang: true, isPavilion: true },
-    { id: 'east-stand', name: 'East Wing Sloping Roof Stand', shortLabel: 'East Stand', tier: 1, startAngleRad: Math.PI * 1.78, endAngleRad: Math.PI * 2.22, innerRadiusX: 78, outerRadiusX: 99, baseElevationY: 1.2, topElevationY: 11.4, rows: 15, seatsPerRow: 56, seatColorHex: '#B91C1C', hasRoofOverhang: true },
-    { id: 'west-stand', name: 'West Wing Sloping Roof Stand', shortLabel: 'West Stand', tier: 1, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.22, innerRadiusX: 78, outerRadiusX: 99, baseElevationY: 1.2, topElevationY: 11.4, rows: 15, seatsPerRow: 56, seatColorHex: '#15803D', hasRoofOverhang: true },
-    // Lower north open mountain bank preserving unobstructed Dhauladhar sightlines!
-    { id: 'north-bank', name: 'North Open Mountain Bank (Dhauladhar View)', shortLabel: 'Mountain Bank', tier: 1, startAngleRad: Math.PI * 0.30, endAngleRad: Math.PI * 0.70, innerRadiusX: 78, outerRadiusX: 94, baseElevationY: 1.0, topElevationY: 7.2, rows: 10, seatsPerRow: 44, seatColorHex: '#E11D48', hasRoofOverhang: false },
+    // Tier 1 — Lower Amphitheater Bowl (subtotal = 12,040; North bank stays low & open for Dhauladhar views)
+    { id: 'south-bowl-l', name: 'South Bowl Lower — Pavilion End', shortLabel: 'South Bowl (L)', tier: 1, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 78, outerRadiusX: 96, baseElevationY: 1.4, topElevationY: 11.2, rows: 16, seatsPerRow: 150, seatColorHex: '#B91C1C', hasRoofOverhang: false, isPavilion: true },
+    { id: 'east-stand-l', name: 'East Wing Stand (Lower)', shortLabel: 'East Wing (L)', tier: 1, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 78, outerRadiusX: 96, baseElevationY: 1.2, topElevationY: 11.0, rows: 18, seatsPerRow: 190, seatColorHex: '#0D9488', hasRoofOverhang: false },
+    // Lower north open mountain terrace preserving unobstructed Dhauladhar Himalayan sightlines!
+    { id: 'north-terrace', name: 'North Open Mountain Terrace (Dhauladhar View)', shortLabel: 'North Terrace', tier: 1, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 78, outerRadiusX: 94, baseElevationY: 1.0, topElevationY: 7.4, rows: 16, seatsPerRow: 175, seatColorHex: '#D97706', hasRoofOverhang: false },
+    { id: 'west-stand-l', name: 'West Wing Stand (Lower)', shortLabel: 'West Wing (L)', tier: 1, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 78, outerRadiusX: 96, baseElevationY: 1.2, topElevationY: 11.0, rows: 18, seatsPerRow: 190, seatColorHex: '#C2410C', hasRoofOverhang: false },
+
+    // Tier 2 — Tibetan Pavilion & Sloping-Roof Wing Upper Tiers (subtotal = 10,960; GRAND TOTAL = 23,000 EXACT)
+    { id: 'tibetan-pav', name: 'Main Tibetan-Style Pavilion & Royal Box (Upper)', shortLabel: 'Main Pavilion', tier: 2, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 94, outerRadiusX: 112, baseElevationY: 13.0, topElevationY: 23.2, rows: 16, seatsPerRow: 160, seatColorHex: '#991B1B', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-stand-u', name: 'East Wing Sloping Roof Stand (Upper)', shortLabel: 'East Wing (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 94, outerRadiusX: 112, baseElevationY: 12.8, topElevationY: 22.8, rows: 20, seatsPerRow: 210, seatColorHex: '#F59E0B', hasRoofOverhang: true },
+    { id: 'west-stand-u', name: 'West Wing Sloping Roof Stand (Upper)', shortLabel: 'West Wing (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 94, outerRadiusX: 112, baseElevationY: 12.8, topElevationY: 22.8, rows: 20, seatsPerRow: 210, seatColorHex: '#0D9488', hasRoofOverhang: true },
   ],
   verifiedFacts: [
     'Official capacity: ~21,200–23,000 spectators (HPCA / Wikipedia).',
@@ -229,6 +257,376 @@ export const HPCA_DHARAMSHALA_SPEC: StadiumArchitecturalSpec = {
   overallProvenance: 'ESTIMATED_REFERENCE',
 };
 
+export const CHEPAUK_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'ma-chidambaram-chennai',
+  registryId: 'ind-chepauk',
+  code: 'CHEPAUK-MAA',
+  name: 'M. A. Chidambaram Stadium',
+  city: 'Chennai',
+  stateOrUT: 'Tamil Nadu',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.04,
+  fieldRadiusX: 65.5,
+  fieldRadiusZ: 70.0,
+  boundaryRopeRadiusX: 64.5,
+  boundaryRopeRadiusZ: 69.0,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'tall_mast',
+  roofStyle: 'hopkins_scalloped',
+  environmentStyle: 'campus_plaza',
+  exteriorColor: '#F1F5F9',
+  concreteColor: '#CBD5E1',
+  roofColor: '#F8FAFC',
+  accentColor: '#FACC15',
+  grassPrimaryColor: '#2E803F',
+  grassStripeColor: '#39964B',
+  skyDayTop: '#0C1F38',
+  skyDayHorizon: '#1E4C73',
+  fogDayColor: '#193D5C',
+  stands: [
+    // Tier 1 — Lower Bowl (non-overlapping sweeps; subtotal = 19,000)
+    { id: 'anna-pav-l', name: 'M.A. Chidambaram / Anna Pavilion (Lower)', shortLabel: 'Anna Pav. (L)', tier: 1, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 18, seatsPerRow: 160, seatColorHex: '#FACC15', hasRoofOverhang: false, isPavilion: true },
+    { id: 'ijk-l', name: 'I, J, K Stands (Lower — East)', shortLabel: 'I, J, K (L)', tier: 1, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 24, seatsPerRow: 240, seatColorHex: '#0284C7', hasRoofOverhang: false },
+    { id: 'cde-l', name: 'C, D, E Stands (Lower — V. Pattabhiraman End)', shortLabel: 'C, D, E (L)', tier: 1, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 24, seatsPerRow: 220, seatColorHex: '#0D9488', hasRoofOverhang: false },
+    { id: 'l-stand-l', name: 'L Stand & Club House Wing (Lower — West)', shortLabel: 'L Stand (L)', tier: 1, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 20, seatsPerRow: 254, seatColorHex: '#F59E0B', hasRoofOverhang: false },
+
+    // Tier 2 — Upper Bowl & Club House Ring (subtotal = 19,200; GRAND TOTAL = 38,200 EXACT)
+    { id: 'club-house-u', name: 'Club House & Anna Pavilion (Upper Hospitality)', shortLabel: 'Club House', tier: 2, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 92.0, outerRadiusX: 112.0, baseElevationY: 13.4, topElevationY: 25.6, rows: 18, seatsPerRow: 180, seatColorHex: '#FACC15', hasRoofOverhang: true, isPavilion: true },
+    { id: 'ijk-u', name: 'I, J, K Stands (Upper — Hopkins Canopy)', shortLabel: 'I, J, K (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 92.0, outerRadiusX: 112.0, baseElevationY: 13.4, topElevationY: 26.2, rows: 24, seatsPerRow: 245, seatColorHex: '#0284C7', hasRoofOverhang: true },
+    { id: 'cde-u', name: 'C, D, E Stands (Upper — North)', shortLabel: 'C, D, E (U)', tier: 2, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 92.0, outerRadiusX: 112.0, baseElevationY: 13.4, topElevationY: 26.2, rows: 24, seatsPerRow: 210, seatColorHex: '#0D9488', hasRoofOverhang: true },
+    { id: 'l-stand-u', name: 'L Stand (Upper — West)', shortLabel: 'L Stand (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 92.0, outerRadiusX: 112.0, baseElevationY: 13.4, topElevationY: 26.2, rows: 24, seatsPerRow: 210, seatColorHex: '#EAB308', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Official capacity: ~38,200 spectators (TNCA / Wikipedia).',
+    'Second-oldest active international cricket ground in India (established 1916), located near Marina Beach.',
+    'Iconic Anna Pavilion End, V. Pattabhiraman Gate End, I/J/K Stands, C/D/E Stands, and L Stand.',
+    'Renovated with Hopkins-inspired scalloped tensile membrane canopies shading the upper stands.',
+  ],
+  estimatedAssumptions: [
+    'Stand arc sweep angles, peak/valley canopy membrane elevations, and hospitality box bays are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, tension cables, and turnstile coordinates.',
+    'Official seat-by-seat numbering polygons.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
+export const ARUN_JAITLEY_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'arun-jaitley-delhi',
+  registryId: 'ind-arun-jaitley',
+  code: 'DDCA-DEL',
+  name: 'Arun Jaitley Stadium',
+  city: 'New Delhi',
+  stateOrUT: 'Delhi',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.03,
+  fieldRadiusX: 60.0,
+  fieldRadiusZ: 64.5,
+  boundaryRopeRadiusX: 59.0,
+  boundaryRopeRadiusZ: 63.5,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'tall_mast',
+  roofStyle: 'tiered_cantilever_kotla',
+  environmentStyle: 'urban_heritage_kotla',
+  exteriorColor: '#E2E8F0',
+  concreteColor: '#B8C1CC',
+  roofColor: '#CBD5E1',
+  accentColor: '#DC2626',
+  grassPrimaryColor: '#2D7B3E',
+  grassStripeColor: '#378F49',
+  skyDayTop: '#0F1C2E',
+  skyDayHorizon: '#2E4963',
+  fogDayColor: '#294057',
+  stands: [
+    // Tier 1 — Steep Lower Bowl (non-overlapping sweeps; subtotal = 14,600)
+    { id: 'old-club-l', name: 'Old Club House / Pavilion (Lower)', shortLabel: 'Old Club (L)', tier: 1, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 70.0, outerRadiusX: 86.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 18, seatsPerRow: 160, seatColorHex: '#1D4ED8', hasRoofOverhang: false, isPavilion: true },
+    { id: 'gambhir-l', name: 'Gautam Gambhir Stand (Lower — East)', shortLabel: 'Gambhir (L)', tier: 1, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 70.0, outerRadiusX: 86.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 22, seatsPerRow: 200, seatColorHex: '#DC2626', hasRoofOverhang: false },
+    { id: 'bedi-north-l', name: 'Bishan Singh Bedi Stand & North Steep Block (Lower)', shortLabel: 'Bedi / North (L)', tier: 1, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 70.0, outerRadiusX: 86.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 18, seatsPerRow: 180, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'amarnath-west-l', name: 'Mohinder Amarnath Stand & West Block (Lower)', shortLabel: 'Amarnath (L)', tier: 1, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 70.0, outerRadiusX: 86.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 24, seatsPerRow: 170, seatColorHex: '#B91C1C', hasRoofOverhang: false },
+
+    // Tier 2 — Middle Corporate & Hospitality Ring (subtotal = 13,600)
+    { id: 'old-club-m', name: 'Old Club House Corporate & Media Deck', shortLabel: 'Club House (M)', tier: 2, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 84.0, outerRadiusX: 99.0, baseElevationY: 13.4, topElevationY: 22.2, rows: 16, seatsPerRow: 170, seatColorHex: '#1E3A8A', hasRoofOverhang: false, isPavilion: true },
+    { id: 'gambhir-m', name: 'Gautam Gambhir Stand (Middle — East)', shortLabel: 'Gambhir (M)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 84.0, outerRadiusX: 99.0, baseElevationY: 13.4, topElevationY: 22.4, rows: 18, seatsPerRow: 210, seatColorHex: '#1D4ED8', hasRoofOverhang: false },
+    { id: 'sehwag-north-m', name: 'Virender Sehwag Gate & North Stand (Middle)', shortLabel: 'Sehwag Gate (M)', tier: 2, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 84.0, outerRadiusX: 99.0, baseElevationY: 13.4, topElevationY: 22.4, rows: 18, seatsPerRow: 190, seatColorHex: '#DC2626', hasRoofOverhang: false },
+    { id: 'amarnath-m', name: 'Mohinder Amarnath Stand (Middle — West)', shortLabel: 'Amarnath (M)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 84.0, outerRadiusX: 99.0, baseElevationY: 13.4, topElevationY: 22.4, rows: 16, seatsPerRow: 230, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+
+    // Tier 3 — Steep Upper Kotla Galleries (subtotal = 13,600; GRAND TOTAL = 41,800 EXACT)
+    { id: 'kohli-pav-u', name: 'Old Club House Upper & Virat Kohli Pavilion', shortLabel: 'Kohli / Club (U)', tier: 3, startAngleRad: Math.PI * 1.30, endAngleRad: Math.PI * 1.70, innerRadiusX: 97.0, outerRadiusX: 113.0, baseElevationY: 24.4, topElevationY: 34.2, rows: 16, seatsPerRow: 170, seatColorHex: '#DC2626', hasRoofOverhang: true, isPavilion: true },
+    { id: 'gambhir-u', name: 'Gautam Gambhir Stand (Upper — East)', shortLabel: 'Gambhir (U)', tier: 3, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 97.0, outerRadiusX: 113.0, baseElevationY: 24.4, topElevationY: 34.4, rows: 20, seatsPerRow: 190, seatColorHex: '#1D4ED8', hasRoofOverhang: true },
+    { id: 'bedi-north-u', name: 'Bishan Singh Bedi / Hill B Stand (Upper — North)', shortLabel: 'Bedi / Hill B', tier: 3, startAngleRad: Math.PI * 0.26, endAngleRad: Math.PI * 0.74, innerRadiusX: 97.0, outerRadiusX: 113.0, baseElevationY: 24.4, topElevationY: 34.4, rows: 18, seatsPerRow: 200, seatColorHex: '#B91C1C', hasRoofOverhang: true },
+    { id: 'amarnath-u', name: 'Mohinder Amarnath Stand (Upper — West)', shortLabel: 'Amarnath (U)', tier: 3, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 97.0, outerRadiusX: 113.0, baseElevationY: 24.4, topElevationY: 34.4, rows: 20, seatsPerRow: 174, seatColorHex: '#1E3A8A', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Official capacity: ~41,000–41,800 spectators (DDCA / Wikipedia).',
+    'Established in 1883 as Feroz Shah Kotla Ground — second-oldest active international ground in India.',
+    'Compact steeply raked 3-tier precast concrete stands with cantilevered steel canopies.',
+    'Iconic Old Club House, Gautam Gambhir Stand, Mohinder Amarnath Stand, Bishan Singh Bedi Stand, Virender Sehwag Gate & Virat Kohli Stand.',
+  ],
+  estimatedAssumptions: [
+    'Exact tier riser elevations, cantilevered canopy pitches, and facade bay widths are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, corporate boxes, and turnstile polygons.',
+    'Official seat-by-seat numbering maps.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
+export const UPPAL_HYDERABAD_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'rajiv-gandhi-hyderabad',
+  registryId: 'ind-hyderabad-rgics',
+  code: 'HCA-HYD',
+  name: 'Rajiv Gandhi International Cricket Stadium',
+  city: 'Hyderabad',
+  stateOrUT: 'Telangana',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.05,
+  fieldRadiusX: 66.0,
+  fieldRadiusZ: 72.0,
+  boundaryRopeRadiusX: 65.0,
+  boundaryRopeRadiusZ: 71.0,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'tall_mast',
+  roofStyle: 'swept_wing_uppal',
+  environmentStyle: 'deccan_open_plaza',
+  exteriorColor: '#E2E8F0',
+  concreteColor: '#CBD5E1',
+  roofColor: '#F8FAFC',
+  accentColor: '#F97316',
+  grassPrimaryColor: '#2E803F',
+  grassStripeColor: '#3A964C',
+  skyDayTop: '#0E1F36',
+  skyDayHorizon: '#2C5175',
+  fogDayColor: '#264461',
+  stands: [
+    // Tier 1 — Wide Lower Bowl + Corner Stands (non-overlapping sweeps; subtotal = 27,680)
+    { id: 'south-vvs-l', name: 'South / VVS Laxman Pavilion (Lower)', shortLabel: 'VVS Laxman (L)', tier: 1, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 76.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 11.8, rows: 20, seatsPerRow: 200, seatColorHex: '#F97316', hasRoofOverhang: false, isPavilion: true },
+    { id: 'se-corner-l', name: 'South-East Corner Stand (Lower)', shortLabel: 'SE Corner', tier: 1, startAngleRad: Math.PI * 1.68, endAngleRad: Math.PI * 1.80, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 90, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'east-lower', name: 'East Stand (Lower)', shortLabel: 'East (L)', tier: 1, startAngleRad: Math.PI * 1.82, endAngleRad: Math.PI * 2.18, innerRadiusX: 76.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 11.8, rows: 24, seatsPerRow: 260, seatColorHex: '#EA580C', hasRoofOverhang: false },
+    { id: 'ne-corner-l', name: 'North-East Corner Stand (Lower)', shortLabel: 'NE Corner', tier: 1, startAngleRad: Math.PI * 0.20, endAngleRad: Math.PI * 0.32, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 90, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'north-pav-l', name: 'North Pavilion / Corporate Boxes (Lower)', shortLabel: 'North Pav. (L)', tier: 1, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 76.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 11.8, rows: 20, seatsPerRow: 200, seatColorHex: '#F59E0B', hasRoofOverhang: false, isPavilion: true },
+    { id: 'nw-corner-l', name: 'North-West Corner Stand (Lower)', shortLabel: 'NW Corner', tier: 1, startAngleRad: Math.PI * 0.68, endAngleRad: Math.PI * 0.80, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 90, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'west-lower', name: 'West Stand (Lower)', shortLabel: 'West (L)', tier: 1, startAngleRad: Math.PI * 0.82, endAngleRad: Math.PI * 1.18, innerRadiusX: 76.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 11.8, rows: 24, seatsPerRow: 260, seatColorHex: '#F97316', hasRoofOverhang: false },
+    { id: 'sw-corner-l', name: 'South-West Corner Stand (Lower)', shortLabel: 'SW Corner', tier: 1, startAngleRad: Math.PI * 1.20, endAngleRad: Math.PI * 1.32, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 90, seatColorHex: '#334155', hasRoofOverhang: false },
+
+    // Tier 2 — Sweeping Upper Wing Stands & Pavilions (subtotal = 27,320; GRAND TOTAL = 55,000 EXACT)
+    { id: 'south-vvs-u', name: 'South / VVS Laxman Pavilion (Upper Hospitality)', shortLabel: 'VVS Laxman (U)', tier: 2, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 94.0, outerRadiusX: 117.0, baseElevationY: 14.0, topElevationY: 27.2, rows: 22, seatsPerRow: 210, seatColorHex: '#EA580C', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-upper', name: 'East Stand (Upper — Swept Wing)', shortLabel: 'East (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 94.0, outerRadiusX: 117.0, baseElevationY: 14.0, topElevationY: 27.6, rows: 26, seatsPerRow: 335, seatColorHex: '#F97316', hasRoofOverhang: true },
+    { id: 'north-pav-u', name: 'North Pavilion / Corporate Boxes (Upper)', shortLabel: 'North Pav. (U)', tier: 2, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 94.0, outerRadiusX: 117.0, baseElevationY: 14.0, topElevationY: 27.2, rows: 22, seatsPerRow: 240, seatColorHex: '#1E293B', hasRoofOverhang: true, isPavilion: true },
+    { id: 'west-upper', name: 'West Stand (Upper — Swept Wing)', shortLabel: 'West (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 94.0, outerRadiusX: 117.0, baseElevationY: 14.0, topElevationY: 27.6, rows: 26, seatsPerRow: 335, seatColorHex: '#F59E0B', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Design capacity: ~55,000 spectators (~39,200 operational match capacity, HCA / Wikipedia).',
+    'Home of Sunrisers Hyderabad (IPL); located in Uppal, Hyderabad, Telangana.',
+    'Wide sweeping two-tier bowl with curved cantilevered steel wing canopies.',
+    'Iconic VVS Laxman Pavilion, North Pavilion Corporate Boxes, East & West Stands.',
+  ],
+  estimatedAssumptions: [
+    'Stand sweep angles, swept-wing canopy curvature, and corner stand splits are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, corporate suites, and turnstile polygons.',
+    'Official seat-by-seat numbering maps.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
+export const EKANA_LUCKNOW_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'ekana-lucknow',
+  registryId: 'ind-ekana',
+  code: 'EKANA-LKO',
+  name: 'Bharat Ratna Shri Atal Bihari Vajpayee Ekana Cricket Stadium',
+  city: 'Lucknow',
+  stateOrUT: 'Uttar Pradesh',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.04,
+  fieldRadiusX: 66.5,
+  fieldRadiusZ: 71.5,
+  boundaryRopeRadiusX: 65.5,
+  boundaryRopeRadiusZ: 70.5,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'tall_mast',
+  roofStyle: 'cantilever_halo_ekana',
+  environmentStyle: 'gomti_green_apron',
+  exteriorColor: '#E2E8F0',
+  concreteColor: '#CBD5E1',
+  roofColor: '#F8FAFC',
+  accentColor: '#0EA5E9',
+  grassPrimaryColor: '#2E803F',
+  grassStripeColor: '#3B964D',
+  skyDayTop: '#0C1E35',
+  skyDayHorizon: '#234C73',
+  fogDayColor: '#1E4060',
+  stands: [
+    // Tier 1 — Symmetrical Lower Bowl + Curved Corner Sections (non-overlapping; subtotal = 25,000)
+    { id: 'south-pav-l', name: 'South Pavilion (Lower)', shortLabel: 'South Pav. (L)', tier: 1, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.6, rows: 20, seatsPerRow: 180, seatColorHex: '#0284C7', hasRoofOverhang: false, isPavilion: true },
+    { id: 'se-corner-l', name: 'South-East Curved Corner (Lower)', shortLabel: 'SE Corner', tier: 1, startAngleRad: Math.PI * 1.68, endAngleRad: Math.PI * 1.80, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 85, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'east-lower', name: 'East Stand (Lower)', shortLabel: 'East (L)', tier: 1, startAngleRad: Math.PI * 1.82, endAngleRad: Math.PI * 2.18, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.6, rows: 22, seatsPerRow: 250, seatColorHex: '#0EA5E9', hasRoofOverhang: false },
+    { id: 'ne-corner-l', name: 'North-East Curved Corner (Lower)', shortLabel: 'NE Corner', tier: 1, startAngleRad: Math.PI * 0.20, endAngleRad: Math.PI * 0.32, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 85, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'north-pav-l', name: 'North Pavilion / Corporate Boxes (Lower)', shortLabel: 'North Pav. (L)', tier: 1, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.6, rows: 20, seatsPerRow: 180, seatColorHex: '#1D4ED8', hasRoofOverhang: false, isPavilion: true },
+    { id: 'nw-corner-l', name: 'North-West Curved Corner (Lower)', shortLabel: 'NW Corner', tier: 1, startAngleRad: Math.PI * 0.68, endAngleRad: Math.PI * 0.80, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 85, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'west-lower', name: 'West Stand (Lower)', shortLabel: 'West (L)', tier: 1, startAngleRad: Math.PI * 0.82, endAngleRad: Math.PI * 1.18, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.6, rows: 22, seatsPerRow: 250, seatColorHex: '#0EA5E9', hasRoofOverhang: false },
+    { id: 'sw-corner-l', name: 'South-West Curved Corner (Lower)', shortLabel: 'SW Corner', tier: 1, startAngleRad: Math.PI * 1.20, endAngleRad: Math.PI * 1.32, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.4, rows: 20, seatsPerRow: 85, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+
+    // Tier 2 — Symmetrical Upper Bowl & Halo Canopy (subtotal = 25,000; GRAND TOTAL = 50,000 EXACT)
+    { id: 'south-pav-u', name: 'South Pavilion (Upper Hospitality)', shortLabel: 'South Pav. (U)', tier: 2, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 93.0, outerRadiusX: 116.0, baseElevationY: 13.8, topElevationY: 26.8, rows: 20, seatsPerRow: 230, seatColorHex: '#1D4ED8', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-upper', name: 'East Stand (Upper — Halo Canopy)', shortLabel: 'East (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 93.0, outerRadiusX: 116.0, baseElevationY: 13.8, topElevationY: 27.2, rows: 24, seatsPerRow: 325, seatColorHex: '#0284C7', hasRoofOverhang: true },
+    { id: 'north-pav-u', name: 'North Pavilion / Corporate Boxes (Upper)', shortLabel: 'North Pav. (U)', tier: 2, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 93.0, outerRadiusX: 116.0, baseElevationY: 13.8, topElevationY: 26.8, rows: 20, seatsPerRow: 240, seatColorHex: '#1E3A8A', hasRoofOverhang: true, isPavilion: true },
+    { id: 'west-upper', name: 'West Stand (Upper — Halo Canopy)', shortLabel: 'West (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 93.0, outerRadiusX: 116.0, baseElevationY: 13.8, topElevationY: 27.2, rows: 24, seatsPerRow: 325, seatColorHex: '#0EA5E9', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Official capacity: ~50,000 spectators (Ekana Sportz City / UPCA / Wikipedia).',
+    'Home of Lucknow Super Giants (IPL); ICC World Cup 2023 venue.',
+    'Expansive symmetrical elliptical two-tier bowl with cantilevered halo perimeter membrane canopy.',
+    'Features North & South Pavilions, East & West Stands, and corporate hospitality suites.',
+  ],
+  estimatedAssumptions: [
+    'Exact stand arc sweeps, corner splits, and halo canopy curvature are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, corporate suites, and turnstile polygons.',
+    'Official seat-by-seat numbering maps.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
+export const MCA_PUNE_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'mca-pune',
+  registryId: 'ind-mca-pune',
+  code: 'MCA-PNQ',
+  name: 'MCA International Stadium',
+  city: 'Pune',
+  stateOrUT: 'Maharashtra',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.05,
+  fieldRadiusX: 65.0,
+  fieldRadiusZ: 70.5,
+  boundaryRopeRadiusX: 64.0,
+  boundaryRopeRadiusZ: 69.5,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'tall_mast',
+  roofStyle: 'sahyadri_ridge_canopy',
+  environmentStyle: 'deccan_hill_bowl',
+  exteriorColor: '#E5E0D8',
+  concreteColor: '#CBD5E1',
+  roofColor: '#F8FAFC',
+  accentColor: '#EA580C',
+  grassPrimaryColor: '#2E803F',
+  grassStripeColor: '#3A964C',
+  skyDayTop: '#0E2038',
+  skyDayHorizon: '#2D5275',
+  fogDayColor: '#274663',
+  stands: [
+    // Tier 1 — Lower Bowl + Corner Bays (non-overlapping sweeps; subtotal = 20,880)
+    { id: 'south-pav-l', name: 'South Pavilion (Lower)', shortLabel: 'South Pav. (L)', tier: 1, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 16, seatsPerRow: 180, seatColorHex: '#EA580C', hasRoofOverhang: false, isPavilion: true },
+    { id: 'se-corner-l', name: 'South-East Corner Bay (Lower)', shortLabel: 'SE Corner', tier: 1, startAngleRad: Math.PI * 1.68, endAngleRad: Math.PI * 1.80, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.0, rows: 16, seatsPerRow: 80, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'east-lower', name: 'East Stand (Lower)', shortLabel: 'East (L)', tier: 1, startAngleRad: Math.PI * 1.82, endAngleRad: Math.PI * 2.18, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 20, seatsPerRow: 250, seatColorHex: '#C2410C', hasRoofOverhang: false },
+    { id: 'ne-corner-l', name: 'North-East Corner Bay (Lower)', shortLabel: 'NE Corner', tier: 1, startAngleRad: Math.PI * 0.20, endAngleRad: Math.PI * 0.32, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.0, rows: 16, seatsPerRow: 80, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'north-pav-l', name: 'North Pavilion (Lower)', shortLabel: 'North Pav. (L)', tier: 1, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 16, seatsPerRow: 180, seatColorHex: '#1E293B', hasRoofOverhang: false, isPavilion: true },
+    { id: 'nw-corner-l', name: 'North-West Corner Bay (Lower)', shortLabel: 'NW Corner', tier: 1, startAngleRad: Math.PI * 0.68, endAngleRad: Math.PI * 0.80, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.0, rows: 16, seatsPerRow: 80, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'west-lower', name: 'West Stand (Lower)', shortLabel: 'West (L)', tier: 1, startAngleRad: Math.PI * 0.82, endAngleRad: Math.PI * 1.18, innerRadiusX: 76.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 11.2, rows: 20, seatsPerRow: 250, seatColorHex: '#F97316', hasRoofOverhang: false },
+    { id: 'sw-corner-l', name: 'South-West Corner Bay (Lower)', shortLabel: 'SW Corner', tier: 1, startAngleRad: Math.PI * 1.20, endAngleRad: Math.PI * 1.32, innerRadiusX: 76.0, outerRadiusX: 94.0, baseElevationY: 1.4, topElevationY: 11.0, rows: 16, seatsPerRow: 80, seatColorHex: '#334155', hasRoofOverhang: false },
+
+    // Tier 2 — Upper Bowl & Sahyadri Ridge Canopy (subtotal = 21,120; GRAND TOTAL = 42,000 EXACT)
+    { id: 'south-pav-u', name: 'South Pavilion (Upper Hospitality)', shortLabel: 'South Pav. (U)', tier: 2, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 93.0, outerRadiusX: 114.0, baseElevationY: 13.4, topElevationY: 25.6, rows: 18, seatsPerRow: 200, seatColorHex: '#EA580C', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-upper', name: 'East Stand (Upper — Sahyadri Canopy)', shortLabel: 'East (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 93.0, outerRadiusX: 114.0, baseElevationY: 13.4, topElevationY: 25.8, rows: 22, seatsPerRow: 300, seatColorHex: '#334155', hasRoofOverhang: true },
+    { id: 'north-pav-u', name: 'North Pavilion (Upper Hospitality)', shortLabel: 'North Pav. (U)', tier: 2, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 93.0, outerRadiusX: 114.0, baseElevationY: 13.4, topElevationY: 25.6, rows: 18, seatsPerRow: 240, seatColorHex: '#1E293B', hasRoofOverhang: true, isPavilion: true },
+    { id: 'west-upper', name: 'West Stand (Upper — Sahyadri Canopy)', shortLabel: 'West (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 93.0, outerRadiusX: 114.0, baseElevationY: 13.4, topElevationY: 25.8, rows: 22, seatsPerRow: 300, seatColorHex: '#C2410C', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Reference capacity: ~37,400–42,700 spectators (MCA / Gahunje, Pune).',
+    'Open low-rise bowl designed by Hopkins Architects nestled against the Sahyadri hills.',
+    'Iconic undulating petal-shaped cantilevered canopy segments over the upper flanks.',
+    'Sand-based outfield for rapid drainage during monsoon fixtures.',
+  ],
+  estimatedAssumptions: [
+    'Exact stand sweep angles, corner bay divisions, and segmented canopy curvature are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, hospitality suites, and turnstile polygons.',
+    'Official seat-by-seat numbering maps.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
+export const SMS_JAIPUR_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'sawai-mansingh-jaipur',
+  registryId: 'ind-sawai-mansingh',
+  code: 'RCA-JAI',
+  name: 'Sawai Mansingh Stadium',
+  city: 'Jaipur',
+  stateOrUT: 'Rajasthan',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.07,
+  fieldRadiusX: 68.0,
+  fieldRadiusZ: 74.0,
+  boundaryRopeRadiusX: 67.0,
+  boundaryRopeRadiusZ: 73.0,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'slender_mast',
+  roofStyle: 'pink_city_colonnade_canopy',
+  environmentStyle: 'jaipur_heritage_plaza',
+  exteriorColor: '#E8C5B8',
+  concreteColor: '#D6B8A9',
+  roofColor: '#F8FAFC',
+  accentColor: '#EC4899',
+  grassPrimaryColor: '#2F8241',
+  grassStripeColor: '#3B974F',
+  skyDayTop: '#0E1F38',
+  skyDayHorizon: '#355A7D',
+  fogDayColor: '#2C4C6B',
+  stands: [
+    // Tier 1 — Wide Low-Rise Lower Bowl + Curved Corner Bays (non-overlapping; subtotal = 15,000)
+    { id: 'south-rca-l', name: 'South / RCA Pavilion (Lower)', shortLabel: 'RCA Pav. (L)', tier: 1, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 79.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 9.8, rows: 14, seatsPerRow: 160, seatColorHex: '#EC4899', hasRoofOverhang: false, isPavilion: true },
+    { id: 'se-corner-l', name: 'South-East Curved Corner Bay (Lower)', shortLabel: 'SE Corner', tier: 1, startAngleRad: Math.PI * 1.68, endAngleRad: Math.PI * 1.80, innerRadiusX: 79.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 9.4, rows: 14, seatsPerRow: 70, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'east-lower', name: 'East Stand (Lower)', shortLabel: 'East (L)', tier: 1, startAngleRad: Math.PI * 1.82, endAngleRad: Math.PI * 2.18, innerRadiusX: 79.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 9.8, rows: 16, seatsPerRow: 220, seatColorHex: '#DB2777', hasRoofOverhang: false },
+    { id: 'ne-corner-l', name: 'North-East Curved Corner Bay (Lower)', shortLabel: 'NE Corner', tier: 1, startAngleRad: Math.PI * 0.20, endAngleRad: Math.PI * 0.32, innerRadiusX: 79.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 9.4, rows: 14, seatsPerRow: 70, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'north-pav-l', name: 'North Pavilion (Lower)', shortLabel: 'North Pav. (L)', tier: 1, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 79.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 9.8, rows: 14, seatsPerRow: 140, seatColorHex: '#1D4ED8', hasRoofOverhang: false, isPavilion: true },
+    { id: 'nw-corner-l', name: 'North-West Curved Corner Bay (Lower)', shortLabel: 'NW Corner', tier: 1, startAngleRad: Math.PI * 0.68, endAngleRad: Math.PI * 0.80, innerRadiusX: 79.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 9.4, rows: 14, seatsPerRow: 70, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+    { id: 'west-lower', name: 'West Stand (Lower)', shortLabel: 'West (L)', tier: 1, startAngleRad: Math.PI * 0.82, endAngleRad: Math.PI * 1.18, innerRadiusX: 79.0, outerRadiusX: 96.0, baseElevationY: 1.4, topElevationY: 9.8, rows: 16, seatsPerRow: 210, seatColorHex: '#EC4899', hasRoofOverhang: false },
+    { id: 'sw-corner-l', name: 'South-West Curved Corner Bay (Lower)', shortLabel: 'SW Corner', tier: 1, startAngleRad: Math.PI * 1.20, endAngleRad: Math.PI * 1.32, innerRadiusX: 79.0, outerRadiusX: 95.0, baseElevationY: 1.4, topElevationY: 9.4, rows: 14, seatsPerRow: 70, seatColorHex: '#1E3A8A', hasRoofOverhang: false },
+
+    // Tier 2 — Upper Stands & Cantilevered Canopy Arcs (subtotal = 15,000; GRAND TOTAL = 30,000 EXACT)
+    { id: 'south-rca-u', name: 'South / RCA Pavilion (Upper Hospitality)', shortLabel: 'RCA Pav. (U)', tier: 2, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 94.0, outerRadiusX: 112.0, baseElevationY: 11.8, topElevationY: 21.4, rows: 16, seatsPerRow: 175, seatColorHex: '#DB2777', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-upper', name: 'East Stand (Upper)', shortLabel: 'East (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 94.0, outerRadiusX: 112.0, baseElevationY: 11.8, topElevationY: 21.6, rows: 18, seatsPerRow: 250, seatColorHex: '#1D4ED8', hasRoofOverhang: true },
+    { id: 'north-pav-u', name: 'North Pavilion (Upper Hospitality)', shortLabel: 'North Pav. (U)', tier: 2, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 94.0, outerRadiusX: 112.0, baseElevationY: 11.8, topElevationY: 21.4, rows: 16, seatsPerRow: 200, seatColorHex: '#FDE68A', hasRoofOverhang: true, isPavilion: true },
+    { id: 'west-upper', name: 'West Stand (Upper)', shortLabel: 'West (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 94.0, outerRadiusX: 112.0, baseElevationY: 11.8, topElevationY: 21.6, rows: 18, seatsPerRow: 250, seatColorHex: '#1E3A8A', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Official capacity: ~30,000 spectators (RCA / Wikipedia).',
+    'Home of Rajasthan Royals (IPL) in Jaipur, Rajasthan — known for its wide, lush grassy outfield.',
+    'Low-rise sandstone-accented heritage bowl with selective cantilevered canopies.',
+    'Features North Pavilion, South / RCA Pavilion, East & West Stands.',
+  ],
+  estimatedAssumptions: [
+    'Exact stand arc sweep angles, chhatri cornice proportions, and canopy spans are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, hospitality lounges, and turnstile polygons.',
+    'Official seat-by-seat numbering maps.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
 export const PRIORITY_VENUE_SPECS: Readonly<
   Record<Exclude<PriorityVenueId, 'nms-ahm'>, StadiumArchitecturalSpec>
 > = {
@@ -236,6 +634,12 @@ export const PRIORITY_VENUE_SPECS: Readonly<
   wankhede: WANKHEDE_SPEC,
   chinnaswamy: CHINNASWAMY_SPEC,
   'hpca-dharamshala': HPCA_DHARAMSHALA_SPEC,
+  'ma-chidambaram-chennai': CHEPAUK_SPEC,
+  'arun-jaitley-delhi': ARUN_JAITLEY_SPEC,
+  'rajiv-gandhi-hyderabad': UPPAL_HYDERABAD_SPEC,
+  'ekana-lucknow': EKANA_LUCKNOW_SPEC,
+  'mca-pune': MCA_PUNE_SPEC,
+  'sawai-mansingh-jaipur': SMS_JAIPUR_SPEC,
 };
 
 export const PRIORITY_VENUE_IDS: readonly PriorityVenueId[] = [
@@ -244,4 +648,10 @@ export const PRIORITY_VENUE_IDS: readonly PriorityVenueId[] = [
   'wankhede',
   'chinnaswamy',
   'hpca-dharamshala',
+  'ma-chidambaram-chennai',
+  'arun-jaitley-delhi',
+  'rajiv-gandhi-hyderabad',
+  'ekana-lucknow',
+  'mca-pune',
+  'sawai-mansingh-jaipur',
 ];

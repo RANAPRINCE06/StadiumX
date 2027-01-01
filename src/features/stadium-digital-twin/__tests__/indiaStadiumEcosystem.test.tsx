@@ -16,10 +16,16 @@ import {
   projectIndiaLatLng,
 } from '../registry/indiaStadiumFilters';
 import {
+  ARUN_JAITLEY_SPEC,
+  CHEPAUK_SPEC,
   CHINNASWAMY_SPEC,
   EDEN_GARDENS_SPEC,
+  EKANA_LUCKNOW_SPEC,
   HPCA_DHARAMSHALA_SPEC,
+  MCA_PUNE_SPEC,
   PRIORITY_VENUE_SPECS,
+  SMS_JAIPUR_SPEC,
+  UPPAL_HYDERABAD_SPEC,
   WANKHEDE_SPEC,
 } from '../stadiums/priorityVenues';
 import {
@@ -68,16 +74,22 @@ describe('India Cricket Stadium Registry (Milestone 1)', () => {
     const validation = validateIndiaStadiumEcosystem();
     expect(validation.passed).toBe(true);
     expect(validation.issues).toEqual([]);
-    expect(validation.ready3DCount).toBe(5);
+    expect(validation.ready3DCount).toBe(11);
   });
 
-  it('marks only the 5 reconstructed priority stadiums as 3D_READY', () => {
+  it('marks only the 11 reconstructed priority stadiums as 3D_READY', () => {
     const ready = get3DReadyStadiums();
     expect(ready.map((s) => s.code).sort()).toEqual([
+      'CHEPAUK-MAA',
       'CHINNASWAMY-BLR',
+      'DDCA-DEL',
       'EDEN-CCU',
+      'EKANA-LKO',
+      'HCA-HYD',
       'HPCA-DHM',
+      'MCA-PNQ',
       'NMS-AHM',
+      'RCA-JAI',
       'WANKHEDE-BOM',
     ]);
   });
@@ -111,12 +123,12 @@ describe('India Cricket Stadium Registry (Milestone 1)', () => {
 });
 
 describe('Distinct Priority Venue Architectures (Milestone 3)', () => {
-  it('ensures all 4 new priority venues have distinct specs, environments, and roofs', () => {
+  it('ensures all 10 new priority venues have distinct specs, environments, and roofs', () => {
     const specs = Object.values(PRIORITY_VENUE_SPECS);
     const roofStyles = new Set(specs.map((s) => s.roofStyle));
     const envStyles = new Set(specs.map((s) => s.environmentStyle));
-    expect(roofStyles.size).toBe(4);
-    expect(envStyles.size).toBe(4);
+    expect(roofStyles.size).toBe(10);
+    expect(envStyles.size).toBe(10);
 
     // Chinnaswamy carries the verified 400 kW solar array stand flag
     expect(CHINNASWAMY_SPEC.stands.some((s) => s.hasSolarArray)).toBe(true);
@@ -330,20 +342,26 @@ describe('Shared Seat Selection & View From Seat Engine (Milestone 4)', () => {
 });
 
 describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
-  it('renders the mapless 3D Stadium Explorer with 5 hero carousel tabs and zero geographical map', () => {
+  it('renders the mapless 3D Stadium Explorer with 11 hero carousel tabs and zero geographical map', () => {
     const html = renderToStaticMarkup(<IndiaStadiumExplorer onClose={() => {}} />);
     expect(html).toContain('India 3D Stadium Explorer');
-    expect(html).toContain('5 interactive 3D stadiums • 43 venues cataloged');
-    expect(html).toContain('3D_READY (5)');
+    expect(html).toContain('11 interactive 3D stadiums • 43 venues cataloged');
+    expect(html).toContain('3D_READY (11)');
     expect(html).toContain('All 43 Venues');
     expect(html).toContain('Exit 3D Explorer');
 
-    // All 5 3D_READY hero carousel tabs present
+    // All 11 3D_READY hero carousel tabs present
     const heroTabs = html.match(/data-testid="hero-stadium-tab-[^"]+"/g) ?? [];
-    expect(heroTabs).toHaveLength(5);
+    expect(heroTabs).toHaveLength(11);
     expect(html).toContain('Narendra Modi Stadium');
     expect(html).toContain('Eden Gardens');
     expect(html).toContain('Wankhede Stadium');
+    expect(html).toContain('M. A. Chidambaram Stadium');
+    expect(html).toContain('Arun Jaitley Stadium');
+    expect(html).toContain('Rajiv Gandhi International Cricket Stadium');
+    expect(html).toContain('Ekana Cricket Stadium');
+    expect(html).toContain('MCA International Stadium');
+    expect(html).toContain('Sawai Mansingh Stadium');
     expect(html).toContain('M. Chinnaswamy Stadium');
     expect(html).toContain('HPCA Cricket Stadium');
 
@@ -411,19 +429,19 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
         ...DEFAULT_INDIA_STADIUM_FILTER,
         modelStatus: '3D_READY',
       }),
-    ).toHaveLength(5);
+    ).toHaveLength(11);
 
     expect(
       filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
         ...DEFAULT_INDIA_STADIUM_FILTER,
         modelStatus: 'RESEARCHED_ONLY',
       }),
-    ).toHaveLength(38);
+    ).toHaveLength(32);
   });
 
-  it('opens each of the 5 3D_READY venues cleanly and blocks generic fallback for researched-only venues', () => {
+  it('opens each of the 11 3D_READY venues cleanly and blocks generic fallback for researched-only venues', () => {
     const ready = get3DReadyStadiums();
-    expect(ready).toHaveLength(5);
+    expect(ready).toHaveLength(11);
 
     for (const venue of ready) {
       const html = renderToStaticMarkup(
@@ -660,5 +678,290 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     // Realistic horizontal/block seat color banding (royal blue, sky blue, amber/orange)
     const uniqueColors = new Set(catalog.map((s) => s.colorHex));
     expect(uniqueColors.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('configures Eden Gardens to exact 68,000 seats across multi-tier iconic stands with non-bookable safeguard', () => {
+    const configuredTotal = EDEN_GARDENS_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(68000);
+
+    const catalog = buildSeatCatalogForStadium(EDEN_GARDENS_SPEC);
+    expect(catalog).toHaveLength(68000);
+
+    const standNames = EDEN_GARDENS_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('Dr. B.C. Roy Club House');
+    expect(standNames).toContain('Club House Upper Terrace');
+    expect(standNames).toContain('High Court End');
+    expect(standNames).toContain('Sourav Ganguly');
+    expect(standNames).toContain('Jagmohan Dalmiya');
+    expect(standNames).toContain('PAN');
+
+    // Verify all 3 bowl tiers are represented
+    const tiers = new Set(EDEN_GARDENS_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2, 3]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(68000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Eden Gardens seating palette (blue, teal, white aisle accents, gold)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('configures M. Chinnaswamy Stadium to exact 40,000 seats across multi-tier iconic stands with non-bookable safeguard', () => {
+    const configuredTotal = CHINNASWAMY_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(40000);
+
+    const catalog = buildSeatCatalogForStadium(CHINNASWAMY_SPEC);
+    expect(catalog).toHaveLength(40000);
+
+    const standNames = CHINNASWAMY_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('Pavilion End');
+    expect(standNames).toContain('Boat Club / B Stand');
+    expect(standNames).toContain('HT / C Stand');
+    expect(standNames).toContain('KSCA Corporate & Club Tier');
+    expect(standNames).toContain('400 kW Solar Array');
+
+    // Verify all 3 bowl tiers are represented
+    const tiers = new Set(CHINNASWAMY_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2, 3]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(40000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Chinnaswamy palette (crimson/maroon, amber/gold, charcoal/slate, crisp aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures HPCA Dharamshala to exact 23,000 seats with open north Dhauladhar bank and non-bookable safeguard', () => {
+    const configuredTotal = HPCA_DHARAMSHALA_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(23000);
+
+    const catalog = buildSeatCatalogForStadium(HPCA_DHARAMSHALA_SPEC);
+    expect(catalog).toHaveLength(23000);
+
+    const standNames = HPCA_DHARAMSHALA_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('Main Tibetan-Style Pavilion');
+    expect(standNames).toContain('South Bowl Lower');
+    expect(standNames).toContain('East Wing');
+    expect(standNames).toContain('West Wing');
+    expect(standNames).toContain('North Open Mountain Terrace');
+
+    // Keep North mountain bank open-air preserving unobstructed Dhauladhar sightlines
+    const northTerrace = HPCA_DHARAMSHALA_SPEC.stands.find((s) => s.id === 'north-terrace');
+    expect(northTerrace?.hasRoofOverhang).toBe(false);
+    expect(northTerrace?.tier).toBe(1);
+
+    // Verify both amphitheater tiers are represented
+    const tiers = new Set(HPCA_DHARAMSHALA_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(23000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic HPCA Himalayan palette (gold/amber, teal, crimson/terracotta, slate, aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures M. A. Chidambaram Stadium (Chepauk) to exact 38,200 seats across iconic stands with non-bookable safeguard', () => {
+    const configuredTotal = CHEPAUK_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(38200);
+
+    const catalog = buildSeatCatalogForStadium(CHEPAUK_SPEC);
+    expect(catalog).toHaveLength(38200);
+
+    const standNames = CHEPAUK_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('Anna Pavilion');
+    expect(standNames).toContain('I, J, K Stands');
+    expect(standNames).toContain('C, D, E Stands');
+    expect(standNames).toContain('L Stand');
+    expect(standNames).toContain('Club House');
+
+    // Verify both bowl tiers are represented
+    const tiers = new Set(CHEPAUK_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(38200);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Chepauk palette (CSK yellow/amber, Marina blue/teal, white/slate aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures Arun Jaitley Stadium (Kotla) to exact 41,800 seats across steep 3-tier stands with non-bookable safeguard', () => {
+    const configuredTotal = ARUN_JAITLEY_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(41800);
+
+    const catalog = buildSeatCatalogForStadium(ARUN_JAITLEY_SPEC);
+    expect(catalog).toHaveLength(41800);
+
+    const standNames = ARUN_JAITLEY_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('Old Club House');
+    expect(standNames).toContain('Gautam Gambhir Stand');
+    expect(standNames).toContain('Mohinder Amarnath Stand');
+    expect(standNames).toContain('Bishan Singh Bedi Stand');
+    expect(standNames).toContain('Virender Sehwag Gate');
+
+    // Verify all 3 steep bowl tiers are represented
+    const tiers = new Set(ARUN_JAITLEY_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2, 3]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(41800);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Delhi Capitals palette (royal blue/navy, crimson/red, grey/white aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures Rajiv Gandhi International Stadium (Uppal) to exact 55,000 seats with non-bookable safeguard', () => {
+    const configuredTotal = UPPAL_HYDERABAD_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(55000);
+
+    const catalog = buildSeatCatalogForStadium(UPPAL_HYDERABAD_SPEC);
+    expect(catalog).toHaveLength(55000);
+
+    const standNames = UPPAL_HYDERABAD_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('North Pavilion / Corporate Boxes');
+    expect(standNames).toContain('VVS Laxman Pavilion');
+    expect(standNames).toContain('East Stand');
+    expect(standNames).toContain('West Stand');
+    expect(standNames).toContain('Corner Stand');
+
+    // Verify both wide sweeping tiers are represented
+    const tiers = new Set(UPPAL_HYDERABAD_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(55000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Sunrisers Hyderabad palette (fiery orange, amber, deep charcoal, crisp white aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures Ekana Cricket Stadium (Lucknow) to exact 50,000 seats with non-bookable safeguard', () => {
+    const configuredTotal = EKANA_LUCKNOW_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(50000);
+
+    const catalog = buildSeatCatalogForStadium(EKANA_LUCKNOW_SPEC);
+    expect(catalog).toHaveLength(50000);
+
+    const standNames = EKANA_LUCKNOW_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('North Pavilion / Corporate Boxes');
+    expect(standNames).toContain('South Pavilion');
+    expect(standNames).toContain('East Stand');
+    expect(standNames).toContain('West Stand');
+    expect(standNames).toContain('Curved Corner');
+
+    // Verify both symmetrical bowl tiers are represented
+    const tiers = new Set(EKANA_LUCKNOW_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(50000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic LSG Lucknow palette (cyan/sky blue, royal blue, navy, orange accent, white aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures MCA Stadium (Pune) to exact 42,000 seats with non-bookable safeguard', () => {
+    const configuredTotal = MCA_PUNE_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(42000);
+
+    const catalog = buildSeatCatalogForStadium(MCA_PUNE_SPEC);
+    expect(catalog).toHaveLength(42000);
+
+    const standNames = MCA_PUNE_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('North Pavilion');
+    expect(standNames).toContain('South Pavilion');
+    expect(standNames).toContain('East Stand');
+    expect(standNames).toContain('West Stand');
+    expect(standNames).toContain('Corner Bay');
+
+    // Verify both multi-tier rings are represented
+    const tiers = new Set(MCA_PUNE_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(42000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Pune palette (Maharashtra saffron/terracotta, deep slate/charcoal, off-white aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures Sawai Mansingh Stadium (Jaipur) to exact 30,000 seats with non-bookable safeguard', () => {
+    const configuredTotal = SMS_JAIPUR_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(30000);
+
+    const catalog = buildSeatCatalogForStadium(SMS_JAIPUR_SPEC);
+    expect(catalog).toHaveLength(30000);
+
+    const standNames = SMS_JAIPUR_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('North Pavilion');
+    expect(standNames).toContain('RCA Pavilion');
+    expect(standNames).toContain('East Stand');
+    expect(standNames).toContain('West Stand');
+    expect(standNames).toContain('Curved Corner Bay');
+
+    // Verify both low-rise tiers are represented
+    const tiers = new Set(SMS_JAIPUR_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(30000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Jaipur palette (Rajasthan Royals pink, royal blue, sandstone cream, crisp white aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
   });
 });
