@@ -7084,6 +7084,1135 @@ function SmsJaipurFloodlightMast({
   );
 }
 
+/**
+ * Holkar Cricket Stadium (Indore, Madhya Pradesh) Exterior Shell
+ * - Compact white/light-stone stepped perimeter bays with recessed dark-slate concourse bands
+ * - Cantilevered modern wing canopy arcs over the 4 upper stands with diagonal steel struts
+ * - Glazed South Pavilion / MPCA Club House block with non-overlapping mullions & proud CanvasTexture banners
+ * - 8 perimeter gate portals with alternating royal-blue and crimson accent hoods
+ * - Full GPU disposal of every allocated geometry, material, and CanvasTexture on unmount
+ */
+function HolkarIndoreExteriorShell({
+  spec,
+  isNight,
+}: {
+  spec: StadiumArchitecturalSpec;
+  isNight: boolean;
+}) {
+  const aspectZ = spec.aspectZ;
+
+  const layout = useMemo(() => {
+    const lowR = 92.2;
+    const upR = 107.6;
+    const portalAngles = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2 + Math.PI / 8);
+
+    const lowBays: Array<{ x: number; z: number; rotY: number; w: number; color: string }> = [];
+    const upBays: Array<{ x: number; z: number; rotY: number; w: number; color: string }> = [];
+    const concourses: Array<{ x: number; z: number; rotY: number; w: number }> = [];
+    const ribs: Array<{ x: number; z: number; rotY: number; h: number }> = [];
+
+    const totalLow = 56;
+    for (let i = 0; i < totalLow; i++) {
+      const t = (i / totalLow) * Math.PI * 2;
+      const inPortal = portalAngles.some((pa) => {
+        const d = Math.abs(Math.atan2(Math.sin(t - pa), Math.cos(t - pa)));
+        return d < 0.085;
+      });
+      if (inPortal) continue;
+      const w = ((2 * Math.PI * lowR) / totalLow) * 0.94;
+      lowBays.push({
+        x: Math.cos(t) * lowR,
+        z: Math.sin(t) * lowR * aspectZ,
+        rotY: -t + Math.PI / 2,
+        w,
+        color: i % 2 === 0 ? '#ECEAE4' : '#E2DFD7',
+      });
+      concourses.push({
+        x: Math.cos(t) * (lowR + 0.55),
+        z: Math.sin(t) * (lowR + 0.55) * aspectZ,
+        rotY: -t + Math.PI / 2,
+        w: w * 0.98,
+      });
+      if (i % 2 === 0) {
+        ribs.push({
+          x: Math.cos(t) * (lowR + 1.05),
+          z: Math.sin(t) * (lowR + 1.05) * aspectZ,
+          rotY: -t + Math.PI / 2,
+          h: 9.8,
+        });
+      }
+    }
+
+    const totalUp = 56;
+    for (let i = 0; i < totalUp; i++) {
+      const t = (i / totalUp) * Math.PI * 2;
+      const inSouthPavilion = t > Math.PI * 1.34 && t < Math.PI * 1.66;
+      const inNorthPavilion = t > Math.PI * 0.34 && t < Math.PI * 0.66;
+      if (inSouthPavilion || inNorthPavilion) continue;
+      const w = ((2 * Math.PI * upR) / totalUp) * 0.94;
+      upBays.push({
+        x: Math.cos(t) * upR,
+        z: Math.sin(t) * upR * aspectZ,
+        rotY: -t + Math.PI / 2,
+        w,
+        color: i % 2 === 0 ? '#E8E5DE' : '#DDD9D0',
+      });
+      if (i % 2 === 0) {
+        ribs.push({
+          x: Math.cos(t) * (upR + 1.0),
+          z: Math.sin(t) * (upR + 1.0) * aspectZ,
+          rotY: -t + Math.PI / 2,
+          h: 9.0,
+        });
+      }
+    }
+
+    const fasciaSegments: Array<{ x: number; z: number; rotY: number; w: number; isGold: boolean }> = [];
+    for (let i = 0; i < totalUp; i++) {
+      const t = (i / totalUp) * Math.PI * 2;
+      const inSouthPavilion = t > Math.PI * 1.34 && t < Math.PI * 1.66;
+      const inNorthPavilion = t > Math.PI * 0.34 && t < Math.PI * 0.66;
+      if (inSouthPavilion || inNorthPavilion) continue;
+      fasciaSegments.push({
+        x: Math.cos(t) * (upR + 0.85),
+        z: Math.sin(t) * (upR + 0.85) * aspectZ,
+        rotY: -t + Math.PI / 2,
+        w: ((2 * Math.PI * (upR + 0.85)) / totalUp) * 0.99,
+        isGold: i % 2 === 0,
+      });
+    }
+
+    // Compact G+2 East & West standing-seam canopies leaving blue/yellow seating clearly visible from orbit & aerial views
+    const ribbedCanopyArcs = [
+      { start: Math.PI * 1.80, end: Math.PI * 2.18, innerR: 94.5, outerR: 109.2, innerY: 21.8, outerY: 23.6, segs: 24 },
+      { start: Math.PI * 0.82, end: Math.PI * 1.20, innerR: 94.5, outerR: 109.2, innerY: 21.8, outerY: 23.6, segs: 24 },
+    ];
+
+    return { lowR, upR, portalAngles, lowBays, upBays, concourses, ribs, fasciaSegments, canopyArcs: ribbedCanopyArcs };
+  }, [aspectZ]);
+
+  const resources = useMemo(() => {
+    const buildEllipticalRing = (inR: number, outR: number, segs: number, height: number) => {
+      const shape = new THREE.Shape();
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const px = Math.cos(a) * outR;
+        const py = Math.sin(a) * outR * aspectZ;
+        if (i === 0) shape.moveTo(px, py);
+        else shape.lineTo(px, py);
+      }
+      const hole = new THREE.Path();
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const px = Math.cos(a) * inR;
+        const py = Math.sin(a) * inR * aspectZ;
+        if (i === 0) hole.moveTo(px, py);
+        else hole.lineTo(px, py);
+      }
+      shape.holes.push(hole);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 2 });
+      geo.rotateX(Math.PI / 2);
+      geo.translate(0, height, 0);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const buildWingCanopyGeo = (
+      start: number,
+      end: number,
+      innerR: number,
+      outerR: number,
+      innerY: number,
+      outerY: number,
+      segs: number,
+    ) => {
+      const pos: number[] = [];
+      const uvs: number[] = [];
+      const idx: number[] = [];
+      for (let i = 0; i <= segs; i++) {
+        const f = i / segs;
+        const theta = start + (end - start) * f;
+        // Subtle aerodynamic wing camber peaking at arc midpoint (matches edge tubes & struts)
+        const wingArch = Math.sin(f * Math.PI) * 0.75;
+        const c = Math.cos(theta);
+        const s = Math.sin(theta);
+        pos.push(
+          c * innerR, innerY + wingArch, s * innerR * aspectZ,
+          c * outerR, outerY + wingArch * 0.65, s * outerR * aspectZ,
+        );
+        uvs.push(f * 3, 0, f * 3, 1);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const buildEdgeTrimGeo = (
+      start: number,
+      end: number,
+      radius: number,
+      baseY: number,
+      archScale: number,
+      segs: number,
+    ) => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= segs; i++) {
+        const f = i / segs;
+        const theta = start + (end - start) * f;
+        const wingArch = Math.sin(f * Math.PI) * archScale;
+        pts.push(new THREE.Vector3(Math.cos(theta) * radius, baseY + wingArch, Math.sin(theta) * radius * aspectZ));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      return new THREE.TubeGeometry(curve, segs, 0.36, 8, false);
+    };
+
+    const buildTensilePavilionRoof = (width: number, depth: number, bays: number, peakH: number) => {
+      const segsX = bays * 8;
+      const segsZ = 8;
+      const pos: number[] = [];
+      const uvs: number[] = [];
+      const idx: number[] = [];
+      const cablePts: number[] = [];
+      const mastXs: number[] = [];
+
+      for (let b = 0; b <= bays; b++) {
+        mastXs.push(-width / 2 + (b / bays) * width);
+      }
+
+      for (let ix = 0; ix <= segsX; ix++) {
+        const fx = ix / segsX;
+        const x = THREE.MathUtils.lerp(-width / 2, width / 2, fx);
+        // Hyperbolic scalloped peak above each mast line, dipping tautly between bays
+        const localPhase = ((fx * bays) % 1 + 1) % 1;
+        const edgePeak = Math.abs(localPhase - 0.5) * 2; // 1 at masts, 0 mid-bay
+        for (let iz = 0; iz <= segsZ; iz++) {
+          const fz = iz / segsZ;
+          const z = THREE.MathUtils.lerp(-depth / 2, depth / 2, fz);
+          const slope = 0.3 + 0.7 * fz; // tilts up toward pitch front (+Z)
+          const saddle = edgePeak * peakH * (0.45 + 0.55 * fz) + Math.sin(fz * Math.PI) * 0.35 * (1 - edgePeak);
+          const y = slope * 1.15 + saddle;
+          pos.push(x, y, z);
+          uvs.push(fx * bays, fz);
+        }
+      }
+
+      const stride = segsZ + 1;
+      for (let ix = 0; ix < segsX; ix++) {
+        for (let iz = 0; iz < segsZ; iz++) {
+          const a = ix * stride + iz;
+          idx.push(a, a + stride, a + 1, a + 1, a + stride, a + stride + 1);
+        }
+      }
+
+      for (const mx of mastXs) {
+        const mastTipY = peakH + 3.4;
+        cablePts.push(
+          mx, mastTipY, -depth * 0.16, mx, 1.15 + peakH, depth * 0.5,
+          mx, mastTipY, -depth * 0.16, mx, 0.35 + peakH * 0.45, -depth * 0.5,
+          mx, mastTipY, -depth * 0.16, mx, -0.4, -depth * 0.56,
+        );
+      }
+
+      const roofGeo = new THREE.BufferGeometry();
+      roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      roofGeo.setIndex(idx);
+      roofGeo.computeVertexNormals();
+
+      const cablesGeo = new THREE.BufferGeometry();
+      cablesGeo.setAttribute('position', new THREE.Float32BufferAttribute(cablePts, 3));
+      return { roofGeo, cablesGeo, mastXs };
+    };
+
+    const makeRibbedMetalRoofTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#E2E8F0');
+      grad.addColorStop(0.65, '#CBD5E1');
+      grad.addColorStop(1, '#94A3B8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+      // Standing-seam metal ribs running radially
+      for (let x = 0; x < 512; x += 16) {
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.28)';
+        ctx.fillRect(x, 0, 3, 256);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.fillRect(x + 3, 0, 2, 256);
+      }
+      // Transverse sheet lap seams
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.22)';
+      ctx.fillRect(0, 84, 512, 3);
+      ctx.fillRect(0, 170, 512, 3);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeFasciaRhythmTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillRect(0, 0, 512, 64);
+      const stripeW = 64;
+      for (let x = 0; x < 512; x += stripeW) {
+        ctx.fillStyle = (x / stripeW) % 2 === 0 ? '#EAB308' : '#FDFBF7';
+        ctx.fillRect(x, 8, stripeW - 4, 48);
+        ctx.fillStyle = '#1E3A8A';
+        ctx.fillRect(x + stripeW - 4, 8, 4, 48);
+      }
+      ctx.fillStyle = '#1D4ED8';
+      ctx.fillRect(0, 0, 512, 8);
+      ctx.fillStyle = '#1E3A8A';
+      ctx.fillRect(0, 56, 512, 8);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeConcourseBandTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 96;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#1E293B';
+      ctx.fillRect(0, 0, 512, 96);
+      // Recessed louver slots / dark concourse bay shadows
+      for (let x = 10; x < 512; x += 32) {
+        ctx.fillStyle = isNight ? '#334155' : '#0F172A';
+        ctx.fillRect(x, 18, 22, 60);
+        if (isNight) {
+          ctx.fillStyle = 'rgba(254, 243, 199, 0.25)';
+          ctx.fillRect(x + 2, 22, 18, 12);
+        }
+      }
+      ctx.fillStyle = '#1D4ED8';
+      ctx.fillRect(0, 0, 512, 8);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.fillRect(0, 88, 512, 8);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeCanopyTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.76, '#F1F5F9');
+      grad.addColorStop(1, '#DBEAFE');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.16)';
+      ctx.lineWidth = 3;
+      for (let x = 0; x < 512; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 128);
+      ctx.lineTo(512, 128);
+      ctx.stroke();
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeBannerTexture = (title: string, subtitle: string, accentHex: string) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(0, 0, 1024, 128);
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(0, 0, 1024, 11);
+      ctx.fillRect(0, 117, 1024, 11);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = 'bold 42px Inter, system-ui, sans-serif';
+      ctx.fillText(title, 512, 50);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '600 22px Inter, system-ui, sans-serif';
+      ctx.fillText(subtitle, 512, 92);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeScoreboardTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const grad = ctx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, '#0F172A');
+      grad.addColorStop(1, '#1E3A8A');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = '#EAB308';
+      ctx.fillRect(0, 0, 512, 34);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#0F172A';
+      ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+      ctx.fillText('HOLKAR STADIUM • INDORE • MPCA', 256, 17);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = 'bold 62px Inter, system-ui, sans-serif';
+      ctx.fillText('IND  219/4', 256, 114);
+      ctx.fillStyle = '#FACC15';
+      ctx.font = 'bold 30px Inter, system-ui, sans-serif';
+      ctx.fillText('OVERS 38.2  •  RR 5.73', 256, 178);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '600 16px Inter, system-ui, sans-serif';
+      ctx.fillText('ESTIMATED DISPLAY • NON-BOOKABLE', 256, 228);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeScoreboardBackTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillStyle = '#1E293B';
+      for (let y = 18; y < 238; y += 22) {
+        ctx.fillRect(20, y, 472, 10);
+      }
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(76, 86, 360, 84);
+      ctx.strokeStyle = '#94A3B8';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(76, 86, 360, 84);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#EAB308';
+      ctx.font = 'bold 28px Inter, system-ui, sans-serif';
+      ctx.fillText('HOLKAR STADIUM', 256, 118);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '600 18px Inter, system-ui, sans-serif';
+      ctx.fillText('MPCA • INDORE', 256, 148);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const makeApronBlendTexture = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const grad = ctx.createRadialGradient(256, 256, 150, 256, 256, 256);
+      grad.addColorStop(0, isNight ? '#1E293B' : '#475569');
+      grad.addColorStop(0.72, isNight ? '#141D26' : '#33413B');
+      grad.addColorStop(1, isNight ? '#091219' : '#1F3128');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(256 + Math.cos(a) * 165, 256 + Math.sin(a) * 165);
+        ctx.lineTo(256 + Math.cos(a) * 245, 256 + Math.sin(a) * 245);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const plinthLowGeo = buildEllipticalRing(layout.lowR - 14.0, layout.lowR + 6.5, 72, 0.72);
+    const plinthHighGeo = buildEllipticalRing(layout.lowR + 6.2, layout.upR + 9.2, 72, 0.24);
+    const slabLowGeo = buildEllipticalRing(layout.lowR - 3.0, layout.lowR + 1.8, 72, 1.05);
+    const slabUpGeo = buildEllipticalRing(layout.upR - 3.4, layout.upR + 1.8, 72, 1.1);
+
+    const canopyGeos = layout.canopyArcs.map((c) =>
+      buildWingCanopyGeo(c.start, c.end, c.innerR, c.outerR, c.innerY, c.outerY, c.segs),
+    );
+    const innerEdgeGeos = layout.canopyArcs.map((c) =>
+      buildEdgeTrimGeo(c.start, c.end, c.innerR, c.innerY, 0.75, c.segs),
+    );
+    const outerEdgeGeos = layout.canopyArcs.map((c) =>
+      buildEdgeTrimGeo(c.start, c.end, c.outerR, c.outerY, 0.75 * 0.65, c.segs),
+    );
+
+    // Underside cantilever struts stay strictly recessed inside the roof envelope (zero stray protrusions)
+    const strutPts: number[] = [];
+    for (const c of layout.canopyArcs) {
+      const steps = 6;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const theta = c.start + (c.end - c.start) * f;
+        const wingArch = Math.sin(f * Math.PI) * 0.75;
+        const cs = Math.cos(theta);
+        const sn = Math.sin(theta);
+        strutPts.push(
+          cs * (c.outerR - 2.0), 19.6, sn * (c.outerR - 2.0) * aspectZ,
+          cs * (c.innerR + 2.8), c.innerY + wingArch - 0.2, sn * (c.innerR + 2.8) * aspectZ,
+          cs * (c.outerR - 1.8), 19.6, sn * (c.outerR - 1.8) * aspectZ,
+          cs * (c.outerR - 1.2), c.outerY + wingArch * 0.65 - 0.2, sn * (c.outerR - 1.2) * aspectZ,
+        );
+      }
+    }
+    const strutsGeo = new THREE.BufferGeometry();
+    strutsGeo.setAttribute('position', new THREE.Float32BufferAttribute(strutPts, 3));
+
+    const lowBayGeo = new THREE.BoxGeometry(1, 8.6, 1.35);
+    const upBayGeo = new THREE.BoxGeometry(1, 9.0, 1.35);
+    const concourseGeo = new THREE.BoxGeometry(1, 2.75, 0.42);
+    const ribGeo = new THREE.BoxGeometry(0.95, 1, 2.0);
+    const fasciaGeo = new THREE.BoxGeometry(1, 1.35, 0.65);
+
+    // Compact tensile roofs sized strictly to pavilion footprints behind Tier 2 seating (zero sightline occlusion)
+    const southTensile = buildTensilePavilionRoof(56, 12.0, 4, 1.45);
+    const northTensile = buildTensilePavilionRoof(48, 10.8, 3, 1.25);
+
+    const concourseTex = makeConcourseBandTexture();
+    const canopyTex = makeCanopyTexture();
+    const ribbedMetalTex = makeRibbedMetalRoofTexture();
+    const fasciaTex = makeFasciaRhythmTexture();
+    const apronBlendTex = makeApronBlendTexture();
+    const scoreboardTex = makeScoreboardTexture();
+    const scoreboardBackTex = makeScoreboardBackTexture();
+    const pavBannerTex = makeBannerTexture('MPCA SOUTH PAVILION • G+4', 'HOLKAR CRICKET STADIUM • INDORE', '#EAB308');
+    const northBannerTex = makeBannerTexture('NORTH PAVILION • G+3 • MEDIA END', 'HOLKAR CRICKET STADIUM • INDORE', '#1D4ED8');
+
+    const plinthMat = new THREE.MeshStandardMaterial({ color: isNight ? '#1E293B' : '#3B4654', roughness: 0.94 });
+    const apronMat = new THREE.MeshStandardMaterial({
+      map: apronBlendTex ?? undefined,
+      color: '#FFFFFF',
+      roughness: 0.94,
+    });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#E8E5DE', roughness: 0.82 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#F8FAFC', roughness: 0.6 });
+    const bayMat = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.05 });
+    const ribMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.55 });
+    const bezelMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.34, metalness: 0.78 });
+    const fasciaMat = new THREE.MeshStandardMaterial({
+      map: fasciaTex ?? undefined,
+      color: '#FFFFFF',
+      roughness: 0.42,
+      metalness: 0.14,
+    });
+    const concourseMat = new THREE.MeshStandardMaterial({
+      map: concourseTex ?? undefined,
+      color: '#FFFFFF',
+      roughness: 0.72,
+      emissive: isNight ? '#FEF3C7' : '#000000',
+      emissiveIntensity: isNight ? 0.12 : 0,
+    });
+    const canopyMat = new THREE.MeshStandardMaterial({
+      map: canopyTex ?? undefined,
+      color: '#FFFFFF',
+      roughness: 0.34,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    const ribbedMetalMat = new THREE.MeshStandardMaterial({
+      map: ribbedMetalTex ?? undefined,
+      color: '#FFFFFF',
+      roughness: 0.38,
+      metalness: 0.46,
+      side: THREE.DoubleSide,
+    });
+    const edgeBlueMat = new THREE.MeshStandardMaterial({ color: '#1D4ED8', roughness: 0.4, metalness: 0.45 });
+    const navyMat = new THREE.MeshStandardMaterial({ color: '#1E3A8A', roughness: 0.45, metalness: 0.42 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: '#EAB308',
+      roughness: 0.38,
+      metalness: 0.24,
+      emissive: isNight ? '#CA8A04' : '#000000',
+      emissiveIntensity: isNight ? 0.16 : 0,
+    });
+    const creamFasciaMat = new THREE.MeshStandardMaterial({ color: '#FDFBF7', roughness: 0.58, metalness: 0.06 });
+    const portalVoidMat = new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.96 });
+    const strutMat = new THREE.LineBasicMaterial({ color: isNight ? '#94A3B8' : '#475569' });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#FEF3C7' : '#BAE6FD',
+      emissive: isNight ? '#F59E0B' : '#0284C7',
+      emissiveIntensity: isNight ? 0.68 : 0.16,
+      roughness: 0.12,
+      metalness: 0.8,
+    });
+    const scoreboardFrontMat = scoreboardTex
+      ? new THREE.MeshStandardMaterial({
+          map: scoreboardTex,
+          emissive: '#FFFFFF',
+          emissiveMap: scoreboardTex,
+          emissiveIntensity: isNight ? 0.95 : 0.52,
+          roughness: 0.28,
+        })
+      : null;
+    const scoreboardBackMat = scoreboardBackTex
+      ? new THREE.MeshStandardMaterial({
+          map: scoreboardBackTex,
+          roughness: 0.55,
+          metalness: 0.35,
+        })
+      : null;
+    const pavBannerMat = pavBannerTex
+      ? new THREE.MeshStandardMaterial({
+          map: pavBannerTex,
+          roughness: 0.4,
+          emissive: isNight ? '#FFFFFF' : '#000000',
+          emissiveMap: isNight ? pavBannerTex : null,
+          emissiveIntensity: isNight ? 0.3 : 0,
+        })
+      : null;
+    const northBannerMat = northBannerTex
+      ? new THREE.MeshStandardMaterial({
+          map: northBannerTex,
+          roughness: 0.4,
+          emissive: isNight ? '#FFFFFF' : '#000000',
+          emissiveMap: isNight ? northBannerTex : null,
+          emissiveIntensity: isNight ? 0.3 : 0,
+        })
+      : null;
+
+    return {
+      plinthLowGeo,
+      plinthHighGeo,
+      slabLowGeo,
+      slabUpGeo,
+      canopyGeos,
+      innerEdgeGeos,
+      outerEdgeGeos,
+      strutsGeo,
+      lowBayGeo,
+      upBayGeo,
+      concourseGeo,
+      ribGeo,
+      fasciaGeo,
+      southTensile,
+      northTensile,
+      concourseTex,
+      canopyTex,
+      ribbedMetalTex,
+      fasciaTex,
+      apronBlendTex,
+      scoreboardTex,
+      scoreboardBackTex,
+      pavBannerTex,
+      northBannerTex,
+      plinthMat,
+      apronMat,
+      stoneMat,
+      trimMat,
+      bayMat,
+      ribMat,
+      bezelMat,
+      fasciaMat,
+      concourseMat,
+      canopyMat,
+      ribbedMetalMat,
+      edgeBlueMat,
+      navyMat,
+      goldMat,
+      creamFasciaMat,
+      portalVoidMat,
+      strutMat,
+      glassMat,
+      scoreboardFrontMat,
+      scoreboardBackMat,
+      pavBannerMat,
+      northBannerMat,
+    };
+  }, [aspectZ, isNight, layout]);
+
+  useEffect(() => {
+    return () => {
+      resources.plinthLowGeo.dispose();
+      resources.plinthHighGeo.dispose();
+      resources.slabLowGeo.dispose();
+      resources.slabUpGeo.dispose();
+      resources.canopyGeos.forEach((g) => g.dispose());
+      resources.innerEdgeGeos.forEach((g) => g.dispose());
+      resources.outerEdgeGeos.forEach((g) => g.dispose());
+      resources.strutsGeo.dispose();
+      resources.lowBayGeo.dispose();
+      resources.upBayGeo.dispose();
+      resources.concourseGeo.dispose();
+      resources.ribGeo.dispose();
+      resources.fasciaGeo.dispose();
+      resources.southTensile.roofGeo.dispose();
+      resources.southTensile.cablesGeo.dispose();
+      resources.northTensile.roofGeo.dispose();
+      resources.northTensile.cablesGeo.dispose();
+      resources.concourseTex?.dispose();
+      resources.canopyTex?.dispose();
+      resources.ribbedMetalTex?.dispose();
+      resources.fasciaTex?.dispose();
+      resources.apronBlendTex?.dispose();
+      resources.scoreboardTex?.dispose();
+      resources.scoreboardBackTex?.dispose();
+      resources.pavBannerTex?.dispose();
+      resources.northBannerTex?.dispose();
+      resources.plinthMat.dispose();
+      resources.apronMat.dispose();
+      resources.stoneMat.dispose();
+      resources.trimMat.dispose();
+      resources.bayMat.dispose();
+      resources.ribMat.dispose();
+      resources.bezelMat.dispose();
+      resources.fasciaMat.dispose();
+      resources.concourseMat.dispose();
+      resources.canopyMat.dispose();
+      resources.ribbedMetalMat.dispose();
+      resources.edgeBlueMat.dispose();
+      resources.navyMat.dispose();
+      resources.goldMat.dispose();
+      resources.creamFasciaMat.dispose();
+      resources.portalVoidMat.dispose();
+      resources.strutMat.dispose();
+      resources.glassMat.dispose();
+      resources.scoreboardFrontMat?.dispose();
+      resources.scoreboardBackMat?.dispose();
+      resources.pavBannerMat?.dispose();
+      resources.northBannerMat?.dispose();
+    };
+  }, [resources]);
+
+  const lowBayMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const upBayMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const concourseMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const ribMeshRef = useRef<THREE.InstancedMesh | null>(null);
+  const fasciaMeshRef = useRef<THREE.InstancedMesh | null>(null);
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    if (lowBayMeshRef.current) {
+      layout.lowBays.forEach((b, i) => {
+        dummy.position.set(b.x, 5.25, b.z);
+        dummy.rotation.set(0, b.rotY, 0);
+        dummy.scale.set(b.w, 1, 1);
+        dummy.updateMatrix();
+        lowBayMeshRef.current!.setMatrixAt(i, dummy.matrix);
+        color.set(b.color);
+        lowBayMeshRef.current!.setColorAt(i, color);
+      });
+      lowBayMeshRef.current.instanceMatrix.needsUpdate = true;
+      if (lowBayMeshRef.current.instanceColor) lowBayMeshRef.current.instanceColor.needsUpdate = true;
+      lowBayMeshRef.current.computeBoundingSphere();
+    }
+
+    if (upBayMeshRef.current) {
+      layout.upBays.forEach((b, i) => {
+        dummy.position.set(b.x, 15.9, b.z);
+        dummy.rotation.set(0, b.rotY, 0);
+        dummy.scale.set(b.w, 1, 1);
+        dummy.updateMatrix();
+        upBayMeshRef.current!.setMatrixAt(i, dummy.matrix);
+        color.set(b.color);
+        upBayMeshRef.current!.setColorAt(i, color);
+      });
+      upBayMeshRef.current.instanceMatrix.needsUpdate = true;
+      if (upBayMeshRef.current.instanceColor) upBayMeshRef.current.instanceColor.needsUpdate = true;
+      upBayMeshRef.current.computeBoundingSphere();
+    }
+
+    if (concourseMeshRef.current) {
+      layout.concourses.forEach((c, i) => {
+        dummy.position.set(c.x, 6.2, c.z);
+        dummy.rotation.set(0, c.rotY, 0);
+        dummy.scale.set(c.w, 1, 1);
+        dummy.updateMatrix();
+        concourseMeshRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      concourseMeshRef.current.instanceMatrix.needsUpdate = true;
+      concourseMeshRef.current.computeBoundingSphere();
+    }
+
+    if (ribMeshRef.current) {
+      layout.ribs.forEach((r, i) => {
+        const y = r.h < 9.5 ? 15.9 : 5.3;
+        dummy.position.set(r.x, y, r.z);
+        dummy.rotation.set(0, r.rotY, 0);
+        dummy.scale.set(1, r.h, 1);
+        dummy.updateMatrix();
+        ribMeshRef.current!.setMatrixAt(i, dummy.matrix);
+      });
+      ribMeshRef.current.instanceMatrix.needsUpdate = true;
+      ribMeshRef.current.computeBoundingSphere();
+    }
+
+    if (fasciaMeshRef.current) {
+      layout.fasciaSegments.forEach((f, i) => {
+        dummy.position.set(f.x, 20.9, f.z);
+        dummy.rotation.set(0, f.rotY, 0);
+        dummy.scale.set(f.w, 1, 1);
+        dummy.updateMatrix();
+        fasciaMeshRef.current!.setMatrixAt(i, dummy.matrix);
+        color.set(f.isGold ? '#EAB308' : '#FDFBF7');
+        fasciaMeshRef.current!.setColorAt(i, color);
+      });
+      fasciaMeshRef.current.instanceMatrix.needsUpdate = true;
+      if (fasciaMeshRef.current.instanceColor) fasciaMeshRef.current.instanceColor.needsUpdate = true;
+      fasciaMeshRef.current.computeBoundingSphere();
+    }
+  }, [layout]);
+
+  // South Pavilion (G+4, -Z side) & North Pavilion (G+3, +Z side) positioned strictly BEHIND Tier 2 outerRowZ (±111.30m)
+  // so every seat (including SOUTH-MPCA-U & NORTH-MEDIA-U Row 11..16) has a 100% unobstructed view of the pitch.
+  const southPavX = 0;
+  const southPavZ = -117.5;
+  const pavRotY = Math.PI;
+
+  const northPavX = 0;
+  const northPavZ = 117.2;
+  const northRotY = 0;
+
+  return (
+    <group name="holkar-indore-exterior-shell">
+      {/* Grounded concrete concourse plinth & perimeter apron */}
+      <mesh geometry={resources.plinthLowGeo} material={resources.plinthMat} position={[0, 0, 0]} receiveShadow />
+      <mesh geometry={resources.plinthHighGeo} material={resources.apronMat} position={[0, 0, 0]} receiveShadow />
+      <mesh geometry={resources.slabLowGeo} material={resources.stoneMat} position={[0, 9.75, 0]} castShadow receiveShadow />
+      <mesh geometry={resources.slabUpGeo} material={resources.stoneMat} position={[0, 20.8, 0]} castShadow receiveShadow />
+
+      {/* Compact G+2 stepped white/light-stone perimeter bays, recessed concourse louver band & alternating gold/light fascia */}
+      <instancedMesh ref={lowBayMeshRef} geometry={resources.lowBayGeo} material={resources.bayMat} args={[undefined, undefined, layout.lowBays.length]} castShadow receiveShadow />
+      <instancedMesh ref={upBayMeshRef} geometry={resources.upBayGeo} material={resources.bayMat} args={[undefined, undefined, layout.upBays.length]} castShadow receiveShadow />
+      <instancedMesh ref={concourseMeshRef} geometry={resources.concourseGeo} material={resources.concourseMat} args={[undefined, undefined, layout.concourses.length]} receiveShadow />
+      <instancedMesh ref={ribMeshRef} geometry={resources.ribGeo} material={resources.ribMat} args={[undefined, undefined, layout.ribs.length]} castShadow receiveShadow />
+      <instancedMesh ref={fasciaMeshRef} geometry={resources.fasciaGeo} material={resources.fasciaMat} args={[undefined, undefined, layout.fasciaSegments.length]} receiveShadow />
+
+      {/* G+2 East & West metal-sheet / ribbed standing-seam cantilevered roof bays */}
+      {resources.canopyGeos.map((geo, idx) => (
+        <mesh key={`holkar-ribbed-canopy-${idx}`} geometry={geo} material={resources.ribbedMetalMat} castShadow receiveShadow />
+      ))}
+      {resources.innerEdgeGeos.map((geo, idx) => (
+        <mesh key={`holkar-edge-in-${idx}`} geometry={geo} material={idx % 2 === 0 ? resources.goldMat : resources.creamFasciaMat} />
+      ))}
+      {resources.outerEdgeGeos.map((geo, idx) => (
+        <mesh key={`holkar-edge-out-${idx}`} geometry={geo} material={resources.navyMat} />
+      ))}
+      <lineSegments geometry={resources.strutsGeo} material={resources.strutMat} />
+
+      {/* 8 Non-overlapping perimeter gate portals (alternating royal-blue & golden-yellow hoods) */}
+      {layout.portalAngles.map((theta, idx) => {
+        const pr = layout.lowR + 2.35;
+        const px = Math.cos(theta) * pr;
+        const pz = Math.sin(theta) * pr * aspectZ;
+        const rotY = -theta + Math.PI / 2;
+        return (
+          <group key={`holkar-portal-${idx}`} position={[px, 0.85, pz]} rotation={[0, rotY, 0]}>
+            <mesh material={resources.portalVoidMat} position={[0, 2.55, -0.55]}>
+              <boxGeometry args={[9.0, 5.1, 1.8]} />
+            </mesh>
+            <mesh material={idx % 2 === 0 ? resources.edgeBlueMat : resources.goldMat} position={[0, 5.6, 1.3]} castShadow>
+              <boxGeometry args={[11.8, 0.72, 3.5]} />
+            </mesh>
+            <mesh material={resources.trimMat} position={[0, 6.06, 3.08]}>
+              <boxGeometry args={[11.2, 0.22, 0.16]} />
+            </mesh>
+            <mesh material={resources.stoneMat} position={[-5.1, 2.75, 0.35]} castShadow>
+              <boxGeometry args={[1.2, 5.5, 2.0]} />
+            </mesh>
+            <mesh material={resources.stoneMat} position={[5.1, 2.75, 0.35]} castShadow>
+              <boxGeometry args={[1.2, 5.5, 2.0]} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* MPCA South Pavilion — G+4 (Ground + 4 floors) seated behind outer Tier 2 wall (world z: -112.05..-122.8) */}
+      <group position={[southPavX, 0.72, southPavZ]} rotation={[0, pavRotY, 0]} name="holkar-south-pavilion-g4">
+        <mesh material={resources.stoneMat} position={[0, 10.9, -0.3]} castShadow receiveShadow>
+          <boxGeometry args={[62, 21.8, 10.0]} />
+        </mesh>
+        {[4.3, 8.6, 12.9, 17.2, 21.6].map((fy, idx) => (
+          <group key={`holkar-sp-floor-${fy}`}>
+            <mesh material={idx % 2 === 0 ? resources.creamFasciaMat : resources.edgeBlueMat} position={[0, fy, 4.95]} castShadow>
+              <boxGeometry args={[63.2, 0.65, 0.9]} />
+            </mesh>
+            <mesh material={resources.trimMat} position={[0, fy, -5.55]}>
+              <boxGeometry args={[62.8, 0.55, 0.85]} />
+            </mesh>
+          </group>
+        ))}
+        <mesh material={resources.goldMat} position={[0, 22.15, 5.1]}>
+          <boxGeometry args={[63.4, 0.52, 0.68]} />
+        </mesh>
+        {[6.45, 10.75, 15.05, 19.35].map((gy) => (
+          <group key={`holkar-sp-glass-${gy}`}>
+            <mesh material={resources.glassMat} position={[0, gy, 4.86]}>
+              <boxGeometry args={[55.5, 3.2, 0.24]} />
+            </mesh>
+            <mesh material={resources.glassMat} position={[0, gy, -5.46]}>
+              <boxGeometry args={[55.5, 3.2, 0.24]} />
+            </mesh>
+          </group>
+        ))}
+        {[-24, -16, -8, 0, 8, 16, 24].map((mx) => (
+          <group key={`holkar-sp-mull-${mx}`}>
+            <mesh material={resources.navyMat} position={[mx, 12.9, 5.12]}>
+              <boxGeometry args={[0.42, 16.4, 0.22]} />
+            </mesh>
+            <mesh material={resources.navyMat} position={[mx, 12.9, -5.74]}>
+              <boxGeometry args={[0.42, 16.4, 0.22]} />
+            </mesh>
+          </group>
+        ))}
+        {/* Compact tensile membrane roof seated cleanly behind Row 16 eye level */}
+        <group position={[0, 22.8, -0.4]} name="holkar-south-tensile-roof">
+          <mesh geometry={resources.southTensile.roofGeo} material={resources.canopyMat} castShadow receiveShadow />
+          <lineSegments geometry={resources.southTensile.cablesGeo} material={resources.strutMat} />
+          {resources.southTensile.mastXs.map((mx) => (
+            <mesh key={`holkar-sp-mast-${mx}`} material={resources.navyMat} position={[mx, 2.35, -2.0]} rotation={[0.08, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.2, 0.3, 4.9, 10]} />
+            </mesh>
+          ))}
+        </group>
+        {resources.pavBannerMat && (
+          <mesh material={resources.pavBannerMat} position={[0, 17.5, 5.45]}>
+            <planeGeometry args={[42, 2.8]} />
+          </mesh>
+        )}
+        {/* Roof-parapet mounted South LED scoreboard with brushed metallic bezel & dual-sided graphic */}
+        <group position={[0, 30.2, -4.4]} rotation={[0, 0, 0]} name="holkar-south-scoreboard">
+          <mesh material={resources.bezelMat} castShadow>
+            <boxGeometry args={[21.6, 8.8, 1.35]} />
+          </mesh>
+          {resources.scoreboardFrontMat && (
+            <mesh material={resources.scoreboardFrontMat} position={[0, 0, 0.72]}>
+              <planeGeometry args={[20.0, 7.4]} />
+            </mesh>
+          )}
+          {resources.scoreboardBackMat && (
+            <mesh material={resources.scoreboardBackMat} position={[0, 0, -0.72]} rotation={[0, Math.PI, 0]}>
+              <planeGeometry args={[20.0, 7.4]} />
+            </mesh>
+          )}
+          {[-7.2, 7.2].map((sx) => (
+            <mesh key={`hol-sp-sb-leg-${sx}`} material={resources.bezelMat} position={[sx, -6.4, 0]}>
+              <boxGeometry args={[0.75, 4.8, 0.75]} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+
+      {/* North Pavilion / Media End — G+3 (Ground + 3 floors) seated behind outer Tier 2 wall (world z: +112.05..+122.3) */}
+      <group position={[northPavX, 0.72, northPavZ]} rotation={[0, northRotY, 0]} name="holkar-north-pavilion-g3">
+        <mesh material={resources.stoneMat} position={[0, 8.75, 0.3]} castShadow receiveShadow>
+          <boxGeometry args={[54, 17.5, 9.6]} />
+        </mesh>
+        {[4.3, 8.6, 12.9, 17.3].map((fy, idx) => (
+          <group key={`holkar-np-floor-${fy}`}>
+            <mesh material={idx % 2 === 0 ? resources.creamFasciaMat : resources.goldMat} position={[0, fy, 5.25]} castShadow>
+              <boxGeometry args={[55.2, 0.6, 0.9]} />
+            </mesh>
+            <mesh material={resources.trimMat} position={[0, fy, -4.75]}>
+              <boxGeometry args={[54.8, 0.5, 0.78]} />
+            </mesh>
+          </group>
+        ))}
+        {[6.45, 10.75, 15.05].map((gy) => (
+          <group key={`holkar-np-glass-${gy}`}>
+            <mesh material={resources.glassMat} position={[0, gy, 5.18]}>
+              <boxGeometry args={[48.0, 3.15, 0.24]} />
+            </mesh>
+            <mesh material={resources.glassMat} position={[0, gy, -4.66]}>
+              <boxGeometry args={[48.0, 3.15, 0.24]} />
+            </mesh>
+          </group>
+        ))}
+        {[-20, -12, -4, 4, 12, 20].map((mx) => (
+          <group key={`holkar-np-mull-${mx}`}>
+            <mesh material={resources.navyMat} position={[mx, 10.8, 5.42]}>
+              <boxGeometry args={[0.4, 12.2, 0.22]} />
+            </mesh>
+            <mesh material={resources.navyMat} position={[mx, 10.8, -4.94]}>
+              <boxGeometry args={[0.4, 12.2, 0.22]} />
+            </mesh>
+          </group>
+        ))}
+        {/* Compact tensile roof rotated inward toward pitch (-Z), strictly behind Row 16 */}
+        <group position={[0, 17.8, 0.2]} rotation={[0, Math.PI, 0]} name="holkar-north-tensile-roof">
+          <mesh geometry={resources.northTensile.roofGeo} material={resources.canopyMat} castShadow receiveShadow />
+          <lineSegments geometry={resources.northTensile.cablesGeo} material={resources.strutMat} />
+          {resources.northTensile.mastXs.map((mx) => (
+            <mesh key={`holkar-np-mast-${mx}`} material={resources.navyMat} position={[mx, 2.15, -1.8]} rotation={[0.08, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.18, 0.28, 4.5, 10]} />
+            </mesh>
+          ))}
+        </group>
+        {resources.northBannerMat && (
+          <mesh material={resources.northBannerMat} position={[0, 13.2, 5.85]}>
+            <planeGeometry args={[38, 2.5]} />
+          </mesh>
+        )}
+        {/* Roof-parapet mounted North LED scoreboard with brushed metallic bezel & dual-sided graphic */}
+        <group position={[0, 26.2, 4.1]} rotation={[0, Math.PI, 0]} name="holkar-north-scoreboard">
+          <mesh material={resources.bezelMat} castShadow>
+            <boxGeometry args={[20.6, 8.4, 1.35]} />
+          </mesh>
+          {resources.scoreboardFrontMat && (
+            <mesh material={resources.scoreboardFrontMat} position={[0, 0, 0.72]}>
+              <planeGeometry args={[19.0, 7.0]} />
+            </mesh>
+          )}
+          {resources.scoreboardBackMat && (
+            <mesh material={resources.scoreboardBackMat} position={[0, 0, -0.72]} rotation={[0, Math.PI, 0]}>
+              <planeGeometry args={[19.0, 7.0]} />
+            </mesh>
+          )}
+          {[-6.8, 6.8].map((sx) => (
+            <mesh key={`hol-np-sb-leg-${sx}`} material={resources.bezelMat} position={[sx, -6.0, 0]}>
+              <boxGeometry args={[0.72, 4.4, 0.72]} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/**
+ * Tall slender tapered cylindrical steel pole floodlight tower topped by a
+ * crisp rectangular multi-row LED array matching Holkar Stadium night photos.
+ */
+function HolkarIndoreFloodlightMast({
+  position,
+  rotationY,
+  height,
+  isNight,
+}: {
+  position: readonly [number, number, number];
+  rotationY: number;
+  height: number;
+  isNight: boolean;
+}) {
+  const resources = useMemo(() => {
+    const poleGeo = new THREE.CylinderGeometry(0.46, 1.38, height, 14);
+    const plinthCylGeo = new THREE.CylinderGeometry(2.4, 2.75, 2.4, 8);
+    const flangeGeo = new THREE.CylinderGeometry(1.6, 1.72, 0.45, 14);
+    const collarGeo = new THREE.TorusGeometry(0.88, 0.12, 8, 16);
+    collarGeo.rotateX(Math.PI / 2);
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.38, metalness: 0.72 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.42, metalness: 0.82 });
+    const concreteMat = new THREE.MeshStandardMaterial({ color: '#94A3B8', roughness: 0.88 });
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: '#F8FAFC',
+      emissive: '#E0F2FE',
+      emissiveIntensity: isNight ? 3.4 : 0.18,
+      toneMapped: false,
+    });
+    return { poleGeo, plinthCylGeo, flangeGeo, collarGeo, poleMat, steelMat, concreteMat, ledMat };
+  }, [height, isNight]);
+
+  useEffect(() => {
+    return () => {
+      resources.poleGeo.dispose();
+      resources.plinthCylGeo.dispose();
+      resources.flangeGeo.dispose();
+      resources.collarGeo.dispose();
+      resources.poleMat.dispose();
+      resources.steelMat.dispose();
+      resources.concreteMat.dispose();
+      resources.ledMat.dispose();
+    };
+  }, [resources]);
+
+  return (
+    <group position={[position[0], position[1], position[2]]} rotation={[0, rotationY, 0]}>
+      <mesh geometry={resources.plinthCylGeo} material={resources.concreteMat} position={[0, 1.2, 0]} castShadow receiveShadow />
+      <mesh geometry={resources.flangeGeo} material={resources.steelMat} position={[0, 2.55, 0]} />
+      <mesh geometry={resources.poleGeo} material={resources.poleMat} position={[0, height / 2, 0]} castShadow />
+      {[0.38, 0.64, 0.88].map((frac, idx) => (
+        <mesh
+          key={`hol-collar-${idx}`}
+          geometry={resources.collarGeo}
+          material={resources.steelMat}
+          position={[0, height * frac, 0]}
+          scale={[1.25 - frac * 0.55, 1, 1.25 - frac * 0.55]}
+        />
+      ))}
+      {/* Head crossarm mounting rectangular 3x6 multi-row LED luminaire array */}
+      <mesh material={resources.steelMat} position={[0, height + 0.35, 0]}>
+        <boxGeometry args={[12.8, 0.6, 2.2]} />
+      </mesh>
+      <group position={[0, height + 3.4, 0.85]} rotation={[0.34, 0, 0]}>
+        <mesh material={resources.steelMat} position={[0, 0, -0.45]}>
+          <boxGeometry args={[13.2, 6.2, 0.55]} />
+        </mesh>
+        {[-1.95, 0, 1.95].map((ry, rIdx) => (
+          <group key={rIdx} position={[0, ry, 0]}>
+            {[-5.0, -3.0, -1.0, 1.0, 3.0, 5.0].map((cx, cIdx) => (
+              <mesh key={cIdx} material={resources.ledMat} position={[cx, 0, 0.08]}>
+                <boxGeometry args={[1.65, 1.42, 0.42]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
+      </group>
+      {isNight && (
+        <mesh position={[0, height * 0.52, -23]} rotation={[0.92, 0, 0]}>
+          <coneGeometry args={[20, 64, 14, 1, true]} />
+          <meshBasicMaterial color="#DBEAFE" transparent opacity={0.044} side={THREE.DoubleSide} depthWrite={false} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
 export interface PriorityVenueSceneProps {
   spec: StadiumArchitecturalSpec;
   seatCatalog: readonly SharedSeatRecord[];
@@ -7267,7 +8396,8 @@ function PriorityVenueSceneComponent({
     spec.roofStyle === 'swept_wing_uppal' ||
     spec.roofStyle === 'cantilever_halo_ekana' ||
     spec.roofStyle === 'sahyadri_ridge_canopy' ||
-    spec.roofStyle === 'pink_city_colonnade_canopy'
+    spec.roofStyle === 'pink_city_colonnade_canopy' ||
+    spec.roofStyle === 'holkar_compact_wing'
       ? 'cantilever_steel'
       : spec.roofStyle;
 
@@ -7658,14 +8788,16 @@ function PriorityVenueSceneComponent({
             />
           </mesh>
 
-          {/* Open-center perimeter concourse podium ring */}
-          <mesh geometry={geos.podiumGeo} position={[0, 0.06, 0]} receiveShadow>
-            <meshStandardMaterial
-              map={textures.concreteArchitectural ?? undefined}
-              color={isNight ? '#334155' : '#CBD5E1'}
-              roughness={0.86}
-            />
-          </mesh>
+          {/* Open-center perimeter concourse podium ring (suppressed on Holkar for blended dark apron) */}
+          {spec.venueId !== 'holkar-indore' && (
+            <mesh geometry={geos.podiumGeo} position={[0, 0.06, 0]} receiveShadow>
+              <meshStandardMaterial
+                map={textures.concreteArchitectural ?? undefined}
+                color={isNight ? '#334155' : '#CBD5E1'}
+                roughness={0.86}
+              />
+            </mesh>
+          )}
 
           {/* Arabian Sea horizon shimmer strictly for Wankhede Mumbai */}
           {spec.environmentStyle === 'urban_coastal' && (
@@ -7791,7 +8923,8 @@ function PriorityVenueSceneComponent({
             </group>
           ))}
 
-          {/* Giant Stadium LED Scoreboard (For Jaipur, elevated cleanly above North canopy on twin support struts) */}
+          {/* Giant Stadium LED Scoreboard (Holkar Indore renders dedicated dual-sided metallic-bezel boards on pavilion parapets) */}
+          {spec.venueId !== 'holkar-indore' && (
           <group
             position={
               spec.venueId === 'hpca-dharamshala'
@@ -7839,6 +8972,7 @@ function PriorityVenueSceneComponent({
                 </mesh>
               ))}
           </group>
+          )}
           {(spec.venueId === 'wankhede' ||
             spec.venueId === 'eden-gardens' ||
             spec.venueId === 'chinnaswamy' ||
@@ -7875,11 +9009,23 @@ function PriorityVenueSceneComponent({
               rotation={[0, Math.PI, 0]}
             >
               <mesh castShadow>
-                <boxGeometry args={spec.venueId === 'sawai-mansingh-jaipur' ? [24, 9.6, 1.3] : [26, 11.5, 1.4]} />
+                <boxGeometry
+                  args={
+                    spec.venueId === 'sawai-mansingh-jaipur'
+                      ? [24, 9.6, 1.3]
+                      : [26, 11.5, 1.4]
+                  }
+                />
                 <meshStandardMaterial color="#0B1120" roughness={0.4} metalness={0.7} />
               </mesh>
               <mesh position={[0, 0, -0.76]} rotation={[0, Math.PI, 0]}>
-                <planeGeometry args={spec.venueId === 'sawai-mansingh-jaipur' ? [22.4, 8.4] : [24.4, 10.2]} />
+                <planeGeometry
+                  args={
+                    spec.venueId === 'sawai-mansingh-jaipur'
+                      ? [22.4, 8.4]
+                      : [24.4, 10.2]
+                  }
+                />
                 <meshStandardMaterial
                   map={textures.scoreboard ?? undefined}
                   emissive="#FFFFFF"
@@ -7897,8 +9043,8 @@ function PriorityVenueSceneComponent({
             </group>
           )}
 
-          {/* 4 Panoramic Stair / Elevator Core Towers, Concourse F&B Kiosks & Entry Gate Portals (omitted on low-rise open HPCA) */}
-          {spec.venueId !== 'hpca-dharamshala' && perimeterCores.map((core) => (
+          {/* 4 Panoramic Stair / Elevator Core Towers, Concourse F&B Kiosks & Entry Gate Portals (omitted on low-rise open HPCA & compact Holkar) */}
+          {spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'holkar-indore' && perimeterCores.map((core) => (
             <group key={`core-${core.i}`}>
               <mesh
                 position={[core.x, 12, core.z]}
@@ -8059,8 +9205,8 @@ function PriorityVenueSceneComponent({
                     </mesh>
                   )}
 
-                  {/* Sculpted Scalloped Roof Canopy + Underside Radial Truss + Edge Ring Tubes (dedicated shells handle all 10 upgraded venues) */}
-                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && canopyGeo && (
+                  {/* Sculpted Scalloped Roof Canopy + Underside Radial Truss + Edge Ring Tubes (dedicated shells handle all 11 upgraded venues) */}
+                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && spec.venueId !== 'holkar-indore' && canopyGeo && (
                     <mesh geometry={canopyGeo} castShadow receiveShadow>
                       <meshStandardMaterial
                         map={
@@ -8077,24 +9223,24 @@ function PriorityVenueSceneComponent({
                       />
                     </mesh>
                   )}
-                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && trussGeo && (
+                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && spec.venueId !== 'holkar-indore' && trussGeo && (
                     <lineSegments geometry={trussGeo}>
                       <lineBasicMaterial color="#64748B" />
                     </lineSegments>
                   )}
-                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && innerRingTube && (
+                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && spec.venueId !== 'holkar-indore' && innerRingTube && (
                     <mesh geometry={innerRingTube}>
                       <meshStandardMaterial color="#475569" roughness={0.32} metalness={0.85} />
                     </mesh>
                   )}
-                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && outerRingTube && (
+                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && spec.venueId !== 'holkar-indore' && outerRingTube && (
                     <mesh geometry={outerRingTube}>
                       <meshStandardMaterial color="#334155" roughness={0.36} metalness={0.82} />
                     </mesh>
                   )}
 
                   {/* Secondary mid-span structural steel purlin arc (adds roof underside depth) */}
-                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && stand.hasRoofOverhang && (
+                  {spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && spec.venueId !== 'holkar-indore' && stand.hasRoofOverhang && (
                     <mesh
                       position={[
                         Math.cos(detail.midTheta) * ((stand.innerRadiusX + stand.outerRadiusX) * 0.5),
@@ -8119,8 +9265,8 @@ function PriorityVenueSceneComponent({
                     </mesh>
                   )}
 
-                  {/* Exterior spandrel arcade beam breaking up plain concrete wall (dedicated shells handle all 10 upgraded venues) */}
-                  {spec.venueId !== 'wankhede' && spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && (
+                  {/* Exterior spandrel arcade beam breaking up plain concrete wall (dedicated shells handle all 11 upgraded venues) */}
+                  {spec.venueId !== 'wankhede' && spec.venueId !== 'eden-gardens' && spec.venueId !== 'chinnaswamy' && spec.venueId !== 'hpca-dharamshala' && spec.venueId !== 'ma-chidambaram-chennai' && spec.venueId !== 'arun-jaitley-delhi' && spec.venueId !== 'rajiv-gandhi-hyderabad' && spec.venueId !== 'ekana-lucknow' && spec.venueId !== 'mca-pune' && spec.venueId !== 'sawai-mansingh-jaipur' && spec.venueId !== 'holkar-indore' && (
                   <mesh
                     position={[
                       Math.cos(detail.midTheta) * (stand.outerRadiusX + 1.8),
@@ -8330,6 +9476,21 @@ function PriorityVenueSceneComponent({
                     />
                   )}
 
+                  {/* Holkar Cricket Stadium (Indore) stand fascia name signage */}
+                  {spec.venueId === 'holkar-indore' && stand.tier >= 2 && (
+                    <StandFasciaSign
+                      label={stand.shortLabel}
+                      accentHex={stand.isPavilion ? '#DC2626' : '#1D4ED8'}
+                      width={stand.endAngleRad - stand.startAngleRad > 0.35 ? 24 : 18}
+                      position={[
+                        Math.cos(detail.midTheta) * (stand.innerRadiusX - 0.55),
+                        stand.baseElevationY - 0.38,
+                        Math.sin(detail.midTheta) * (stand.innerRadiusX - 0.55) * spec.aspectZ,
+                      ]}
+                      rotationY={-detail.midTheta - Math.PI / 2}
+                    />
+                  )}
+
                   {/* Chinnaswamy 400 kW solar PV frame trim */}
                   {stand.hasSolarArray && (
                     <mesh
@@ -8404,6 +9565,11 @@ function PriorityVenueSceneComponent({
           {/* Sawai Mansingh Stadium (Jaipur) Pink City colonnade shell & RCA Pavilion */}
           {spec.venueId === 'sawai-mansingh-jaipur' && (
             <SmsJaipurExteriorShell spec={spec} isNight={isNight} />
+          )}
+
+          {/* Holkar Cricket Stadium (Indore) compact wing canopies & MPCA Pavilion */}
+          {spec.venueId === 'holkar-indore' && (
+            <HolkarIndoreExteriorShell spec={spec} isNight={isNight} />
           )}
 
           {/* Read-Only Reused NMS v2 Contoured Molded Chairs + 3-Tier Distance LOD */}
@@ -8511,6 +9677,22 @@ function PriorityVenueSceneComponent({
               const clearRadius = maxOuter + 22;
               return (
                 <SmsJaipurFloodlightMast
+                  key={`tower-${t.idx}`}
+                  position={[
+                    Math.cos(t.theta) * clearRadius,
+                    0,
+                    Math.sin(t.theta) * clearRadius * spec.aspectZ,
+                  ]}
+                  rotationY={-t.theta + Math.PI / 2}
+                  height={geos.mastHeight}
+                  isNight={isNight}
+                />
+              );
+            }
+            if (spec.venueId === 'holkar-indore') {
+              const clearRadius = maxOuter + 22;
+              return (
+                <HolkarIndoreFloodlightMast
                   key={`tower-${t.idx}`}
                   position={[
                     Math.cos(t.theta) * clearRadius,

@@ -21,6 +21,7 @@ import {
   CHINNASWAMY_SPEC,
   EDEN_GARDENS_SPEC,
   EKANA_LUCKNOW_SPEC,
+  HOLKAR_INDORE_SPEC,
   HPCA_DHARAMSHALA_SPEC,
   MCA_PUNE_SPEC,
   PRIORITY_VENUE_SPECS,
@@ -74,10 +75,10 @@ describe('India Cricket Stadium Registry (Milestone 1)', () => {
     const validation = validateIndiaStadiumEcosystem();
     expect(validation.passed).toBe(true);
     expect(validation.issues).toEqual([]);
-    expect(validation.ready3DCount).toBe(11);
+    expect(validation.ready3DCount).toBe(12);
   });
 
-  it('marks only the 11 reconstructed priority stadiums as 3D_READY', () => {
+  it('marks only the 12 reconstructed priority stadiums as 3D_READY', () => {
     const ready = get3DReadyStadiums();
     expect(ready.map((s) => s.code).sort()).toEqual([
       'CHEPAUK-MAA',
@@ -88,6 +89,7 @@ describe('India Cricket Stadium Registry (Milestone 1)', () => {
       'HCA-HYD',
       'HPCA-DHM',
       'MCA-PNQ',
+      'MPCA-IDR',
       'NMS-AHM',
       'RCA-JAI',
       'WANKHEDE-BOM',
@@ -123,12 +125,12 @@ describe('India Cricket Stadium Registry (Milestone 1)', () => {
 });
 
 describe('Distinct Priority Venue Architectures (Milestone 3)', () => {
-  it('ensures all 10 new priority venues have distinct specs, environments, and roofs', () => {
+  it('ensures all 11 new priority venues have distinct specs, environments, and roofs', () => {
     const specs = Object.values(PRIORITY_VENUE_SPECS);
     const roofStyles = new Set(specs.map((s) => s.roofStyle));
     const envStyles = new Set(specs.map((s) => s.environmentStyle));
-    expect(roofStyles.size).toBe(10);
-    expect(envStyles.size).toBe(10);
+    expect(roofStyles.size).toBe(11);
+    expect(envStyles.size).toBe(11);
 
     // Chinnaswamy carries the verified 400 kW solar array stand flag
     expect(CHINNASWAMY_SPEC.stands.some((s) => s.hasSolarArray)).toBe(true);
@@ -342,17 +344,17 @@ describe('Shared Seat Selection & View From Seat Engine (Milestone 4)', () => {
 });
 
 describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
-  it('renders the mapless 3D Stadium Explorer with 11 hero carousel tabs and zero geographical map', () => {
+  it('renders the mapless 3D Stadium Explorer with 12 hero carousel tabs and zero geographical map', () => {
     const html = renderToStaticMarkup(<IndiaStadiumExplorer onClose={() => {}} />);
     expect(html).toContain('India 3D Stadium Explorer');
-    expect(html).toContain('11 interactive 3D stadiums • 43 venues cataloged');
-    expect(html).toContain('3D_READY (11)');
+    expect(html).toContain('12 interactive 3D stadiums • 43 venues cataloged');
+    expect(html).toContain('3D_READY (12)');
     expect(html).toContain('All 43 Venues');
     expect(html).toContain('Exit 3D Explorer');
 
-    // All 11 3D_READY hero carousel tabs present
+    // All 12 3D_READY hero carousel tabs present
     const heroTabs = html.match(/data-testid="hero-stadium-tab-[^"]+"/g) ?? [];
-    expect(heroTabs).toHaveLength(11);
+    expect(heroTabs).toHaveLength(12);
     expect(html).toContain('Narendra Modi Stadium');
     expect(html).toContain('Eden Gardens');
     expect(html).toContain('Wankhede Stadium');
@@ -362,6 +364,7 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     expect(html).toContain('Ekana Cricket Stadium');
     expect(html).toContain('MCA International Stadium');
     expect(html).toContain('Sawai Mansingh Stadium');
+    expect(html).toContain('Holkar Cricket Stadium');
     expect(html).toContain('M. Chinnaswamy Stadium');
     expect(html).toContain('HPCA Cricket Stadium');
 
@@ -429,19 +432,19 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
         ...DEFAULT_INDIA_STADIUM_FILTER,
         modelStatus: '3D_READY',
       }),
-    ).toHaveLength(11);
+    ).toHaveLength(12);
 
     expect(
       filterIndiaStadiums(INDIA_STADIUM_REGISTRY, {
         ...DEFAULT_INDIA_STADIUM_FILTER,
         modelStatus: 'RESEARCHED_ONLY',
       }),
-    ).toHaveLength(32);
+    ).toHaveLength(31);
   });
 
-  it('opens each of the 11 3D_READY venues cleanly and blocks generic fallback for researched-only venues', () => {
+  it('opens each of the 12 3D_READY venues cleanly and blocks generic fallback for researched-only venues', () => {
     const ready = get3DReadyStadiums();
-    expect(ready).toHaveLength(11);
+    expect(ready).toHaveLength(12);
 
     for (const venue of ready) {
       const html = renderToStaticMarkup(
@@ -961,6 +964,37 @@ describe('Mapless 3D Stadium Explorer & Multi-Stadium Viewer SSR', () => {
     expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
 
     // Deterministic Jaipur palette (Rajasthan Royals pink, royal blue, sandstone cream, crisp white aisle markers)
+    const uniqueColors = new Set(catalog.map((s) => s.colorHex));
+    expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('configures Holkar Cricket Stadium (Indore) to exact 30,000 seats with non-bookable safeguard', () => {
+    const configuredTotal = HOLKAR_INDORE_SPEC.stands.reduce(
+      (sum, stand) => sum + stand.rows * stand.seatsPerRow,
+      0,
+    );
+    expect(configuredTotal).toBe(30000);
+
+    const catalog = buildSeatCatalogForStadium(HOLKAR_INDORE_SPEC);
+    expect(catalog).toHaveLength(30000);
+
+    const standNames = HOLKAR_INDORE_SPEC.stands.map((s) => s.name).join(' | ');
+    expect(standNames).toContain('South Pavilion / MPCA Club House');
+    expect(standNames).toContain('North / Media End');
+    expect(standNames).toContain('East Gallery');
+    expect(standNames).toContain('West Gallery');
+    expect(standNames).toContain('Curved Corner Bay');
+
+    // Verify both compact bowl tiers are represented
+    const tiers = new Set(HOLKAR_INDORE_SPEC.stands.map((s) => s.tier));
+    expect(Array.from(tiers).sort()).toEqual([1, 2]);
+
+    // Verify unique seat IDs and non-bookable provenance safeguard
+    const uniqueIds = new Set(catalog.map((s) => s.seatId));
+    expect(uniqueIds.size).toBe(30000);
+    expect(catalog.every((s) => s.inventoryStatus === 'ESTIMATED_NON_BOOKABLE')).toBe(true);
+
+    // Deterministic Holkar Indore palette (royal blue, deep navy, crimson accent, slate, white aisle markers)
     const uniqueColors = new Set(catalog.map((s) => s.colorHex));
     expect(uniqueColors.size).toBeGreaterThanOrEqual(5);
   });

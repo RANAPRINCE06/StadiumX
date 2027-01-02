@@ -627,6 +627,68 @@ export const SMS_JAIPUR_SPEC: StadiumArchitecturalSpec = {
   overallProvenance: 'ESTIMATED_REFERENCE',
 };
 
+export const HOLKAR_INDORE_SPEC: StadiumArchitecturalSpec = {
+  venueId: 'holkar-indore',
+  registryId: 'ind-holkar',
+  code: 'MPCA-IDR',
+  name: 'Holkar Cricket Stadium',
+  city: 'Indore',
+  stateOrUT: 'Madhya Pradesh',
+  modelVersion: '1.0.0-reference-estimated',
+  aspectZ: 1.06,
+  fieldRadiusX: 63.0,
+  fieldRadiusZ: 67.0,
+  boundaryRopeRadiusX: 62.0,
+  boundaryRopeRadiusZ: 66.0,
+  eyeHeightAboveSeatMeters: 1.18,
+  seatPanHeightMeters: 0.23,
+  floodlightTowerCount: 4,
+  floodlightStyle: 'slender_mast',
+  roofStyle: 'holkar_compact_wing',
+  environmentStyle: 'malwa_urban_bowl',
+  exteriorColor: '#ECEAE4',
+  concreteColor: '#CBD5E1',
+  roofColor: '#F8FAFC',
+  accentColor: '#1D4ED8',
+  grassPrimaryColor: '#2B7D3E',
+  grassStripeColor: '#36914B',
+  skyDayTop: '#0F223D',
+  skyDayHorizon: '#3B6187',
+  fogDayColor: '#2D4E70',
+  stands: [
+    // Tier 1 — Compact Lower Bowl + Curved Corner Bays (non-overlapping; subtotal = 15,000 exact)
+    { id: 'south-mpca-l', name: 'South Pavilion / MPCA Club House (Lower)', shortLabel: 'MPCA Pav. (L)', tier: 1, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 74.0, outerRadiusX: 90.0, baseElevationY: 1.4, topElevationY: 10.0, rows: 14, seatsPerRow: 150, seatColorHex: '#1E3A8A', hasRoofOverhang: false, isPavilion: true },
+    { id: 'se-corner-l', name: 'South-East Curved Corner Bay (Lower)', shortLabel: 'SE Corner', tier: 1, startAngleRad: Math.PI * 1.68, endAngleRad: Math.PI * 1.80, innerRadiusX: 74.0, outerRadiusX: 89.0, baseElevationY: 1.4, topElevationY: 9.2, rows: 12, seatsPerRow: 85, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'east-lower', name: 'East Gallery (Lower)', shortLabel: 'East (L)', tier: 1, startAngleRad: Math.PI * 1.82, endAngleRad: Math.PI * 2.18, innerRadiusX: 74.0, outerRadiusX: 90.0, baseElevationY: 1.4, topElevationY: 10.0, rows: 16, seatsPerRow: 210, seatColorHex: '#1D4ED8', hasRoofOverhang: false },
+    { id: 'ne-corner-l', name: 'North-East Curved Corner Bay (Lower)', shortLabel: 'NE Corner', tier: 1, startAngleRad: Math.PI * 0.20, endAngleRad: Math.PI * 0.32, innerRadiusX: 74.0, outerRadiusX: 89.0, baseElevationY: 1.4, topElevationY: 9.2, rows: 12, seatsPerRow: 85, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'north-media-l', name: 'North / Media End (Lower)', shortLabel: 'North / Media (L)', tier: 1, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 74.0, outerRadiusX: 90.0, baseElevationY: 1.4, topElevationY: 10.0, rows: 14, seatsPerRow: 150, seatColorHex: '#2563EB', hasRoofOverhang: false, isPavilion: true },
+    { id: 'nw-corner-l', name: 'North-West Curved Corner Bay (Lower)', shortLabel: 'NW Corner', tier: 1, startAngleRad: Math.PI * 0.68, endAngleRad: Math.PI * 0.80, innerRadiusX: 74.0, outerRadiusX: 89.0, baseElevationY: 1.4, topElevationY: 9.2, rows: 12, seatsPerRow: 85, seatColorHex: '#334155', hasRoofOverhang: false },
+    { id: 'west-lower', name: 'West Gallery (Lower)', shortLabel: 'West (L)', tier: 1, startAngleRad: Math.PI * 0.82, endAngleRad: Math.PI * 1.18, innerRadiusX: 74.0, outerRadiusX: 90.0, baseElevationY: 1.4, topElevationY: 10.0, rows: 16, seatsPerRow: 210, seatColorHex: '#1D4ED8', hasRoofOverhang: false },
+    { id: 'sw-corner-l', name: 'South-West Curved Corner Bay (Lower)', shortLabel: 'SW Corner', tier: 1, startAngleRad: Math.PI * 1.20, endAngleRad: Math.PI * 1.32, innerRadiusX: 74.0, outerRadiusX: 89.0, baseElevationY: 1.4, topElevationY: 9.2, rows: 12, seatsPerRow: 85, seatColorHex: '#334155', hasRoofOverhang: false },
+
+    // Tier 2 — Upper Galleries & Cantilevered Wing Canopy Arcs (subtotal = 15,000; GRAND TOTAL = 30,000 EXACT)
+    { id: 'south-mpca-u', name: 'South Pavilion / MPCA Club House (Upper Hospitality)', shortLabel: 'MPCA Pav. (U)', tier: 2, startAngleRad: Math.PI * 1.34, endAngleRad: Math.PI * 1.66, innerRadiusX: 88.0, outerRadiusX: 105.0, baseElevationY: 12.0, topElevationY: 21.8, rows: 16, seatsPerRow: 175, seatColorHex: '#1E3A8A', hasRoofOverhang: true, isPavilion: true },
+    { id: 'east-upper', name: 'East Gallery (Upper)', shortLabel: 'East (U)', tier: 2, startAngleRad: Math.PI * 1.74, endAngleRad: Math.PI * 2.22, innerRadiusX: 88.0, outerRadiusX: 106.0, baseElevationY: 12.0, topElevationY: 22.2, rows: 18, seatsPerRow: 250, seatColorHex: '#2563EB', hasRoofOverhang: true },
+    { id: 'north-media-u', name: 'North / Media End (Upper Hospitality)', shortLabel: 'North / Media (U)', tier: 2, startAngleRad: Math.PI * 0.34, endAngleRad: Math.PI * 0.66, innerRadiusX: 88.0, outerRadiusX: 105.0, baseElevationY: 12.0, topElevationY: 21.8, rows: 16, seatsPerRow: 200, seatColorHex: '#DC2626', hasRoofOverhang: true, isPavilion: true },
+    { id: 'west-upper', name: 'West Gallery (Upper)', shortLabel: 'West (U)', tier: 2, startAngleRad: Math.PI * 0.78, endAngleRad: Math.PI * 1.26, innerRadiusX: 88.0, outerRadiusX: 106.0, baseElevationY: 12.0, topElevationY: 22.2, rows: 18, seatsPerRow: 250, seatColorHex: '#1D4ED8', hasRoofOverhang: true },
+  ],
+  verifiedFacts: [
+    'Official capacity: ~30,000 spectators (MPCA / Wikipedia).',
+    'Located in Indore, Madhya Pradesh — compact high-scoring international ground operated by MPCA.',
+    'Famous for Virender Sehwag’s 219 ODI record and short square/straight boundaries.',
+    'Features South Pavilion / MPCA Club House, North / Media End, and East & West Galleries.',
+  ],
+  estimatedAssumptions: [
+    'Exact stand sweep angles, wing canopy geometry, and facade colonnade proportions are reference-derived estimates.',
+    'Instanced procedural seats represent visualization geometry only (NOT official bookable inventory).',
+  ],
+  unavailableData: [
+    'Surveyed CAD/BIM drawings for individual stand risers, hospitality suites, and turnstile polygons.',
+    'Official seat-by-seat numbering maps.',
+  ],
+  overallProvenance: 'ESTIMATED_REFERENCE',
+};
+
 export const PRIORITY_VENUE_SPECS: Readonly<
   Record<Exclude<PriorityVenueId, 'nms-ahm'>, StadiumArchitecturalSpec>
 > = {
@@ -640,6 +702,7 @@ export const PRIORITY_VENUE_SPECS: Readonly<
   'ekana-lucknow': EKANA_LUCKNOW_SPEC,
   'mca-pune': MCA_PUNE_SPEC,
   'sawai-mansingh-jaipur': SMS_JAIPUR_SPEC,
+  'holkar-indore': HOLKAR_INDORE_SPEC,
 };
 
 export const PRIORITY_VENUE_IDS: readonly PriorityVenueId[] = [
@@ -654,4 +717,5 @@ export const PRIORITY_VENUE_IDS: readonly PriorityVenueId[] = [
   'ekana-lucknow',
   'mca-pune',
   'sawai-mansingh-jaipur',
+  'holkar-indore',
 ];

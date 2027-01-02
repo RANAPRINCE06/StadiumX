@@ -135,6 +135,15 @@ const JAIPUR_BAND_PALETTE = [
   '#E8C5B8', // soft Pink City sandstone
 ] as const;
 
+const HOLKAR_INDORE_BAND_PALETTE = [
+  '#1D4ED8', // crisp royal blue
+  '#1E293B', // charcoal bowl tier
+  '#334155', // architectural slate
+  '#EAB308', // warm golden yellow band
+  '#FACC15', // sunlit yellow accent
+  '#2563EB', // cobalt blue
+] as const;
+
 function resolveSeatColorHex(
   spec: StadiumArchitecturalSpec,
   stand: StadiumStandSpec,
@@ -142,6 +151,29 @@ function resolveSeatColorHex(
   seatIndex: number,
   seatsPerRow: number,
 ): string {
+  if (spec.venueId === 'holkar-indore') {
+    const blockCount = 6;
+    const blockSize = Math.max(1, Math.floor(seatsPerRow / blockCount));
+    if (seatIndex % blockSize === 0 && seatIndex > 0) {
+      return '#F8FAFC'; // crisp white aisle marker
+    }
+    const blockIndex = Math.floor((seatIndex / Math.max(1, seatsPerRow)) * blockCount);
+    if (stand.isPavilion) {
+      return rowIndex % 4 === 0 ? '#EAB308' : rowIndex % 2 === 0 ? '#1E293B' : '#1D4ED8';
+    }
+    if (stand.id.includes('corner')) {
+      return rowIndex % 3 === 0 ? '#1E293B' : rowIndex % 2 === 0 ? '#334155' : '#EAB308';
+    }
+    if (stand.tier === 2) {
+      // Balance blue, slate/charcoal, and warm yellow/gold seating bands across G+2 upper galleries
+      if (rowIndex % 5 === 0) return '#1E293B';
+      if (rowIndex % 5 === 2) return '#EAB308';
+      return (blockIndex + Math.floor(rowIndex / 3)) % 2 === 0 ? '#1D4ED8' : '#334155';
+    }
+    const hash = (rowIndex * 19 + seatIndex * 7) % HOLKAR_INDORE_BAND_PALETTE.length;
+    return HOLKAR_INDORE_BAND_PALETTE[hash];
+  }
+
   if (spec.venueId === 'sawai-mansingh-jaipur') {
     const blockCount = 6;
     const blockSize = Math.max(1, Math.floor(seatsPerRow / blockCount));

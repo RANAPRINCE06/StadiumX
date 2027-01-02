@@ -32,7 +32,8 @@ export type PriorityVenueId =
   | 'rajiv-gandhi-hyderabad'
   | 'ekana-lucknow'
   | 'mca-pune'
-  | 'sawai-mansingh-jaipur';
+  | 'sawai-mansingh-jaipur'
+  | 'holkar-indore';
 
 export interface FieldProvenance<T> {
   readonly value: T;
@@ -113,8 +114,8 @@ export interface StadiumArchitecturalSpec {
   readonly seatPanHeightMeters: number;
   readonly floodlightTowerCount: number;
   readonly floodlightStyle: 'roof_ring' | 'tall_mast' | 'slender_mast' | 'angled_mast';
-  readonly roofStyle: 'ptfe_canopy' | 'cantilever_steel' | 'folded_teflon' | 'tensile_solar' | 'tibetan_sloping' | 'hopkins_scalloped' | 'tiered_cantilever_kotla' | 'swept_wing_uppal' | 'cantilever_halo_ekana' | 'sahyadri_ridge_canopy' | 'pink_city_colonnade_canopy';
-  readonly environmentStyle: 'urban_coastal' | 'historic_park' | 'garden_city_trees' | 'himalayan_dhauladhar' | 'campus_plaza' | 'urban_heritage_kotla' | 'deccan_open_plaza' | 'gomti_green_apron' | 'deccan_hill_bowl' | 'jaipur_heritage_plaza';
+  readonly roofStyle: 'ptfe_canopy' | 'cantilever_steel' | 'folded_teflon' | 'tensile_solar' | 'tibetan_sloping' | 'hopkins_scalloped' | 'tiered_cantilever_kotla' | 'swept_wing_uppal' | 'cantilever_halo_ekana' | 'sahyadri_ridge_canopy' | 'pink_city_colonnade_canopy' | 'holkar_compact_wing';
+  readonly environmentStyle: 'urban_coastal' | 'historic_park' | 'garden_city_trees' | 'himalayan_dhauladhar' | 'campus_plaza' | 'urban_heritage_kotla' | 'deccan_open_plaza' | 'gomti_green_apron' | 'deccan_hill_bowl' | 'jaipur_heritage_plaza' | 'malwa_urban_bowl';
   readonly exteriorColor: string;
   readonly concreteColor: string;
   readonly roofColor: string;
